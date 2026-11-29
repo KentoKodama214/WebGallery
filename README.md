@@ -250,9 +250,9 @@ just portfolio-api-run
 
 実行には `just db-up` でDB・MinIOが起動していることに加え、`convert`（ImageMagick）・`openssl` コマンドが必要です（`brew install imagemagick` 等でインストールしてください）。
 
-> **【注意】** 実行するとローカルDBのアカウント関連データ（`account`、`account_authority`、`location_mst`、`refresh_token`、`login_history`、`photo_mst`、`photo_tag_mst`、`photo_favorite`、`photo_view_log`、`photo_list_filter_log`、`portfolio_mst`、`portfolio_photo`、`portfolio_tag_mst`、`inquiry_mst`、`inquiry_reply_mst`）および MinIOの `web-gallery-local` バケット内の画像を全件削除したうえで、以下を新規作成します（パスキー・リカバリーコードも全件削除します）。
+> **【注意】** 実行するとローカルDBのアカウント関連データ（`account`、`account_authority`、`location_mst`、`refresh_token`、`login_history`、`photo_mst`、`photo_tag_mst`、`photo_favorite`、`photo_view_log`、`photo_list_filter_log`、`portfolio_mst`、`portfolio_photo`、`portfolio_tag_mst`、`inquiry_mst`、`inquiry_reply_mst`）および MinIOの `web-gallery-local` バケット内の画像を全件削除したうえで、以下を新規作成します（リカバリーコードも全件削除して作り直します）。
 >
-> ログインはパスキーのみです。各アカウントには既知のリカバリーコード `SEED-CODE-0000-0001`〜`SEED-CODE-0000-0010`（全アカウント共通、各1回だけ使用可）を投入するため、初回は復旧画面（`/recovery`）でアカウントIDとこのコードを入力し、手元の端末にパスキーを登録してログインしてください。ロック中・退会済みのアカウントは復旧できません。
+> ログインはパスキーのみです。各アカウントには既知のリカバリーコード `SEED-CODE-0000-0001`〜`SEED-CODE-0000-0010`（全アカウント共通、各1回だけ使用可）を投入するため、初回は復旧画面（`/recovery`）でアカウントIDとこのコードを入力し、手元の端末にパスキーを登録してログインしてください。ロック中・退会済みのアカウントは復旧できません。登録したパスキー（`passkey_credential`・`passkey_user_handle`）は削除前に退避し、同じアカウントIDで作り直したアカウントへ復元するため、スクリプトを再実行しても続けて使えます。
 
 | アカウントID | 権限 | 内容 |
 | --- | --- | --- |

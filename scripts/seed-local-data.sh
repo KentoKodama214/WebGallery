@@ -43,6 +43,23 @@ done
 NETWORK=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' "$MINIO_CONTAINER")
 echo "MinIOのDockerネットワーク: $NETWORK"
 
+TMP_DIR=$(mktemp -d)
+trap 'rm -rf "$TMP_DIR"' EXIT
+SQL_FILE="$TMP_DIR/seed.sql"
+IMAGE_DIR="$TMP_DIR/images"
+PASSKEY_BACKUP_FILE="$TMP_DIR/passkey_credential.csv"
+USER_HANDLE_BACKUP_FILE="$TMP_DIR/passkey_user_handle.csv"
+
+# 手元の端末に登録済みのパスキーを再投入後も使えるよう、パスキーとユーザーハンドルをアカウントIDと組にして退避する
+# （アカウント番号は再採番されるため、復元時はアカウントIDで対応づける）
+echo "登録済みのパスキーを退避します"
+docker exec -i "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -q -c \
+  "\\copy (SELECT a.account_id, p.credential_id, p.attested_credential_data, p.sign_count, p.transports, p.is_backup_eligible, p.is_backed_up, p.is_uv_initialized, p.passkey_name, p.last_used_at, p.created_at, p.updated_at FROM common.passkey_credential p JOIN common.account a ON a.account_no = p.account_no ORDER BY p.passkey_no) TO STDOUT WITH CSV" \
+  > "$PASSKEY_BACKUP_FILE"
+docker exec -i "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -q -c \
+  "\\copy (SELECT a.account_id, h.user_handle, h.created_at FROM common.passkey_user_handle h JOIN common.account a ON a.account_no = h.account_no ORDER BY h.passkey_user_handle_no) TO STDOUT WITH CSV" \
+  > "$USER_HANDLE_BACKUP_FILE"
+
 echo "既存のアカウント関連データを全件削除します"
 docker exec -i "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 <<'SQL'
 TRUNCATE TABLE
@@ -76,10 +93,6 @@ docker run --rm --network "$NETWORK" --entrypoint /bin/sh minio/mc:latest -c "
   mc rm --recursive --force --dangerous local/${BUCKET}/ >/dev/null 2>&1 || true
 "
 
-TMP_DIR=$(mktemp -d)
-trap 'rm -rf "$TMP_DIR"' EXIT
-SQL_FILE="$TMP_DIR/seed.sql"
-IMAGE_DIR="$TMP_DIR/images"
 
 # SQLの文字列リテラルとして出力する（シングルクォートをエスケープする）
 q() {
@@ -546,6 +559,24 @@ SQL
 echo "データベースへ投入します"
 docker exec -i "$DB_CONTAINER" psql -q -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 < "$SQL_FILE" >/dev/null
 
+echo "退避したパスキーを復元します"
+# 同じアカウントIDのアカウントが再作成されたものだけを戻す（seed のアカウント以外のパスキーは捨てる）
+{
+  echo "CREATE TEMP TABLE passkey_backup (account_id varchar(20), credential_id varchar(1400), attested_credential_data bytea, sign_count bigint, transports varchar(200), is_backup_eligible boolean, is_backed_up boolean, is_uv_initialized boolean, passkey_name varchar(50), last_used_at timestamp with time zone, created_at timestamp with time zone, updated_at timestamp with time zone);"
+  echo "COPY passkey_backup FROM STDIN WITH CSV;"
+  cat "$PASSKEY_BACKUP_FILE"
+  echo '\.'
+  echo "CREATE TEMP TABLE user_handle_backup (account_id varchar(20), user_handle varchar(100), created_at timestamp with time zone);"
+  echo "COPY user_handle_backup FROM STDIN WITH CSV;"
+  cat "$USER_HANDLE_BACKUP_FILE"
+  echo '\.'
+  echo "INSERT INTO common.passkey_user_handle (account_no, user_handle, created_by, created_at) SELECT a.account_no, b.user_handle, a.account_no, b.created_at FROM user_handle_backup b JOIN common.account a ON a.account_id = b.account_id;"
+  echo "INSERT INTO common.passkey_credential (account_no, credential_id, attested_credential_data, sign_count, transports, is_backup_eligible, is_backed_up, is_uv_initialized, passkey_name, last_used_at, created_by, created_at, updated_by, updated_at) SELECT a.account_no, b.credential_id, b.attested_credential_data, b.sign_count, b.transports, b.is_backup_eligible, b.is_backed_up, b.is_uv_initialized, b.passkey_name, b.last_used_at, a.account_no, b.created_at, a.account_no, b.updated_at FROM passkey_backup b JOIN common.account a ON a.account_id = b.account_id;"
+  echo "SELECT count(*) FROM common.passkey_credential;"
+} > "$TMP_DIR/restore_passkey.sql"
+RESTORED_PASSKEY_COUNT=$(docker exec -i "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -q -tA < "$TMP_DIR/restore_passkey.sql")
+echo "復元したパスキー: ${RESTORED_PASSKEY_COUNT}件"
+
 # 画像のオブジェクトキーのプレフィックス（定義順から決めたアカウント番号）が、実際に採番されたアカウント番号と一致するか検証する
 MISMATCH_COUNT=$(docker exec -i "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -tA -c \
   "SELECT count(*) FROM photo.photo_mst WHERE split_part(image_file_path, '/', 1) <> account_no::text;")
@@ -567,6 +598,7 @@ cat <<MSG
 ログイン方法：ログインはパスキーのみです。初回は復旧画面（/recovery）で、アカウントIDと
 リカバリーコード（全アカウント共通で ${RECOVERY_CODE_PREFIX}01 〜 ${RECOVERY_CODE_PREFIX}10。各1回だけ使えます）を
 入力して手元の端末にパスキーを登録すると、以後はそのパスキーでログインできます。
+登録したパスキーは、このスクリプトを再実行しても退避・復元されるため、続けて使えます。
 （ロック中・退会済みのアカウントは復旧できません）
 
 アカウント:
