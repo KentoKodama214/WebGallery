@@ -76,6 +76,7 @@ class FrameDefinitionPolicyTest {
               Map.of(
                   "background", Map.of("color", "#F5F0E6"),
                   "border", Map.of("color", "#3b2a1a", "width", 4),
+                  "shadow", false,
                   "slots",
                       List.of(
                           Map.of(
@@ -360,6 +361,16 @@ class FrameDefinitionPolicyTest {
     void isValid_notFinite() {
       assertFalse(policy.isValid(withSlot(Map.of("x", Double.NaN))));
       assertFalse(policy.isValid(withText(Map.of("fontSize", Double.POSITIVE_INFINITY))));
+    }
+
+    @Test
+    @Order(29)
+    @DisplayName("正常系・異常系：額縁の影は真偽値の場合に妥当、真偽値でない場合に不正と判定すること")
+    void isValid_frameShadow() {
+      assertTrue(policy.isValid(definition(Map.of("shadow", true))));
+      assertTrue(policy.isValid(definition(Map.of("shadow", false))));
+      assertFalse(policy.isValid(definition(Map.of("shadow", "true"))));
+      assertFalse(policy.isValid(definition(Map.of("shadow", 1))));
     }
   }
 

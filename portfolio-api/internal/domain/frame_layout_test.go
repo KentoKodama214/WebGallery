@@ -27,6 +27,7 @@ func TestBuildLayout_Frame(t *testing.T) {
 			"size":       map[string]any{"width": 254.0, "height": 305.0},
 			"background": map[string]any{"color": "#F5F0E6"},
 			"border":     map[string]any{"color": "#3b2a1a", "width": 4.0},
+			"shadow":     false,
 			"slots": []any{
 				map[string]any{"x": 5.0, "y": 10.0, "width": 40.0, "height": 60.0, "rotation": -3.5,
 					"borderColor": "#ffffff", "borderWidth": 1.0, "shadow": true},
@@ -46,7 +47,8 @@ func TestBuildLayout_Frame(t *testing.T) {
 	}
 	photo1, photo2 := photo(1), photo(2)
 	want := FrameLayout{
-		Width: 254, Height: 305, BackgroundColor: "#F5F0E6", BorderColor: "#3b2a1a", BorderWidth: 4,
+		// 額縁の影は、額縁定義の値（付けない）をそのまま使う
+		Width: 254, Height: 305, BackgroundColor: "#F5F0E6", BorderColor: "#3b2a1a", BorderWidth: 4, Shadow: false,
 		Slots: []FrameSlot{
 			{X: 5, Y: 10, Width: 40, Height: 60, Rotation: -3.5, BorderColor: "#ffffff", BorderWidth: 1, Shadow: true, Photo: &photo1},
 			// 未設定の項目は既定値（傾き0・枠線なし・影なし。枠線の色は白）にする
@@ -115,12 +117,12 @@ func TestBuildLayout_FrameMessages(t *testing.T) {
 // TestBuildLayout_FrameDefensive は、額縁型で、額縁定義が未設定・不正な値の場合に処理を止めず、既定値・範囲内の値で
 // 組み立てることを検証する（CSS に埋め込む色は #RRGGBB 形式以外を返さない）。
 func TestBuildLayout_FrameDefensive(t *testing.T) {
-	t.Run("額縁定義がない場合は既定のサイズ・色で、写真枠・メッセージ枠なしにする", func(t *testing.T) {
+	t.Run("額縁定義がない場合は既定のサイズ・色・額縁の影ありで、写真枠・メッセージ枠なしにする", func(t *testing.T) {
 		layout := buildFrameLayout(Portfolio{Template: TemplateFrame, TemplateSettings: map[string]any{},
 			Photos: portfolioPhotos(map[string]any{})})
 
 		want := FrameLayout{Width: defaultFrameWidth, Height: defaultFrameHeight, BackgroundColor: defaultBackgroundColor,
-			BorderColor: defaultBorderColor, Slots: []FrameSlot{}, Texts: []FrameText{}}
+			BorderColor: defaultBorderColor, Shadow: true, Slots: []FrameSlot{}, Texts: []FrameText{}}
 		if !reflect.DeepEqual(layout, want) {
 			t.Errorf("layout = %#v, want %#v", layout, want)
 		}
@@ -131,6 +133,7 @@ func TestBuildLayout_FrameDefensive(t *testing.T) {
 			"size":       map[string]any{"width": -1.0, "height": "257"},
 			"background": map[string]any{"color": "red; background-image: url(x)"},
 			"border":     map[string]any{"color": "#3b2a1a", "width": 150.0},
+			"shadow":     "false",
 			"slots": []any{
 				"オブジェクトでない写真枠",
 				map[string]any{"x": -10.0, "y": 150.0, "width": math.Inf(1), "height": 0.5, "rotation": 400.0, "borderWidth": 60.0, "shadow": "true"},
@@ -148,6 +151,10 @@ func TestBuildLayout_FrameDefensive(t *testing.T) {
 		// 外枠は台紙の縦横が 10mm 残る太さ（既定のサイズ 364×257mm の短辺から (257-10)/2=123.5mm）までにし、台紙は 117×10mm になる
 		if layout.BackgroundColor != defaultBackgroundColor || layout.BorderWidth != 123.5 {
 			t.Errorf("background = %q, borderWidth = %v", layout.BackgroundColor, layout.BorderWidth)
+		}
+		// 額縁の影が真偽値でない場合は、未設定と同じく付ける
+		if !layout.Shadow {
+			t.Errorf("shadow = %v, want true for non-boolean value", layout.Shadow)
 		}
 		// 写真枠・メッセージ枠の位置・大きさは台紙の範囲内に収める（有限でない横幅は台紙の横幅にする）
 		wantSlot := FrameSlot{X: 0, Y: 10, Width: 117, Height: 0.5, Rotation: 180, BorderColor: defaultSlotBorderColor, BorderWidth: 50}

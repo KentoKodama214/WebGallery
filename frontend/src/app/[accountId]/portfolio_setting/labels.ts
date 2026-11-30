@@ -11,4 +11,5 @@ export const PORTFOLIO_TEMPLATE_LABELS: Record<PortfolioTemplateKbn, string> = {
   feature: "フィーチャー",
   grid: "グリッド",
   frame: "額縁",
+  album: "アルバム",
 };

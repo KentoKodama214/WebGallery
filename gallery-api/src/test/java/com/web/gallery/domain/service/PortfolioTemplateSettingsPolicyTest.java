@@ -32,6 +32,8 @@ class PortfolioTemplateSettingsPolicyTest {
 
   @Mock private FrameTemplateSettingsPolicy frameTemplateSettingsPolicy;
 
+  @Mock private AlbumTemplateSettingsPolicy albumTemplateSettingsPolicy;
+
   private final TemplateSettings settings = new TemplateSettings(Map.of("key", "value"));
 
   @Nested
@@ -45,7 +47,8 @@ class PortfolioTemplateSettingsPolicyTest {
       doReturn(false).when(featureTemplateSettingsPolicy).isValidTemplateSettings(settings);
 
       assertFalse(policy.isValidTemplateSettings(PortfolioTemplateEnum.FEATURE, settings));
-      verifyNoInteractions(gridTemplateSettingsPolicy, frameTemplateSettingsPolicy);
+      verifyNoInteractions(
+          gridTemplateSettingsPolicy, frameTemplateSettingsPolicy, albumTemplateSettingsPolicy);
     }
 
     @Test
@@ -55,7 +58,8 @@ class PortfolioTemplateSettingsPolicyTest {
       doReturn(true).when(gridTemplateSettingsPolicy).isValidTemplateSettings(settings);
 
       assertTrue(policy.isValidTemplateSettings(PortfolioTemplateEnum.GRID, settings));
-      verifyNoInteractions(featureTemplateSettingsPolicy, frameTemplateSettingsPolicy);
+      verifyNoInteractions(
+          featureTemplateSettingsPolicy, frameTemplateSettingsPolicy, albumTemplateSettingsPolicy);
     }
 
     @Test
@@ -65,7 +69,19 @@ class PortfolioTemplateSettingsPolicyTest {
       doReturn(true).when(frameTemplateSettingsPolicy).isValidTemplateSettings(settings);
 
       assertTrue(policy.isValidTemplateSettings(PortfolioTemplateEnum.FRAME, settings));
-      verifyNoInteractions(featureTemplateSettingsPolicy, gridTemplateSettingsPolicy);
+      verifyNoInteractions(
+          featureTemplateSettingsPolicy, gridTemplateSettingsPolicy, albumTemplateSettingsPolicy);
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("正常系：アルバム型の場合、アルバム型のPolicyの判定結果を返すこと")
+    void isValidTemplateSettings_album() {
+      doReturn(true).when(albumTemplateSettingsPolicy).isValidTemplateSettings(settings);
+
+      assertTrue(policy.isValidTemplateSettings(PortfolioTemplateEnum.ALBUM, settings));
+      verifyNoInteractions(
+          featureTemplateSettingsPolicy, gridTemplateSettingsPolicy, frameTemplateSettingsPolicy);
     }
   }
 
@@ -80,7 +96,8 @@ class PortfolioTemplateSettingsPolicyTest {
       doReturn(true).when(featureTemplateSettingsPolicy).isValidPhotoSettings(settings);
 
       assertTrue(policy.isValidPhotoSettings(PortfolioTemplateEnum.FEATURE, settings));
-      verifyNoInteractions(gridTemplateSettingsPolicy, frameTemplateSettingsPolicy);
+      verifyNoInteractions(
+          gridTemplateSettingsPolicy, frameTemplateSettingsPolicy, albumTemplateSettingsPolicy);
     }
 
     @Test
@@ -90,7 +107,8 @@ class PortfolioTemplateSettingsPolicyTest {
       doReturn(false).when(gridTemplateSettingsPolicy).isValidPhotoSettings(settings);
 
       assertFalse(policy.isValidPhotoSettings(PortfolioTemplateEnum.GRID, settings));
-      verifyNoInteractions(featureTemplateSettingsPolicy, frameTemplateSettingsPolicy);
+      verifyNoInteractions(
+          featureTemplateSettingsPolicy, frameTemplateSettingsPolicy, albumTemplateSettingsPolicy);
     }
 
     @Test
@@ -100,7 +118,19 @@ class PortfolioTemplateSettingsPolicyTest {
       doReturn(false).when(frameTemplateSettingsPolicy).isValidPhotoSettings(settings);
 
       assertFalse(policy.isValidPhotoSettings(PortfolioTemplateEnum.FRAME, settings));
-      verifyNoInteractions(featureTemplateSettingsPolicy, gridTemplateSettingsPolicy);
+      verifyNoInteractions(
+          featureTemplateSettingsPolicy, gridTemplateSettingsPolicy, albumTemplateSettingsPolicy);
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("正常系：アルバム型の場合、アルバム型のPolicyの判定結果を返すこと")
+    void isValidPhotoSettings_album() {
+      doReturn(false).when(albumTemplateSettingsPolicy).isValidPhotoSettings(settings);
+
+      assertFalse(policy.isValidPhotoSettings(PortfolioTemplateEnum.ALBUM, settings));
+      verifyNoInteractions(
+          featureTemplateSettingsPolicy, gridTemplateSettingsPolicy, frameTemplateSettingsPolicy);
     }
   }
 
@@ -115,7 +145,8 @@ class PortfolioTemplateSettingsPolicyTest {
       doReturn(true).when(featureTemplateSettingsPolicy).isPublishable(settings, new PhotoCount(3));
 
       assertTrue(policy.isPublishable(PortfolioTemplateEnum.FEATURE, settings, new PhotoCount(3)));
-      verifyNoInteractions(gridTemplateSettingsPolicy, frameTemplateSettingsPolicy);
+      verifyNoInteractions(
+          gridTemplateSettingsPolicy, frameTemplateSettingsPolicy, albumTemplateSettingsPolicy);
     }
 
     @Test
@@ -125,7 +156,8 @@ class PortfolioTemplateSettingsPolicyTest {
       doReturn(false).when(gridTemplateSettingsPolicy).isPublishable(settings, new PhotoCount(3));
 
       assertFalse(policy.isPublishable(PortfolioTemplateEnum.GRID, settings, new PhotoCount(3)));
-      verifyNoInteractions(featureTemplateSettingsPolicy, frameTemplateSettingsPolicy);
+      verifyNoInteractions(
+          featureTemplateSettingsPolicy, frameTemplateSettingsPolicy, albumTemplateSettingsPolicy);
     }
 
     @Test
@@ -135,7 +167,19 @@ class PortfolioTemplateSettingsPolicyTest {
       doReturn(true).when(frameTemplateSettingsPolicy).isPublishable(settings, new PhotoCount(3));
 
       assertTrue(policy.isPublishable(PortfolioTemplateEnum.FRAME, settings, new PhotoCount(3)));
-      verifyNoInteractions(featureTemplateSettingsPolicy, gridTemplateSettingsPolicy);
+      verifyNoInteractions(
+          featureTemplateSettingsPolicy, gridTemplateSettingsPolicy, albumTemplateSettingsPolicy);
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("正常系：アルバム型の場合、アルバム型のPolicyの判定結果を返すこと")
+    void isPublishable_album() {
+      doReturn(true).when(albumTemplateSettingsPolicy).isPublishable(settings, new PhotoCount(3));
+
+      assertTrue(policy.isPublishable(PortfolioTemplateEnum.ALBUM, settings, new PhotoCount(3)));
+      verifyNoInteractions(
+          featureTemplateSettingsPolicy, gridTemplateSettingsPolicy, frameTemplateSettingsPolicy);
     }
   }
 
@@ -150,7 +194,8 @@ class PortfolioTemplateSettingsPolicyTest {
       doReturn(false).when(featureTemplateSettingsPolicy).isPublishablePhotoSettings(settings);
 
       assertFalse(policy.isPublishablePhotoSettings(PortfolioTemplateEnum.FEATURE, settings));
-      verifyNoInteractions(gridTemplateSettingsPolicy, frameTemplateSettingsPolicy);
+      verifyNoInteractions(
+          gridTemplateSettingsPolicy, frameTemplateSettingsPolicy, albumTemplateSettingsPolicy);
     }
 
     @Test
@@ -160,7 +205,8 @@ class PortfolioTemplateSettingsPolicyTest {
       doReturn(true).when(gridTemplateSettingsPolicy).isPublishablePhotoSettings(settings);
 
       assertTrue(policy.isPublishablePhotoSettings(PortfolioTemplateEnum.GRID, settings));
-      verifyNoInteractions(featureTemplateSettingsPolicy, frameTemplateSettingsPolicy);
+      verifyNoInteractions(
+          featureTemplateSettingsPolicy, frameTemplateSettingsPolicy, albumTemplateSettingsPolicy);
     }
 
     @Test
@@ -170,7 +216,19 @@ class PortfolioTemplateSettingsPolicyTest {
       doReturn(true).when(frameTemplateSettingsPolicy).isPublishablePhotoSettings(settings);
 
       assertTrue(policy.isPublishablePhotoSettings(PortfolioTemplateEnum.FRAME, settings));
-      verifyNoInteractions(featureTemplateSettingsPolicy, gridTemplateSettingsPolicy);
+      verifyNoInteractions(
+          featureTemplateSettingsPolicy, gridTemplateSettingsPolicy, albumTemplateSettingsPolicy);
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("正常系：アルバム型の場合、アルバム型のPolicyの判定結果を返すこと")
+    void isPublishablePhotoSettings_album() {
+      doReturn(true).when(albumTemplateSettingsPolicy).isPublishablePhotoSettings(settings);
+
+      assertTrue(policy.isPublishablePhotoSettings(PortfolioTemplateEnum.ALBUM, settings));
+      verifyNoInteractions(
+          featureTemplateSettingsPolicy, gridTemplateSettingsPolicy, frameTemplateSettingsPolicy);
     }
   }
 }

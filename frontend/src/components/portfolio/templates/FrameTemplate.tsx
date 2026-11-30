@@ -20,6 +20,7 @@ export function FrameTemplate({ layout }: { layout: FrameLayout }) {
         backgroundColor={layout.backgroundColor}
         borderColor={layout.borderColor}
         borderWidth={layout.borderWidth}
+        shadow={layout.shadow}
         label={photoTitles.length > 0 ? `組写真：${photoTitles.join("、")}` : "組写真"}
         slots={layout.slots.map((slot) => ({
           ...slot,

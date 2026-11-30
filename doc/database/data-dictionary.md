@@ -29,7 +29,7 @@
 | 21 | favorite_photo_account_no | 写真所有者のアカウント番号 | bigint | - | お気に入り対象の写真を所有するアカウント番号。photo_mst(account_no)へのFK。(favorite_photo_account_no, favorite_photo_no)の複合インデックスあり | photo_favorite |
 | 22 | favorite_photo_no | お気に入り写真番号 | bigint | - | お気に入り対象の写真番号。photo_mst(photo_no)へのFK。(favorite_photo_account_no, favorite_photo_no)の複合インデックスあり | photo_favorite |
 | 23 | focal_length | 焦点距離 | int | - | EXIF情報から取得した焦点距離（mm単位） | photo_mst |
-| 24 | frame_definition | 額縁定義 | jsonb | '{}' | 額縁のサイズ（size.width/height）・背景（background.color）・外枠（border.color/width）・写真枠（slots。位置・大きさ・傾き・枠線・影）・メッセージ枠（texts。位置・幅・傾き・フォント・文字サイズ・色・揃え・太字・斜体）の定義（JSON）。長さはすべてmmで、写真枠・メッセージ枠の位置は台紙（額縁から外枠を除いた部分）の左上からの距離。ポートフォリオで選択するとportfolio_mst.template_settingsにコピーされるため、テンプレートの変更・削除は既存のポートフォリオに影響しない | frame_template_mst |
+| 24 | frame_definition | 額縁定義 | jsonb | '{}' | 額縁のサイズ（size.width/height）・背景（background.color）・外枠（border.color/width）・額縁の影（shadow。未設定の場合は影を付ける）・写真枠（slots。位置・大きさ・傾き・枠線・影）・メッセージ枠（texts。位置・幅・傾き・フォント・文字サイズ・色・揃え・太字・斜体）の定義（JSON）。長さはすべてmmで、写真枠・メッセージ枠の位置は台紙（額縁から外枠を除いた部分）の左上からの距離。ポートフォリオで選択するとportfolio_mst.template_settingsにコピーされるため、テンプレートの変更・削除は既存のポートフォリオに影響しない | frame_template_mst |
 | 25 | frame_template_no | 額縁テンプレート番号 | bigint | - | アカウント単位の額縁テンプレート連番（登録済みの最大値+1で採番）。account_noとの複合UNIQUEを構成 | frame_template_mst |
 | 26 | free_memo | フリーメモ | text | '""' | ユーザーが自由に入力できるメモ欄 | account |
 | 27 | id | ID | bigserial | (自動採番) | サロゲートキー（自動採番） | location_mst, photo_mst, photo_tag_mst, photo_favorite, inquiry_mst, inquiry_reply_mst, portfolio_mst, portfolio_photo, portfolio_tag_mst, frame_template_mst |
@@ -71,7 +71,7 @@
 | 63 | photo_list_filter_log_no | 写真一覧絞り込みログNo | bigserial | (自動採番) | 写真一覧絞り込みログのPK（自動採番） | photo_list_filter_log |
 | 64 | photo_moderation_log_no | 写真モデレーションログNo | bigserial | (自動採番) | 写真モデレーションログのPK（自動採番） | photo_moderation_log |
 | 65 | photo_no | 写真番号 | bigint | - | アカウント単位の写真連番。account_noとの複合UNIQUEを構成。portfolio_photoではポートフォリオに設定した写真（photo_mst(account_no, photo_no)へのFK）。写真削除時の参照用に(account_no, photo_no)のインデックスあり | photo_mst, photo_tag_mst, photo_view_log, photo_moderation_log, portfolio_photo |
-| 66 | photo_settings | 写真設定 | jsonb | '{}' | テンプレート固有の写真単位の設定（JSON）。feature: theme/subTheme/description、grid・frame: なし（空） | portfolio_photo |
+| 66 | photo_settings | 写真設定 | jsonb | '{}' | テンプレート固有の写真単位の設定（JSON）。feature: theme/subTheme/description、grid・frame・album: なし（空） | portfolio_photo |
 | 67 | photo_view_log_no | 写真閲覧ログNo | bigserial | (自動採番) | 写真詳細閲覧ログのPK（自動採番） | photo_view_log |
 | 68 | portfolio_no | ポートフォリオ番号 | bigint | - | アカウント単位のポートフォリオ連番（登録済みの最大値+1で採番。ポートフォリオは物理削除するため、最大の番号を削除した後は同じ番号が再び使われる）。portfolio_mstではaccount_noとの複合UNIQUEを構成し、portfolio_photo・portfolio_tag_mstでは(account_no, portfolio_no)でportfolio_mstへのFK | portfolio_mst, portfolio_photo, portfolio_tag_mst |
 | 69 | reason | 理由 | varchar(500) | - | 管理者が写真を非公開・解除した理由。空文字不可。管理者のみが参照し、写真所有者には表示しない | photo_moderation_log |
@@ -90,9 +90,9 @@
 | 82 | tag_japanese_name | タグ名（日本語） | varchar(20) | - | 写真に付与するタグの日本語名（必須入力） | photo_tag_mst, portfolio_tag_mst |
 | 83 | tag_list | タグリスト | varchar(500) | '' | 写真一覧の検索条件として指定されたタグの生文字列 | photo_list_filter_log |
 | 84 | tag_no | タグ番号 | bigint | - | 写真単位のタグ連番。account_no, photo_noとの複合UNIQUEを構成。portfolio_tag_mstではポートフォリオ単位のタグ連番で、account_no, portfolio_noとの複合UNIQUEを構成 | photo_tag_mst, portfolio_tag_mst |
-| 85 | template_kbn | テンプレート区分 | photo.portfolio_template_enum | - | feature（フィーチャー型）/grid（グリッド型）/frame（額縁型） | portfolio_mst |
+| 85 | template_kbn | テンプレート区分 | photo.portfolio_template_enum | - | feature（フィーチャー型）/grid（グリッド型）/frame（額縁型）/album（アルバム型） | portfolio_mst |
 | 86 | template_name | テンプレート名 | varchar(50) | - | 額縁テンプレートの名前。空文字不可 | frame_template_mst |
-| 87 | template_settings | テンプレート設定 | jsonb | '{}' | テンプレート固有のポートフォリオ単位の設定（JSON）。feature: なし、grid: rows（各行のpatternにTWO_EQUAL（2枚均等）/THREE_EQUAL（3枚均等）/WIDE_NARROW（横長1枚+縦長1枚。縦長が右）/NARROW_WIDE（縦長1枚+横長1枚。縦長が左））、frame: frameTemplateNo（コピー元の額縁テンプレート番号）/frame（額縁定義のコピー。frame_template_mst.frame_definitionと同じ構造）/messages（メッセージ枠ごとの文面） | portfolio_mst |
+| 87 | template_settings | テンプレート設定 | jsonb | '{}' | テンプレート固有のポートフォリオ単位の設定（JSON）。feature: なし、grid: rows（各行のpatternにTWO_EQUAL（2枚均等）/THREE_EQUAL（3枚均等）/WIDE_NARROW（横長1枚+縦長1枚。縦長が右）/NARROW_WIDE（縦長1枚+横長1枚。縦長が左））、frame: frameTemplateNo（コピー元の額縁テンプレート番号）/frame（額縁定義のコピー。frame_template_mst.frame_definitionと同じ構造）/messages（メッセージ枠ごとの文面）、album: pageSize（全ページ共通のページのサイズ。width/height（mm））/pages（ページの一覧。最大100ページで、見開きの片面を1ページと数える。各ページはframeと同じくframeTemplateNo/frame/messagesを持つ）/cover（任意。表紙に適用した額縁。ページと同じ構造で、1つ目・2つ目のメッセージ枠には表示時にテーマ・説明文を入れるため、その文面は空で保存する。未設定の場合は写真なしの既定の表紙を表示する）/backCover（任意。裏表紙に適用した額縁。ページと同じ構造で、文面は入力したものを表示する。未設定の場合は写真なしの既定の裏表紙を表示する）。写真は表示順に表紙・先頭のページ・裏表紙の写真枠の順に当てはめ、表紙・ページ・裏表紙の写真枠の合計＝写真の枚数で公開可能 | portfolio_mst |
 | 88 | theme | テーマ | varchar(100) | - | ポートフォリオのテーマ。空文字不可 | portfolio_mst |
 | 89 | token_hash | トークンハッシュ | varchar(256) | - | リフレッシュトークンをSHA-256でハッシュ化した値。検索用インデックスあり | refresh_token |
 | 90 | token_id | トークンID | bigserial | (自動採番) | リフレッシュトークンのPK（自動採番） | refresh_token |

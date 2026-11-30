@@ -530,6 +530,63 @@ public class PortfolioControllerIntegrationTest {
                   + " WHERE account_no = 1 AND portfolio_no = 2",
               String.class));
     }
+
+    @Test
+    @Order(7)
+    @DisplayName("正常系：アルバム型に変更し、ページのサイズと、ページごとの額縁定義のコピーと文面を保存する")
+    void updatePortfolio_album() throws Exception {
+      mockMvc
+          .perform(
+              put(PORTFOLIOS + "/2")
+                  .with(SecurityMockMvcRequestPostProcessors.authentication(owner()))
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(readJsonFile("update_album_two_pages.json")))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.message").value("ポートフォリオを更新しました。"));
+
+      assertEquals(
+          "album",
+          jdbcTemplate.queryForObject(
+              "SELECT template_kbn::text FROM photo.portfolio_mst"
+                  + " WHERE account_no = 1 AND portfolio_no = 2",
+              String.class));
+      assertEquals(
+          2,
+          jdbcTemplate.queryForObject(
+              "SELECT jsonb_array_length(template_settings -> 'pages')"
+                  + " FROM photo.portfolio_mst WHERE account_no = 1 AND portfolio_no = 2",
+              Integer.class));
+      assertEquals(
+          "1ページ目",
+          jdbcTemplate.queryForObject(
+              "SELECT template_settings -> 'pages' -> 0 -> 'messages' ->> 0"
+                  + " FROM photo.portfolio_mst WHERE account_no = 1 AND portfolio_no = 2",
+              String.class));
+    }
+
+    @Test
+    @Order(8)
+    @DisplayName("異常系：アルバム型で、ページのサイズが未設定の場合、400を返し更新しない")
+    void updatePortfolio_albumInvalidSettings() throws Exception {
+      mockMvc
+          .perform(
+              put(PORTFOLIOS + "/2")
+                  .with(SecurityMockMvcRequestPostProcessors.authentication(owner()))
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(readJsonFile("update_album_missing_page_size.json")))
+          .andExpect(status().isBadRequest())
+          .andExpect(
+              jsonPath("$.message").value(ErrorEnum.INVALID_PORTFOLIO_SETTINGS.getErrorMessage()));
+
+      assertEquals(
+          "grid",
+          jdbcTemplate.queryForObject(
+              "SELECT template_kbn::text FROM photo.portfolio_mst"
+                  + " WHERE account_no = 1 AND portfolio_no = 2",
+              String.class));
+    }
   }
 
   @Nested
@@ -639,8 +696,85 @@ public class PortfolioControllerIntegrationTest {
       assertEquals("draft", statusOf(1L, 2L));
     }
 
+    @Test
+    @Order(6)
+    @DisplayName("正常系：アルバム型で、全ページの写真枠の数の合計と写真の枚数が一致する場合、公開できる")
+    void updatePortfolioStatus_publishAlbum() throws Exception {
+      saveAsFrame("update_album_two_pages.json");
+
+      mockMvc
+          .perform(
+              put(PORTFOLIOS + "/2/status")
+                  .with(SecurityMockMvcRequestPostProcessors.authentication(owner()))
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(readJsonFile("status_published.json")))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.message").value("ポートフォリオを公開しました。"));
+
+      assertEquals("published", statusOf(1L, 2L));
+    }
+
+    @Test
+    @Order(7)
+    @DisplayName("異常系：アルバム型で、写真枠の数の合計（3）と写真の枚数（2）が一致しない場合、公開できず400を返す")
+    void updatePortfolioStatus_albumNotPublishable() throws Exception {
+      saveAsFrame("update_album_three_slots.json");
+
+      mockMvc
+          .perform(
+              put(PORTFOLIOS + "/2/status")
+                  .with(SecurityMockMvcRequestPostProcessors.authentication(owner()))
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(readJsonFile("status_published.json")))
+          .andExpect(status().isBadRequest())
+          .andExpect(
+              jsonPath("$.message").value(ErrorEnum.PORTFOLIO_NOT_PUBLISHABLE.getErrorMessage()));
+
+      assertEquals("draft", statusOf(1L, 2L));
+    }
+
+    @Test
+    @Order(8)
+    @DisplayName("正常系：アルバム型で表紙に額縁を適用した場合、表紙と全ページの写真枠の数の合計（1＋1）と写真の枚数（2）が一致すれば公開できる")
+    void updatePortfolioStatus_publishAlbumWithCover() throws Exception {
+      saveAsFrame("update_album_with_cover.json");
+
+      mockMvc
+          .perform(
+              put(PORTFOLIOS + "/2/status")
+                  .with(SecurityMockMvcRequestPostProcessors.authentication(owner()))
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(readJsonFile("status_published.json")))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.message").value("ポートフォリオを公開しました。"));
+
+      assertEquals("published", statusOf(1L, 2L));
+    }
+
+    @Test
+    @Order(9)
+    @DisplayName("正常系：アルバム型で裏表紙に額縁を適用した場合、全ページと裏表紙の写真枠の数の合計（1＋1）と写真の枚数（2）が一致すれば公開できる")
+    void updatePortfolioStatus_publishAlbumWithBackCover() throws Exception {
+      saveAsFrame("update_album_with_back_cover.json");
+
+      mockMvc
+          .perform(
+              put(PORTFOLIOS + "/2/status")
+                  .with(SecurityMockMvcRequestPostProcessors.authentication(owner()))
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(readJsonFile("status_published.json")))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.message").value("ポートフォリオを公開しました。"));
+
+      assertEquals("published", statusOf(1L, 2L));
+    }
+
     /**
-     * 下書きのグリッド型ポートフォリオ（番号2）を、指定したリクエストで額縁型に更新する
+     * 下書きのグリッド型ポートフォリオ（番号2）を、指定したリクエストで額縁型・アルバム型に更新する
      *
      * @param fileName 更新リクエストのJSONファイル名
      */
@@ -856,7 +990,7 @@ public class PortfolioControllerIntegrationTest {
               get("/api/v1/portfolio-templates")
                   .with(SecurityMockMvcRequestPostProcessors.authentication(owner())))
           .andExpect(status().isOk())
-          .andExpect(jsonPath("$.templateList.length()").value(3))
+          .andExpect(jsonPath("$.templateList.length()").value(4))
           .andExpect(jsonPath("$.gridRowPatternList.length()").value(4));
     }
   }

@@ -124,6 +124,20 @@ const frameDetail = {
   templateSettings: { frameTemplateNo: 1, frame: frameDefinition(2, 1), messages: ["春の訪れ"] },
 };
 
+/** アルバム型・下書きのポートフォリオ詳細（A5縦。写真枠1・メッセージ枠1のページと、写真枠1のページの2ページ） */
+const albumDetail = {
+  ...gridDetail,
+  statusKbn: "draft" as const,
+  templateKbn: "album" as const,
+  templateSettings: {
+    pageSize: { width: 148, height: 210 },
+    pages: [
+      { frameTemplateNo: 1, frame: frameDefinition(1, 1), messages: ["旅のはじまり"] },
+      { frameTemplateNo: 2, frame: frameDefinition(1, 0), messages: [] },
+    ],
+  },
+};
+
 /**
  * 要素が、文書内でこの順に並んでいるかを判定する
  *
@@ -1036,6 +1050,209 @@ describe("PortfolioEditForm", () => {
       const dialog = screen.getByRole("dialog", { name: "プレビュー" });
       expect(within(dialog).getAllByTestId("frame-slot")).toHaveLength(2);
       expect(within(dialog).getByText("春の訪れ")).toBeInTheDocument();
+    });
+  });
+
+  describe("アルバム型", () => {
+    beforeEach(() => {
+      mockGetFrameTemplateList.mockResolvedValue({
+        frameTemplateList: [
+          frameTemplate(1, "1枚・メッセージ付き", frameDefinition(1, 1)),
+          frameTemplate(2, "2枚組", frameDefinition(2, 0)),
+          frameTemplate(3, "表紙用", frameDefinition(1, 3)),
+        ],
+      });
+    });
+
+    it("表紙に額縁テンプレートを適用すると、先頭の写真を表紙に当てはめ、1つ目・2つ目のメッセージ枠にテーマ・説明文を表示し、3つ目以降の文面を保存すること", async () => {
+      mockGetPortfolioDetail.mockResolvedValue(gridDetail);
+      mockSavePortfolio.mockResolvedValue({ message: "ポートフォリオを更新しました。", portfolioNo: 3 });
+      render(<PortfolioEditForm accountId="user1" initialPortfolioNo={3} />);
+
+      fireEvent.click(await screen.findByRole("radio", { name: "アルバム" }));
+      const coverEditor = await screen.findByTestId("album-cover-editor");
+      expect(coverEditor).toHaveTextContent("既定の表紙を表示します");
+
+      fireEvent.change(await within(coverEditor).findByRole("combobox", { name: "表紙に適用する額縁テンプレート" }), {
+        target: { value: "3" },
+      });
+      fireEvent.click(within(coverEditor).getByRole("button", { name: "表紙に適用" }));
+      expect(coverEditor).toHaveTextContent("額縁：表紙用");
+      expect(within(coverEditor).getByTestId("album-cover-photos")).toHaveTextContent("写真1枚目を当てはめます");
+      expect(coverEditor).toHaveTextContent("メッセージ1：テーマを表示します");
+      expect(coverEditor).toHaveTextContent("メッセージ2：説明文を表示します");
+      // 表紙の見本には、テーマ・説明文を表示する
+      expect(within(coverEditor).getByText("日本の自然")).toBeInTheDocument();
+      fireEvent.change(within(coverEditor).getByLabelText("表紙のメッセージ3"), { target: { value: "2025年" } });
+
+      // ページは表紙の続きの写真から当てはめる
+      fireEvent.click(screen.getByRole("button", { name: "＋ページを追加" }));
+      expect(screen.getAllByTestId("album-page-photos")[0]).toHaveTextContent("写真2枚目を当てはめます");
+      expect(screen.getByTestId("album-photo-count")).toHaveTextContent("表紙・全ページの写真枠 2枠 / 写真 2枚");
+
+      fireEvent.click(screen.getByRole("button", { name: "保存する" }));
+      await waitFor(() => expect(mockSavePortfolio).toHaveBeenCalled());
+      const { cover } = mockSavePortfolio.mock.calls[0][1].templateSettings;
+      expect(cover.frameTemplateNo).toBe(3);
+      expect(cover.frame.slots).toHaveLength(1);
+      expect(cover.messages).toEqual(["", "", "2025年"]);
+
+      // 既定の表紙に戻すと、表紙の写真枠を数えない
+      fireEvent.click(within(coverEditor).getByRole("button", { name: "既定の表紙に戻す" }));
+      expect(coverEditor).toHaveTextContent("既定の表紙を表示します");
+      expect(screen.getAllByTestId("album-page-photos")[0]).toHaveTextContent("写真1枚目を当てはめます");
+      expect(screen.getByTestId("album-photo-count")).toHaveTextContent("全ページの写真枠 1枠 / 写真 2枚");
+    });
+
+    it("裏表紙に額縁テンプレートを適用すると、最後のページの続きの写真を裏表紙に当てはめ、入力した文面を保存すること", async () => {
+      mockGetPortfolioDetail.mockResolvedValue(gridDetail);
+      mockSavePortfolio.mockResolvedValue({ message: "ポートフォリオを更新しました。", portfolioNo: 3 });
+      render(<PortfolioEditForm accountId="user1" initialPortfolioNo={3} />);
+
+      fireEvent.click(await screen.findByRole("radio", { name: "アルバム" }));
+      fireEvent.click(await screen.findByRole("button", { name: "＋ページを追加" }));
+      const backCoverEditor = screen.getByTestId("album-back-cover-editor");
+      expect(backCoverEditor).toHaveTextContent("既定の裏表紙を表示します");
+
+      // 1枚・メッセージ付きの額縁テンプレートを裏表紙に適用する
+      fireEvent.click(within(backCoverEditor).getByRole("button", { name: "裏表紙に適用" }));
+      expect(backCoverEditor).toHaveTextContent("額縁：1枚・メッセージ付き");
+      expect(within(backCoverEditor).getByTestId("album-back-cover-photos")).toHaveTextContent("写真2枚目を当てはめます");
+      expect(screen.getByTestId("album-photo-count")).toHaveTextContent("全ページ・裏表紙の写真枠 2枠 / 写真 2枚");
+      fireEvent.change(within(backCoverEditor).getByLabelText("裏表紙のメッセージ1"), { target: { value: "おわり" } });
+
+      fireEvent.click(screen.getByRole("button", { name: "保存する" }));
+      await waitFor(() => expect(mockSavePortfolio).toHaveBeenCalled());
+      const { backCover } = mockSavePortfolio.mock.calls[0][1].templateSettings;
+      expect(backCover.frameTemplateNo).toBe(1);
+      expect(backCover.frame.slots).toHaveLength(1);
+      expect(backCover.messages).toEqual(["おわり"]);
+
+      // 既定の裏表紙に戻すと、裏表紙の写真枠を数えない
+      fireEvent.click(within(backCoverEditor).getByRole("button", { name: "既定の裏表紙に戻す" }));
+      expect(backCoverEditor).toHaveTextContent("既定の裏表紙を表示します");
+      expect(screen.getByTestId("album-photo-count")).toHaveTextContent("全ページの写真枠 1枠 / 写真 2枚");
+    });
+
+    it("アルバム型を選ぶと額縁テンプレートを取得し、選んだ額縁テンプレートでページを追加できること", async () => {
+      mockGetPortfolioDetail.mockResolvedValue(gridDetail);
+      render(<PortfolioEditForm accountId="user1" initialPortfolioNo={3} />);
+
+      fireEvent.click(await screen.findByRole("radio", { name: "アルバム" }));
+      const select = await screen.findByRole("combobox", { name: "追加するページの額縁テンプレート" });
+      expect(mockGetFrameTemplateList).toHaveBeenCalledWith("user1");
+      expect(screen.getByText("ページがありません")).toBeInTheDocument();
+      expect(screen.getByLabelText("ページのサイズ（片面）")).toHaveValue("0");
+
+      fireEvent.click(screen.getByRole("button", { name: "＋ページを追加" }));
+      fireEvent.change(select, { target: { value: "2" } });
+      fireEvent.click(screen.getByRole("button", { name: "＋ページを追加" }));
+
+      const items = screen.getAllByTestId("album-page-item");
+      expect(items).toHaveLength(2);
+      expect(items[0]).toHaveTextContent("1ページ目（見開きの右）");
+      expect(items[0]).toHaveTextContent("額縁：1枚・メッセージ付き");
+      expect(items[0]).toHaveTextContent("写真1枚目を当てはめます");
+      expect(items[1]).toHaveTextContent("2ページ目（見開きの左）");
+      expect(items[1]).toHaveTextContent("写真2〜3枚目を当てはめます");
+      expect(screen.getByTestId("album-page-count")).toHaveTextContent("2 / 100ページ");
+      // 写真2枚に対して全ページの写真枠が3つのため、公開するには一致させる必要がある
+      expect(screen.getByTestId("album-photo-count")).toHaveTextContent(
+        "全ページの写真枠 3枠 / 写真 2枚（公開するには一致させてください）"
+      );
+    });
+
+    it("保存すると、ページのサイズと、ページごとのコピーした額縁定義・コピー元の額縁テンプレート番号・文面を送ること", async () => {
+      mockGetPortfolioDetail.mockResolvedValue(gridDetail);
+      mockSavePortfolio.mockResolvedValue({ message: "ポートフォリオを更新しました。", portfolioNo: 3 });
+      render(<PortfolioEditForm accountId="user1" initialPortfolioNo={3} />);
+
+      fireEvent.click(await screen.findByRole("radio", { name: "アルバム" }));
+      await screen.findByRole("combobox", { name: "追加するページの額縁テンプレート" });
+      fireEvent.change(screen.getByLabelText("ページのサイズ（片面）"), { target: { value: "1" } });
+      fireEvent.click(screen.getByRole("button", { name: "＋ページを追加" }));
+      fireEvent.click(screen.getByRole("button", { name: "＋ページを追加" }));
+      fireEvent.change(screen.getByLabelText("2ページ目のメッセージ1"), { target: { value: "旅の終わり" } });
+      expect(screen.getByTestId("album-photo-count")).toHaveTextContent("全ページの写真枠 2枠 / 写真 2枚");
+      fireEvent.click(screen.getByRole("button", { name: "保存する" }));
+
+      await waitFor(() => expect(mockSavePortfolio).toHaveBeenCalled());
+      const data = mockSavePortfolio.mock.calls[0][1];
+      expect(data.templateKbn).toBe("album");
+      expect(data.templateSettings.pageSize).toEqual({ width: 148, height: 210 });
+      expect(data.templateSettings.pages).toHaveLength(2);
+      expect(data.templateSettings.pages[0].frameTemplateNo).toBe(1);
+      expect(data.templateSettings.pages[0].messages).toEqual([""]);
+      expect(data.templateSettings.pages[1].messages).toEqual(["旅の終わり"]);
+      expect(data.templateSettings.pages[1].frame.slots).toHaveLength(1);
+      expect(data.photoList).toEqual([
+        { photoNo: 5, photoSettings: {} },
+        { photoNo: 8, photoSettings: {} },
+      ]);
+    });
+
+    it("アルバム型のポートフォリオは、ページのサイズ・ページ・文面を読み込み、ページの並べ替え・削除ができること", async () => {
+      mockGetPortfolioDetail.mockResolvedValue(albumDetail);
+      mockSavePortfolio.mockResolvedValue({ message: "ポートフォリオを更新しました。", portfolioNo: 3 });
+      render(<PortfolioEditForm accountId="user1" initialPortfolioNo={3} />);
+
+      expect(await screen.findByLabelText("1ページ目のメッセージ1")).toHaveValue("旅のはじまり");
+      expect(screen.getByLabelText("ページのサイズ（片面）")).toHaveValue("1");
+      expect(screen.getByTestId("album-photo-count")).toHaveTextContent("全ページの写真枠 2枠 / 写真 2枚");
+
+      fireEvent.click(screen.getByRole("button", { name: "1ページ目を後ろへ移動" }));
+      expect(screen.getByLabelText("2ページ目のメッセージ1")).toHaveValue("旅のはじまり");
+      fireEvent.click(screen.getByRole("button", { name: "1ページ目を削除" }));
+      expect(screen.getAllByTestId("album-page-item")).toHaveLength(1);
+      fireEvent.click(screen.getByRole("button", { name: "保存する" }));
+
+      await waitFor(() => expect(mockSavePortfolio).toHaveBeenCalled());
+      const pages = mockSavePortfolio.mock.calls[0][1].templateSettings.pages;
+      expect(pages).toHaveLength(1);
+      expect(pages[0].frameTemplateNo).toBe(1);
+      expect(pages[0].messages).toEqual(["旅のはじまり"]);
+    });
+
+    it("ページが上限（100ページ）に達した場合は、ページを追加できないこと", async () => {
+      mockGetPortfolioDetail.mockResolvedValue({
+        ...albumDetail,
+        templateSettings: {
+          ...albumDetail.templateSettings,
+          pages: Array.from({ length: 100 }, () => ({ frameTemplateNo: 2, frame: frameDefinition(1, 0) })),
+        },
+      });
+      render(<PortfolioEditForm accountId="user1" initialPortfolioNo={3} />);
+
+      expect(await screen.findByRole("button", { name: "＋ページを追加" })).toBeDisabled();
+      expect(screen.getByTestId("album-page-count")).toHaveTextContent(
+        "100 / 100ページ（上限に達したため追加できません）"
+      );
+    });
+
+    it("プレビューでは、入力中のテーマ・説明文を載せた表紙の後に見開きのアルバムを表示し、＜＞ボタンでページを捲れること", async () => {
+      mockGetPortfolioDetail.mockResolvedValue(albumDetail);
+      render(<PortfolioEditForm accountId="user1" initialPortfolioNo={3} />);
+
+      fireEvent.change(await screen.findByLabelText(/テーマ/, { selector: "#portfolio-theme" }), {
+        target: { value: "京都の旅" },
+      });
+      fireEvent.click(await screen.findByRole("button", { name: "プレビューを表示" }));
+
+      const dialog = screen.getByRole("dialog", { name: "プレビュー" });
+      const cover = within(dialog).getByRole("group", { name: "表紙" });
+      expect(within(cover).getByText("京都の旅")).toBeInTheDocument();
+      expect(within(cover).getByText("説明文")).toBeInTheDocument();
+      expect(within(dialog).getByTestId("album-page-indicator")).toHaveTextContent("表紙 / 全2ページ");
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "次のページ" }));
+      await waitFor(() =>
+        expect(within(dialog).getByTestId("album-page-indicator")).toHaveTextContent("1ページ目 / 全2ページ")
+      );
+      expect(within(dialog).getByText("旅のはじまり")).toBeInTheDocument();
+      fireEvent.click(within(dialog).getByRole("button", { name: "次のページ" }));
+      await waitFor(() =>
+        expect(within(dialog).getByTestId("album-page-indicator")).toHaveTextContent("2ページ目 / 全2ページ")
+      );
     });
   });
 });

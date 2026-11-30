@@ -75,10 +75,10 @@ func toPortfolio(p usecase.PublishedPortfolio) (*model.Portfolio, error) {
 // toLayout はテンプレートごとのレイアウトを GraphQL のユニオン型（PortfolioLayout）へ変換する。
 //
 // 引数:
-//   - layout: domain.FeatureLayout・domain.GridLayout・domain.FrameLayout のいずれか
+//   - layout: domain.FeatureLayout・domain.GridLayout・domain.FrameLayout・domain.AlbumLayout のいずれか
 //
 // 戻り値:
-//   - model.FeatureLayout・model.GridLayout・model.FrameLayout のいずれか
+//   - model.FeatureLayout・model.GridLayout・model.FrameLayout・model.AlbumLayout のいずれか
 //   - 未知のレイアウトの型・行パターン・写真の向き・フォント・揃えの場合はエラー
 func toLayout(layout domain.Layout) (model.PortfolioLayout, error) {
 	switch l := layout.(type) {
@@ -107,6 +107,8 @@ func toLayout(layout domain.Layout) (model.PortfolioLayout, error) {
 		return model.GridLayout{Rows: rows}, nil
 	case domain.FrameLayout:
 		return toFrameLayout(l)
+	case domain.AlbumLayout:
+		return toAlbumLayout(l)
 	default:
 		return nil, fmt.Errorf("unknown layout type: %T", layout)
 	}
@@ -208,9 +210,65 @@ func toFrameLayout(layout domain.FrameLayout) (model.FrameLayout, error) {
 		BackgroundColor: layout.BackgroundColor,
 		BorderColor:     layout.BorderColor,
 		BorderWidth:     layout.BorderWidth,
+		Shadow:          layout.Shadow,
 		Slots:           slots,
 		Texts:           texts,
 	}, nil
+}
+
+// toAlbumLayout はアルバム型のレイアウトを GraphQL のモデルへ変換する。
+//
+// 引数:
+//   - layout: アルバム型のレイアウト
+//
+// 戻り値:
+//   - GraphQL のアルバム型のレイアウト
+//   - 写真の向き・フォント・揃えが未知の場合はエラー
+func toAlbumLayout(layout domain.AlbumLayout) (model.AlbumLayout, error) {
+	pages, err := mapSlice(layout.Pages, func(page domain.AlbumPage) (*model.AlbumPage, error) {
+		frame, err := toFrameLayout(page.Frame)
+		if err != nil {
+			return nil, err
+		}
+		return &model.AlbumPage{Frame: &frame}, nil
+	})
+	if err != nil {
+		return model.AlbumLayout{}, err
+	}
+	cover, err := toOptionalAlbumPage(layout.Cover)
+	if err != nil {
+		return model.AlbumLayout{}, err
+	}
+	backCover, err := toOptionalAlbumPage(layout.BackCover)
+	if err != nil {
+		return model.AlbumLayout{}, err
+	}
+	return model.AlbumLayout{
+		PageWidth:  layout.PageWidth,
+		PageHeight: layout.PageHeight,
+		Cover:      cover,
+		Pages:      pages,
+		BackCover:  backCover,
+	}, nil
+}
+
+// toOptionalAlbumPage は、未設定の場合がある表紙・裏表紙を GraphQL のアルバム型のページに変換する。
+//
+// 引数:
+//   - page: 表紙・裏表紙（未設定の場合は nil）
+//
+// 戻り値:
+//   - GraphQL のアルバム型のページ（未設定の場合は nil）
+//   - 写真の向き・フォント・揃えが未知の場合はエラー
+func toOptionalAlbumPage(page *domain.AlbumPage) (*model.AlbumPage, error) {
+	if page == nil {
+		return nil, nil
+	}
+	frame, err := toFrameLayout(page.Frame)
+	if err != nil {
+		return nil, err
+	}
+	return &model.AlbumPage{Frame: &frame}, nil
 }
 
 // photoDirections は写真の向き（DB の値）と GraphQL の列挙型の対応。
@@ -249,7 +307,7 @@ func toPhoto(p domain.Photo) (*model.Photo, error) {
 //   - template: テンプレート区分（DB の値）
 //
 // 戻り値:
-//   - GraphQL のテンプレート（FEATURE・GRID・FRAME）
+//   - GraphQL のテンプレート（FEATURE・GRID・FRAME・ALBUM）
 //   - テンプレートが未知の場合はエラー
 func toTemplate(template domain.TemplateKbn) (model.PortfolioTemplate, error) {
 	switch template {
@@ -259,6 +317,8 @@ func toTemplate(template domain.TemplateKbn) (model.PortfolioTemplate, error) {
 		return model.PortfolioTemplateGrid, nil
 	case domain.TemplateFrame:
 		return model.PortfolioTemplateFrame, nil
+	case domain.TemplateAlbum:
+		return model.PortfolioTemplateAlbum, nil
 	default:
 		return "", fmt.Errorf("unknown portfolio template: %q", template)
 	}
