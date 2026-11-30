@@ -44,6 +44,14 @@ public class PortfolioPhotoItemResponse {
   @Schema(description = "管理者により非公開にされているか（trueの写真は公開ページに表示されず、保存もできないため外す必要がある）")
   private Boolean isHiddenByAdmin;
 
+  /** 撮影場所登録有無 */
+  @Schema(description = "撮影場所（緯度・経度）が登録されているか（falseの写真は地図型の地図に表示されない）")
+  private Boolean hasLocation;
+
+  /** 位置情報公開フラグ */
+  @Schema(description = "位置情報を公開しているか（falseの写真は地図型の地図に表示されない）")
+  private Boolean isLocationPublic;
+
   /**
    * PortfolioPhotoModelからPortfolioPhotoItemResponseを生成する
    *
@@ -59,6 +67,9 @@ public class PortfolioPhotoItemResponse {
         .imageFilePath(model.getImageFilePath().value())
         .directionKbn(model.getDirectionKbn())
         .isHiddenByAdmin(model.getIsHiddenByAdmin() != null && model.getIsHiddenByAdmin().value())
+        .hasLocation(model.getHasLocation() != null && model.getHasLocation().value())
+        .isLocationPublic(
+            model.getIsLocationPublic() != null && model.getIsLocationPublic().value())
         .build();
   }
 }

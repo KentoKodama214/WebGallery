@@ -271,7 +271,7 @@ func TestFindPublished_NotPublished(t *testing.T) {
 	}
 }
 
-// TestReaderRoleCannotReadPrivateColumns は、読み取り専用ロールが非公開の列（パスワード・住所・位置情報の公開設定）を読み取れず
+// TestReaderRoleCannotReadPrivateColumns は、読み取り専用ロールが非公開の列（パスワード・住所・緯度経度・位置情報の公開設定・撮影場所の参照）を読み取れず
 // permission denied になること、テーブルを更新できないことを検証する。
 func TestReaderRoleCannotReadPrivateColumns(t *testing.T) {
 	_, reader := setup(t)
@@ -281,6 +281,8 @@ func TestReaderRoleCannotReadPrivateColumns(t *testing.T) {
 		`SELECT password FROM common.account WHERE account_no = 900001`,
 		`SELECT address FROM common.location_mst LIMIT 1`,
 		`SELECT is_location_public FROM photo.photo_mst LIMIT 1`,
+		`SELECT latitude FROM common.location_mst LIMIT 1`,
+		`SELECT location_no FROM photo.photo_mst LIMIT 1`,
 	} {
 		_, err := reader.Exec(ctx, query)
 		if err == nil || !strings.Contains(err.Error(), "permission denied") {
@@ -289,5 +291,60 @@ func TestReaderRoleCannotReadPrivateColumns(t *testing.T) {
 	}
 	if _, err := reader.Exec(ctx, `UPDATE photo.portfolio_mst SET theme = 'x' WHERE account_no = 900001`); err == nil {
 		t.Error("reader role must not be able to update")
+	}
+}
+
+// TestFindPublished_MapLocation は、地図型のポートフォリオで、位置情報を公開している写真だけが撮影場所（緯度・経度・表示名）を持ち、
+// 位置情報が非公開の写真・撮影場所が未登録の写真は撮影場所を持たないことを検証する。
+func TestFindPublished_MapLocation(t *testing.T) {
+	repo, _ := setup(t)
+
+	got, err := repo.FindPublished(context.Background(), 900003, 1)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got == nil || got.Template != domain.TemplateMap || len(got.Photos) != 4 {
+		t.Fatalf("portfolio = %+v", got)
+	}
+	want := []*domain.Location{
+		{Latitude: 35.0394, Longitude: 135.7292, Name: "金閣寺"},
+		nil, // 位置情報が非公開
+		{Latitude: 34.6873, Longitude: 135.5262, Name: "大阪城"},
+		nil, // 撮影場所が未登録
+	}
+	for i, photo := range got.Photos {
+		if !reflect.DeepEqual(photo.Location, want[i]) {
+			t.Errorf("photos[%d] (photoNo=%d) location = %+v, want %+v", i, photo.Photo.PhotoNo, photo.Location, want[i])
+		}
+	}
+}
+
+// TestReaderRoleReadsOnlyPublicMapLocations は、読み取り専用ロールがビュー（photo.portfolio_photo_location）から、
+// 位置情報を公開している、公開中の地図型のポートフォリオに設定された写真の撮影場所だけを読み取れることを検証する
+// （位置情報が非公開の写真・下書きの地図型だけに設定された写真・地図型以外のポートフォリオの写真は返さない）。
+func TestReaderRoleReadsOnlyPublicMapLocations(t *testing.T) {
+	_, reader := setup(t)
+
+	rows, err := reader.Query(context.Background(),
+		`SELECT account_no, photo_no FROM photo.portfolio_photo_location
+		WHERE account_no IN (900001, 900002, 900003) ORDER BY account_no, photo_no`)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	defer rows.Close()
+	var got [][2]int64
+	for rows.Next() {
+		var accountNo, photoNo int64
+		if err := rows.Scan(&accountNo, &photoNo); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, [2]int64{accountNo, photoNo})
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	want := [][2]int64{{900003, 1}, {900003, 3}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("locations = %v, want %v", got, want)
 	}
 }

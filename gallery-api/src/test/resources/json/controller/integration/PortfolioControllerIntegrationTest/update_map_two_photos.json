@@ -1,0 +1,11 @@
+{
+  "theme": "撮影地めぐり",
+  "description": "",
+  "templateKbn": "map",
+  "templateSettings": {},
+  "photoList": [
+    { "photoNo": 1, "photoSettings": {} },
+    { "photoNo": 2, "photoSettings": {} }
+  ],
+  "tagList": []
+}

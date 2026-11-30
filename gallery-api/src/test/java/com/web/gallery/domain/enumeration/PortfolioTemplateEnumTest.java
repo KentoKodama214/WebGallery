@@ -46,6 +46,13 @@ class PortfolioTemplateEnumTest {
     }
 
     @Test
+    @Order(7)
+    @DisplayName("正常系：地図型のDB保存値に一致する場合、地図型を返すこと")
+    void fromValue_map() {
+      assertEquals(PortfolioTemplateEnum.MAP, PortfolioTemplateEnum.fromValue("map"));
+    }
+
+    @Test
     @Order(3)
     @DisplayName("異常系：nullを指定した場合、別の値として扱わずnullを返すこと")
     void fromValue_null() {

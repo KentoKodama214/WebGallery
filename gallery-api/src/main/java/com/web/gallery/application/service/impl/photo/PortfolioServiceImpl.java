@@ -23,6 +23,7 @@ import com.web.gallery.domain.enumeration.ErrorEnum;
 import com.web.gallery.domain.enumeration.PortfolioTemplateEnum;
 import com.web.gallery.domain.exception.GalleryException;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.photo.MappablePhotoCount;
 import com.web.gallery.domain.model.photo.PhotoNo;
 import com.web.gallery.domain.model.photo.PortfolioCount;
 import com.web.gallery.domain.model.photo.PortfolioNo;
@@ -357,7 +358,8 @@ public class PortfolioServiceImpl implements PortfolioService {
             && detail.getPortfolioPhotoModelList().stream()
                 .allMatch(photo ->
                     portfolioTemplateSettingsPolicy.isPublishablePhotoSettings(
-                        templateKbn, photo.getPhotoSettings()));
+                        templateKbn, photo.getPhotoSettings()))
+            && isPublishableMappablePhotos(detail);
     if (!isPublishable) {
       log.info(
           "Portfolio: Not publishable (AccountNo: {}, PortfolioNo: {})",
@@ -365,5 +367,28 @@ public class PortfolioServiceImpl implements PortfolioService {
           portfolio.getPortfolioNo().value());
       throw ErrorEnum.PORTFOLIO_NOT_PUBLISHABLE.toException();
     }
+  }
+
+  /**
+   * 地図に表示できる写真の枚数が、公開できる状態かを判定する
+   *
+   * <p>地図に表示できる写真の枚数が必要なテンプレート（地図型）の場合だけ、DBから枚数を数える
+   *
+   * @param detail ポートフォリオ詳細情報
+   * @return 公開できる場合、true（地図に表示できる写真の枚数が不要なテンプレートは常にtrue）
+   */
+  private boolean isPublishableMappablePhotos(PortfolioDetailModel detail) {
+    PortfolioTemplateEnum templateKbn = detail.getTemplateKbn();
+    if (!portfolioTemplateSettingsPolicy.requiresMappablePhotoCount(templateKbn)) {
+      return true;
+    }
+    List<PhotoNo> photoNos =
+        detail.getPortfolioPhotoModelList().stream().map(PortfolioPhotoModel::getPhotoNo).toList();
+    MappablePhotoCount mappablePhotoCount =
+        new MappablePhotoCount(
+            portfolioMstRepository.countMappablePhotos(
+                detail.getAccountNo(), PhotoNoList.of(photoNos)));
+    return portfolioTemplateSettingsPolicy.isPublishableMappablePhotoCount(
+        templateKbn, mappablePhotoCount);
   }
 }

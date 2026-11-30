@@ -5,6 +5,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.web.gallery.domain.enumeration.PortfolioTemplateEnum;
+import com.web.gallery.domain.model.photo.MappablePhotoCount;
 import com.web.gallery.domain.model.photo.PhotoCount;
 import com.web.gallery.domain.model.photo.TemplateSettings;
 import java.util.Map;
@@ -33,6 +34,8 @@ class PortfolioTemplateSettingsPolicyTest {
   @Mock private FrameTemplateSettingsPolicy frameTemplateSettingsPolicy;
 
   @Mock private AlbumTemplateSettingsPolicy albumTemplateSettingsPolicy;
+
+  @Mock private MapTemplateSettingsPolicy mapTemplateSettingsPolicy;
 
   private final TemplateSettings settings = new TemplateSettings(Map.of("key", "value"));
 
@@ -83,6 +86,20 @@ class PortfolioTemplateSettingsPolicyTest {
       verifyNoInteractions(
           featureTemplateSettingsPolicy, gridTemplateSettingsPolicy, frameTemplateSettingsPolicy);
     }
+
+    @Test
+    @Order(5)
+    @DisplayName("正常系：地図型の場合、地図型のPolicyの判定結果を返すこと")
+    void isValidTemplateSettings_map() {
+      doReturn(true).when(mapTemplateSettingsPolicy).isValidTemplateSettings(settings);
+
+      assertTrue(policy.isValidTemplateSettings(PortfolioTemplateEnum.MAP, settings));
+      verifyNoInteractions(
+          featureTemplateSettingsPolicy,
+          gridTemplateSettingsPolicy,
+          frameTemplateSettingsPolicy,
+          albumTemplateSettingsPolicy);
+    }
   }
 
   @Nested
@@ -131,6 +148,20 @@ class PortfolioTemplateSettingsPolicyTest {
       assertFalse(policy.isValidPhotoSettings(PortfolioTemplateEnum.ALBUM, settings));
       verifyNoInteractions(
           featureTemplateSettingsPolicy, gridTemplateSettingsPolicy, frameTemplateSettingsPolicy);
+    }
+
+    @Test
+    @Order(5)
+    @DisplayName("正常系：地図型の場合、地図型のPolicyの判定結果を返すこと")
+    void isValidPhotoSettings_map() {
+      doReturn(false).when(mapTemplateSettingsPolicy).isValidPhotoSettings(settings);
+
+      assertFalse(policy.isValidPhotoSettings(PortfolioTemplateEnum.MAP, settings));
+      verifyNoInteractions(
+          featureTemplateSettingsPolicy,
+          gridTemplateSettingsPolicy,
+          frameTemplateSettingsPolicy,
+          albumTemplateSettingsPolicy);
     }
   }
 
@@ -181,6 +212,20 @@ class PortfolioTemplateSettingsPolicyTest {
       verifyNoInteractions(
           featureTemplateSettingsPolicy, gridTemplateSettingsPolicy, frameTemplateSettingsPolicy);
     }
+
+    @Test
+    @Order(5)
+    @DisplayName("正常系：地図型の場合、地図型のPolicyの判定結果を返すこと")
+    void isPublishable_map() {
+      doReturn(true).when(mapTemplateSettingsPolicy).isPublishable(settings, new PhotoCount(3));
+
+      assertTrue(policy.isPublishable(PortfolioTemplateEnum.MAP, settings, new PhotoCount(3)));
+      verifyNoInteractions(
+          featureTemplateSettingsPolicy,
+          gridTemplateSettingsPolicy,
+          frameTemplateSettingsPolicy,
+          albumTemplateSettingsPolicy);
+    }
   }
 
   @Nested
@@ -229,6 +274,70 @@ class PortfolioTemplateSettingsPolicyTest {
       assertTrue(policy.isPublishablePhotoSettings(PortfolioTemplateEnum.ALBUM, settings));
       verifyNoInteractions(
           featureTemplateSettingsPolicy, gridTemplateSettingsPolicy, frameTemplateSettingsPolicy);
+    }
+
+    @Test
+    @Order(5)
+    @DisplayName("正常系：地図型の場合、地図型のPolicyの判定結果を返すこと")
+    void isPublishablePhotoSettings_map() {
+      doReturn(true).when(mapTemplateSettingsPolicy).isPublishablePhotoSettings(settings);
+
+      assertTrue(policy.isPublishablePhotoSettings(PortfolioTemplateEnum.MAP, settings));
+      verifyNoInteractions(
+          featureTemplateSettingsPolicy,
+          gridTemplateSettingsPolicy,
+          frameTemplateSettingsPolicy,
+          albumTemplateSettingsPolicy);
+    }
+  }
+
+  @Nested
+  @Order(5)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class requiresMappablePhotoCount {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：地図型の場合、trueを返すこと")
+    void requiresMappablePhotoCount_map() {
+      assertTrue(policy.requiresMappablePhotoCount(PortfolioTemplateEnum.MAP));
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("正常系：地図型以外の場合、falseを返すこと")
+    void requiresMappablePhotoCount_others() {
+      assertFalse(policy.requiresMappablePhotoCount(PortfolioTemplateEnum.FEATURE));
+      assertFalse(policy.requiresMappablePhotoCount(PortfolioTemplateEnum.GRID));
+      assertFalse(policy.requiresMappablePhotoCount(PortfolioTemplateEnum.FRAME));
+      assertFalse(policy.requiresMappablePhotoCount(PortfolioTemplateEnum.ALBUM));
+    }
+  }
+
+  @Nested
+  @Order(6)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class isPublishableMappablePhotoCount {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：地図型の場合、地図型のPolicyの判定結果を返すこと")
+    void isPublishableMappablePhotoCount_map() {
+      MappablePhotoCount count = new MappablePhotoCount(0);
+      doReturn(false).when(mapTemplateSettingsPolicy).isPublishableMappablePhotoCount(count);
+
+      assertFalse(policy.isPublishableMappablePhotoCount(PortfolioTemplateEnum.MAP, count));
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("正常系：地図型以外の場合、地図に表示できる写真の枚数によらずtrueを返し、地図型のPolicyを呼ばないこと")
+    void isPublishableMappablePhotoCount_others() {
+      MappablePhotoCount count = new MappablePhotoCount(0);
+
+      assertTrue(policy.isPublishableMappablePhotoCount(PortfolioTemplateEnum.FEATURE, count));
+      assertTrue(policy.isPublishableMappablePhotoCount(PortfolioTemplateEnum.GRID, count));
+      assertTrue(policy.isPublishableMappablePhotoCount(PortfolioTemplateEnum.FRAME, count));
+      assertTrue(policy.isPublishableMappablePhotoCount(PortfolioTemplateEnum.ALBUM, count));
+      verifyNoInteractions(mapTemplateSettingsPolicy);
     }
   }
 }

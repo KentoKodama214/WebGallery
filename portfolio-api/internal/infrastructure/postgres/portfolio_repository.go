@@ -227,7 +227,8 @@ func (r *PortfolioRepository) FindPublished(ctx context.Context, accountNo, port
 //
 // 戻り値:
 //   - 表示順に並べた写真（削除済みの写真は含めない。管理者により非公開にされた写真は、グリッド型で枠を保つため
-//     HiddenByAdmin を立て、写真番号以外を持たない状態で含める。写真がない場合は空のスライス）
+//     HiddenByAdmin を立て、写真番号以外を持たない状態で含める。撮影場所は、位置情報を公開している、公開中の地図型の
+//     ポートフォリオに設定された写真だけが持つ。写真がない場合は空のスライス）
 //   - DB への問い合わせに失敗した場合はエラー
 func (r *PortfolioRepository) findPhotos(ctx context.Context, accountNo, portfolioNo int64) ([]domain.PortfolioPhoto, error) {
 	rows, err := r.pool.Query(ctx, `
@@ -239,10 +240,16 @@ func (r *PortfolioRepository) findPhotos(ctx context.Context, accountNo, portfol
 			ph.photo_japanese_title,
 			ph.photo_english_title,
 			ph.direction_kbn::text,
-			ph.is_hidden_by_admin
+			ph.is_hidden_by_admin,
+			loc.latitude::float8,
+			loc.longitude::float8,
+			loc.display_name
 		FROM photo.portfolio_photo pp
 		INNER JOIN photo.photo_mst ph
 			ON ph.account_no = pp.account_no AND ph.photo_no = pp.photo_no AND ph.is_deleted = false
+		-- 撮影場所は、位置情報を公開している、公開中の地図型のポートフォリオに設定された写真のものだけを読める（ビューで絞り込み済み）
+		LEFT JOIN photo.portfolio_photo_location loc
+			ON loc.account_no = ph.account_no AND loc.photo_no = ph.photo_no
 		WHERE pp.account_no = $1 AND pp.portfolio_no = $2
 		ORDER BY pp.display_order`, accountNo, portfolioNo)
 	if err != nil {
@@ -250,12 +257,16 @@ func (r *PortfolioRepository) findPhotos(ctx context.Context, accountNo, portfol
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.PortfolioPhoto, error) {
 		var (
-			pp        domain.PortfolioPhoto
-			settings  map[string]any
-			direction string
+			pp           domain.PortfolioPhoto
+			settings     map[string]any
+			direction    string
+			latitude     *float64
+			longitude    *float64
+			locationName *string
 		)
 		if err := row.Scan(&pp.DisplayOrder, &settings, &pp.Photo.PhotoNo, &pp.Photo.ImageFilePath,
-			&pp.Photo.JapaneseTitle, &pp.Photo.EnglishTitle, &direction, &pp.HiddenByAdmin); err != nil {
+			&pp.Photo.JapaneseTitle, &pp.Photo.EnglishTitle, &direction, &pp.HiddenByAdmin,
+			&latitude, &longitude, &locationName); err != nil {
 			return pp, err
 		}
 		pp.Settings = settingsOrEmpty(settings)
@@ -265,6 +276,9 @@ func (r *PortfolioRepository) findPhotos(ctx context.Context, accountNo, portfol
 			return pp, nil
 		}
 		pp.Photo.Direction = domain.Direction(direction)
+		if latitude != nil && longitude != nil && locationName != nil {
+			pp.Location = &domain.Location{Latitude: *latitude, Longitude: *longitude, Name: *locationName}
+		}
 		return pp, nil
 	})
 }

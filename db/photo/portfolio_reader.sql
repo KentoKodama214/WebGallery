@@ -23,3 +23,43 @@ GRANT SELECT (account_no, photo_no, is_deleted, is_hidden_by_admin, image_file_p
 	ON photo.photo_mst TO portfolio_reader;
 
 GRANT SELECT ON photo.portfolio_mst, photo.portfolio_photo, photo.portfolio_tag_mst TO portfolio_reader;
+
+
+/* Create Views */
+-- 地図型のポートフォリオで地図にピンを立てるための、写真の撮影場所（緯度・経度・表示名）。
+-- 撮影場所は所有者が非公開にしうる情報のため、portfolio_reader には location_mst・is_location_public の列を直接読ませず、
+-- このビュー（所有者の権限で実行される）経由で、次をすべて満たす写真の撮影場所だけを読ませる。
+--   ・位置情報を公開している（is_location_public = true）
+--   ・未削除で、管理者により非公開にされていない
+--   ・公開中の地図型のポートフォリオに設定されている
+-- 住所（address）・管理名（management_name）は返さない。
+CREATE OR REPLACE VIEW photo.portfolio_photo_location AS
+	SELECT
+		ph.account_no,
+		ph.photo_no,
+		lm.latitude,
+		lm.longitude,
+		lm.display_name
+	FROM photo.photo_mst ph
+	INNER JOIN common.location_mst lm
+		ON lm.account_no = ph.account_no
+		AND lm.location_no = ph.location_no
+		AND lm.is_deleted = false
+	WHERE ph.is_location_public = true
+		AND ph.is_deleted = false
+		AND ph.is_hidden_by_admin = false
+		AND EXISTS (
+			SELECT 1
+			FROM photo.portfolio_photo pp
+			INNER JOIN photo.portfolio_mst pm
+				ON pm.account_no = pp.account_no
+				AND pm.portfolio_no = pp.portfolio_no
+			WHERE pp.account_no = ph.account_no
+				AND pp.photo_no = ph.photo_no
+				AND pm.template_kbn = 'map'
+				AND pm.status_kbn = 'published'
+		);
+
+COMMENT ON VIEW photo.portfolio_photo_location IS '地図型のポートフォリオに表示する写真の撮影場所 : 位置情報を公開している、公開中の地図型ポートフォリオに設定された写真のみ（portfolio_reader 向け）';
+
+GRANT SELECT ON photo.portfolio_photo_location TO portfolio_reader;

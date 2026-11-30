@@ -202,7 +202,15 @@ describe("PhotoPickerDialog", () => {
     await waitFor(() => {
       expect(onComplete).toHaveBeenCalledWith([
         { photoNo: 3, imageFilePath: "", label: "写真3", directionKbn: "square" },
-        { photoNo: 1, imageFilePath: "", label: "富士山", directionKbn: "vertical" },
+        // 新しく選んだ写真は、地図型の警告に使う撮影場所の登録有無・位置情報の公開設定を検索結果から引き継ぐ（未設定は false）
+        {
+          photoNo: 1,
+          imageFilePath: "",
+          label: "富士山",
+          directionKbn: "vertical",
+          hasLocation: false,
+          isLocationPublic: false,
+        },
       ]);
     });
   });

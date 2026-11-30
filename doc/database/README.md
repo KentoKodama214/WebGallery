@@ -87,4 +87,4 @@ docker compose --profile docs run --rm schemaspy
 18. `photo/portfolio_photo.sql` - ポートフォリオ写真テーブル
 19. `photo/portfolio_tag_mst.sql` - ポートフォリオタグマスタテーブル
 20. `photo/frame_template_mst.sql` - 額縁テンプレートマスタテーブル
-21. `photo/portfolio_reader.sql` - portfolio-api 用の読み取り専用ロール `portfolio_reader`（表示に必要なテーブル・列の SELECT のみを付与）
+21. `photo/portfolio_reader.sql` - portfolio-api 用の読み取り専用ロール `portfolio_reader`（表示に必要なテーブル・列の SELECT のみを付与）と、地図型で表示する撮影場所のビュー `photo.portfolio_photo_location`（位置情報を公開している、公開中の地図型のポートフォリオに設定された写真の緯度・経度・表示名だけを返す）

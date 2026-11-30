@@ -21,6 +21,10 @@ export interface PickedPhoto {
   label: string;
   /** 向き区分（vertical / horizontal / square / none） */
   directionKbn: string;
+  /** 撮影場所（緯度・経度）が登録されているか（地図型で地図に表示できるかの判定に使う） */
+  hasLocation?: boolean;
+  /** 位置情報を公開しているか（地図型で地図に表示できるかの判定に使う） */
+  isLocationPublic?: boolean;
 }
 
 interface PhotoPickerDialogProps {
@@ -49,6 +53,8 @@ function toPickedPhoto(photo: PortfolioPhotoCandidate): PickedPhoto {
     imageFilePath: photo.imageFilePath,
     label: photo.photoJapaneseTitle || `写真${photo.photoNo}`,
     directionKbn: photo.directionKbn,
+    hasLocation: photo.hasLocation ?? false,
+    isLocationPublic: photo.isLocationPublic ?? false,
   };
 }
 

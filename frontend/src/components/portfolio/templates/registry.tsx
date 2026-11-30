@@ -12,6 +12,7 @@ import { AlbumTemplate } from "./AlbumTemplate";
 import { FeatureTemplate } from "./FeatureTemplate";
 import { FrameTemplate } from "./FrameTemplate";
 import { GridTemplate } from "./GridTemplate";
+import { MapTemplate } from "./MapTemplate";
 
 /**
  * レイアウトの型（`__typename`）ごとの描画関数
@@ -32,6 +33,7 @@ const TEMPLATE_RENDERERS: {
   AlbumLayout: (layout, summary) => (
     <AlbumTemplate layout={layout} theme={summary.theme} description={summary.description} />
   ),
+  MapLayout: (layout) => <MapTemplate layout={layout} />,
 };
 
 /**

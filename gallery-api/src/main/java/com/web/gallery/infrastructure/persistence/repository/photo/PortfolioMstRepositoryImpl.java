@@ -19,8 +19,10 @@ import com.web.gallery.domain.enumeration.ErrorEnum;
 import com.web.gallery.domain.exception.GalleryException;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.photo.DisplayOrder;
+import com.web.gallery.domain.model.photo.HasLocation;
 import com.web.gallery.domain.model.photo.ImageFilePath;
 import com.web.gallery.domain.model.photo.IsHiddenByAdmin;
+import com.web.gallery.domain.model.photo.IsLocationPublic;
 import com.web.gallery.domain.model.photo.PhotoCount;
 import com.web.gallery.domain.model.photo.PhotoJapaneseTitle;
 import com.web.gallery.domain.model.photo.PhotoNo;
@@ -173,6 +175,8 @@ public class PortfolioMstRepositoryImpl implements PortfolioMstRepository {
         .photoJapaneseTitle(new PhotoJapaneseTitle(dto.getPhotoJapaneseTitle()))
         .imageFilePath(new ImageFilePath(dto.getImageFilePath()))
         .directionKbn(dto.getDirectionKbn())
+        .hasLocation(new HasLocation(dto.getHasLocation()))
+        .isLocationPublic(new IsLocationPublic(dto.getIsLocationPublic()))
         .build();
   }
 
@@ -233,6 +237,23 @@ public class PortfolioMstRepositoryImpl implements PortfolioMstRepository {
         accountNo.value(), photoNoList.stream().map(PhotoNo::value).toList());
   }
 
+  /**
+   * 指定した写真番号のうち、アカウントが所有する未削除の写真で、地図に表示できる（撮影場所が登録され、位置情報を公開している）写真の件数を取得する
+   *
+   * @param accountNo アカウント番号
+   * @param photoNoList 写真番号の一覧
+   * @return 件数（写真番号の一覧が空の場合は0）
+   */
+  @Override
+  public Integer countMappablePhotos(AccountNo accountNo, PhotoNoList photoNoList) {
+    if (photoNoList.isEmpty()) {
+      // IN句が空になるとSQL構文エラーになるため、問い合わせずに0件とする
+      return 0;
+    }
+    return portfolioPhotoMapper.countMappablePhotos(
+        accountNo.value(), photoNoList.stream().map(PhotoNo::value).toList());
+  }
+
   private PortfolioModel toPortfolioModel(PortfolioDto dto) {
     return PortfolioModel.builder()
         .accountNo(new AccountNo(dto.getAccountNo()))
@@ -285,6 +306,8 @@ public class PortfolioMstRepositoryImpl implements PortfolioMstRepository {
         .imageFilePath(new ImageFilePath(dto.getImageFilePath()))
         .directionKbn(dto.getDirectionKbn())
         .isHiddenByAdmin(new IsHiddenByAdmin(dto.getIsHiddenByAdmin()))
+        .hasLocation(new HasLocation(dto.getHasLocation()))
+        .isLocationPublic(new IsLocationPublic(dto.getIsLocationPublic()))
         .build();
   }
 

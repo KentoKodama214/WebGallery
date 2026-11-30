@@ -37,4 +37,10 @@ public class PortfolioPhotoDto {
 
   /** 管理者非公開フラグ */
   private Boolean isHiddenByAdmin;
+
+  /** 撮影場所登録有無（撮影場所マスタに未削除の撮影場所が登録されているか） */
+  private Boolean hasLocation;
+
+  /** 位置情報公開フラグ */
+  private Boolean isLocationPublic;
 }

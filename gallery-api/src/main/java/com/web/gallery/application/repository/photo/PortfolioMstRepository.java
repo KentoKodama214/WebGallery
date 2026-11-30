@@ -84,4 +84,13 @@ public interface PortfolioMstRepository {
    * @return 件数（写真番号の一覧が空の場合は0）
    */
   Integer countAvailablePhotos(AccountNo accountNo, PhotoNoList photoNoList);
+
+  /**
+   * 指定した写真番号のうち、アカウントが所有する未削除の写真で、地図に表示できる（撮影場所が登録され、位置情報を公開している）写真の件数を取得する
+   *
+   * @param accountNo アカウント番号
+   * @param photoNoList 写真番号の一覧
+   * @return 件数
+   */
+  Integer countMappablePhotos(AccountNo accountNo, PhotoNoList photoNoList);
 }

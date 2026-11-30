@@ -16,6 +16,8 @@ const (
 	TemplateFrame TemplateKbn = "frame"
 	// TemplateAlbum はアルバム型（額縁テンプレートを1ページずつ当てはめたページを見開きで捲って見せる）。
 	TemplateAlbum TemplateKbn = "album"
+	// TemplateMap は地図型（写真に登録された撮影場所をもとに日本地図上にピンを立て、ピンを選ぶと写真を見せる）。
+	TemplateMap TemplateKbn = "map"
 )
 
 // Direction は写真の向き（DB の photo.direction_enum の値）。
@@ -55,6 +57,19 @@ type PortfolioPhoto struct {
 	// HiddenByAdmin は管理者により非公開にされた写真かどうか（photo_mst.is_hidden_by_admin）。
 	// true の場合、公開ページには写真を出さないため、Photo は写真番号以外を持たない。
 	HiddenByAdmin bool
+	// Location は写真の撮影場所。撮影場所が未登録・位置情報が非公開・公開中の地図型のポートフォリオに
+	// 設定されていない写真は nil（DB のビュー photo.portfolio_photo_location が返す写真だけが持つ）。
+	Location *Location
+}
+
+// Location は写真の撮影場所。
+type Location struct {
+	// Latitude は緯度（location_mst.latitude）。
+	Latitude float64
+	// Longitude は経度（location_mst.longitude）。
+	Longitude float64
+	// Name は撮影場所の表示名（location_mst.display_name）。
+	Name string
 }
 
 // Tag はポートフォリオのタグ。

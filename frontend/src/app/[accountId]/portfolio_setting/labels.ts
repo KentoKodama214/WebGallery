@@ -12,4 +12,5 @@ export const PORTFOLIO_TEMPLATE_LABELS: Record<PortfolioTemplateKbn, string> = {
   grid: "グリッド",
   frame: "額縁",
   album: "アルバム",
+  map: "地図",
 };

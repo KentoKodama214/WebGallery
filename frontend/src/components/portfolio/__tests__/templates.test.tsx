@@ -3,6 +3,26 @@ import "@testing-library/jest-dom";
 import { renderPortfolioLayout } from "../templates/registry";
 import type { AlbumPageFrame, PortfolioLayout, PublicPhoto } from "@/lib/portfolio-api/types";
 
+// 地図型の地図（Leaflet）は jsdom で描画できないため、ピンをボタンとして並べる代替に置き換える
+// （地図そのものの振る舞いは components/map/__tests__/PortfolioMap.test.tsx で検証する）
+jest.mock("@/components/map/PortfolioMap", () => ({
+  PortfolioMap: ({
+    pins,
+    onSelect,
+  }: {
+    pins: { locationName: string }[];
+    onSelect: (index: number) => void;
+  }) => (
+    <div data-testid="portfolio-map">
+      {pins.map((pin, index) => (
+        <button key={index} type="button" data-testid={`map-pin-${index}`} onClick={() => onSelect(index)}>
+          ピン：{pin.locationName}
+        </button>
+      ))}
+    </div>
+  ),
+}));
+
 /** テンプレートに渡すテーマ・説明文（表紙を持つアルバム型だけが使う） */
 const SUMMARY = { theme: "旅の記録", description: "" };
 
@@ -369,5 +389,57 @@ describe("ポートフォリオのテンプレート", () => {
     render(<>{renderPortfolioLayout({ __typename: "SlideLayout" } as unknown as PortfolioLayout, SUMMARY)}</>);
 
     expect(screen.getByText("このポートフォリオは表示できません")).toBeInTheDocument();
+  });
+
+  describe("地図型", () => {
+    const layout: PortfolioLayout = {
+      __typename: "MapLayout",
+      pins: [
+        { latitude: 35.0394, longitude: 135.7292, locationName: "金閣寺", photos: [photo(1, "金閣"), photo(3, "雪の金閣")] },
+        { latitude: 34.6873, longitude: 135.5262, locationName: "大阪城", photos: [photo(2, "天守閣")] },
+      ],
+    };
+
+    it("地図と撮影地の一覧を表示し、ピンを選ぶまでは写真を表示しないこと", () => {
+      render(<>{renderPortfolioLayout(layout, SUMMARY)}</>);
+
+      expect(screen.getByTestId("portfolio-map")).toBeInTheDocument();
+      const list = screen.getByRole("navigation", { name: "撮影地の一覧" });
+      expect(within(list).getByRole("button", { name: "金閣寺（2枚）" })).toHaveAttribute("aria-pressed", "false");
+      expect(within(list).getByRole("button", { name: "大阪城（1枚）" })).toBeInTheDocument();
+      expect(screen.getByText("地図のピンを選ぶと、その場所で撮影した写真を表示します")).toBeInTheDocument();
+      expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    });
+
+    it("地図のピンを選ぶと、その撮影地点の写真をすべて表示すること", () => {
+      render(<>{renderPortfolioLayout(layout, SUMMARY)}</>);
+
+      fireEvent.click(screen.getByTestId("map-pin-0"));
+
+      const selected = screen.getByTestId("map-selected-pin");
+      expect(within(selected).getByRole("heading", { name: "金閣寺" })).toBeInTheDocument();
+      expect(within(selected).getByRole("img", { name: "金閣" })).toHaveAttribute("src", "/photos/1.jpg");
+      expect(within(selected).getByRole("img", { name: "雪の金閣" })).toHaveAttribute("src", "/photos/3.jpg");
+      expect(selected).toHaveAttribute("aria-live", "polite");
+      expect(screen.getByRole("button", { name: "金閣寺（2枚）" })).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("撮影地の一覧のボタンからも写真を表示できること（キーボードでの代替手段）", () => {
+      render(<>{renderPortfolioLayout(layout, SUMMARY)}</>);
+
+      fireEvent.click(screen.getByRole("button", { name: "大阪城（1枚）" }));
+
+      const selected = screen.getByTestId("map-selected-pin");
+      expect(within(selected).getByRole("heading", { name: "大阪城" })).toBeInTheDocument();
+      expect(within(selected).getByRole("img", { name: "天守閣" })).toBeInTheDocument();
+      expect(within(selected).queryByRole("img", { name: "金閣" })).not.toBeInTheDocument();
+    });
+
+    it("地図に表示できる写真がない場合、その旨を表示し地図を表示しないこと", () => {
+      render(<>{renderPortfolioLayout({ __typename: "MapLayout", pins: [] }, SUMMARY)}</>);
+
+      expect(screen.getByText("地図に表示できる写真がありません")).toBeInTheDocument();
+      expect(screen.queryByTestId("portfolio-map")).not.toBeInTheDocument();
+    });
   });
 });

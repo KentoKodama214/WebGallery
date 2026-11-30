@@ -109,6 +109,17 @@ type ComplexityRoot struct {
 		Photos  func(childComplexity int) int
 	}
 
+	MapLayout struct {
+		Pins func(childComplexity int) int
+	}
+
+	MapPin struct {
+		Latitude     func(childComplexity int) int
+		LocationName func(childComplexity int) int
+		Longitude    func(childComplexity int) int
+		Photos       func(childComplexity int) int
+	}
+
 	Photo struct {
 		Direction     func(childComplexity int) int
 		EnglishTitle  func(childComplexity int) int
@@ -448,6 +459,38 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.GridRow.Photos(childComplexity), true
+
+	case "MapLayout.pins":
+		if e.ComplexityRoot.MapLayout.Pins == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MapLayout.Pins(childComplexity), true
+
+	case "MapPin.latitude":
+		if e.ComplexityRoot.MapPin.Latitude == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MapPin.Latitude(childComplexity), true
+	case "MapPin.locationName":
+		if e.ComplexityRoot.MapPin.LocationName == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MapPin.LocationName(childComplexity), true
+	case "MapPin.longitude":
+		if e.ComplexityRoot.MapPin.Longitude == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MapPin.Longitude(childComplexity), true
+	case "MapPin.photos":
+		if e.ComplexityRoot.MapPin.Photos == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MapPin.Photos(childComplexity), true
 
 	case "Photo.direction":
 		if e.ComplexityRoot.Photo.Direction == nil {
@@ -821,6 +864,20 @@ func (ec *executionContext) childFields_GridRow(ctx context.Context, field graph
 		return ec.fieldContext_GridRow_photos(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type GridRow", field.Name)
+}
+
+func (ec *executionContext) childFields_MapPin(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "latitude":
+		return ec.fieldContext_MapPin_latitude(ctx, field)
+	case "longitude":
+		return ec.fieldContext_MapPin_longitude(ctx, field)
+	case "locationName":
+		return ec.fieldContext_MapPin_locationName(ctx, field)
+	case "photos":
+		return ec.fieldContext_MapPin_photos(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type MapPin", field.Name)
 }
 
 func (ec *executionContext) childFields_Photo(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -2257,6 +2314,139 @@ func (ec *executionContext) fieldContext_GridRow_photos(_ context.Context, field
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_GridPhoto(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _MapLayout_pins(ctx context.Context, field graphql.CollectedField, obj *model.MapLayout) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MapLayout_pins(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Pins, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MapPin) graphql.Marshaler {
+			return ec.marshalNMapPin2ᚕᚖgithubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐMapPinᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MapLayout_pins(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MapLayout",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MapPin(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _MapPin_latitude(ctx context.Context, field graphql.CollectedField, obj *model.MapPin) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MapPin_latitude(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Latitude, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MapPin_latitude(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MapPin", field, false, false, "Float")
+}
+
+func (ec *executionContext) _MapPin_longitude(ctx context.Context, field graphql.CollectedField, obj *model.MapPin) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MapPin_longitude(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Longitude, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MapPin_longitude(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MapPin", field, false, false, "Float")
+}
+
+func (ec *executionContext) _MapPin_locationName(ctx context.Context, field graphql.CollectedField, obj *model.MapPin) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MapPin_locationName(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.LocationName, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MapPin_locationName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MapPin", field, false, false, "String")
+}
+
+func (ec *executionContext) _MapPin_photos(ctx context.Context, field graphql.CollectedField, obj *model.MapPin) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MapPin_photos(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Photos, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.Photo) graphql.Marshaler {
+			return ec.marshalNPhoto2ᚕᚖgithubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐPhotoᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MapPin_photos(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MapPin",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_Photo(ctx, field)
 		},
 	}
 	return fc, nil
@@ -4095,6 +4285,13 @@ func (ec *executionContext) _PortfolioLayout(ctx context.Context, sel ast.Select
 	switch obj := (obj).(type) {
 	case nil:
 		return graphql.Null
+	case model.MapLayout:
+		return ec._MapLayout(ctx, sel, &obj)
+	case *model.MapLayout:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._MapLayout(ctx, sel, obj)
 	case model.GridLayout:
 		return ec._GridLayout(ctx, sel, &obj)
 	case *model.GridLayout:
@@ -4611,6 +4808,87 @@ func (ec *executionContext) _GridRow(ctx context.Context, sel ast.SelectionSet, 
 			}
 		case "photos":
 			out.Values[i] = ec._GridRow_photos(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var mapLayoutImplementors = []string{"MapLayout", "PortfolioLayout"}
+
+func (ec *executionContext) _MapLayout(ctx context.Context, sel ast.SelectionSet, obj *model.MapLayout) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, mapLayoutImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("MapLayout")
+		case "pins":
+			out.Values[i] = ec._MapLayout_pins(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var mapPinImplementors = []string{"MapPin"}
+
+func (ec *executionContext) _MapPin(ctx context.Context, sel ast.SelectionSet, obj *model.MapPin) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, mapPinImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("MapPin")
+		case "latitude":
+			out.Values[i] = ec._MapPin_latitude(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "longitude":
+			out.Values[i] = ec._MapPin_longitude(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "locationName":
+			out.Values[i] = ec._MapPin_locationName(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "photos":
+			out.Values[i] = ec._MapPin_photos(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -5565,6 +5843,46 @@ func (ec *executionContext) marshalNInt2int(ctx context.Context, sel ast.Selecti
 		graphql.AddInvalidNullFromMarshaler(ctx, "Int!")
 	}
 	return res
+}
+
+func (ec *executionContext) marshalNMapPin2ᚕᚖgithubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐMapPinᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.MapPin) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNMapPin2ᚖgithubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐMapPin(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNMapPin2ᚖgithubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐMapPin(ctx context.Context, sel ast.SelectionSet, v *model.MapPin) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "MapPin!")
+		return graphql.Null
+	}
+	return ec._MapPin(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNPhoto2ᚕᚖgithubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐPhotoᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.Photo) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNPhoto2ᚖgithubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐPhoto(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) marshalNPhoto2ᚖgithubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐPhoto(ctx context.Context, sel ast.SelectionSet, v *model.Photo) graphql.Marshaler {

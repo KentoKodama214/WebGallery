@@ -87,6 +87,28 @@ public class PortfolioControllerIntegrationTest {
         StandardCharsets.UTF_8);
   }
 
+  /**
+   * account_no=1の写真に撮影場所（ロケーション番号は写真番号と同じ）を登録する
+   *
+   * @param photoNo 写真番号
+   * @param isLocationPublic 位置情報を公開するならtrue
+   */
+  private void registLocation(Long photoNo, boolean isLocationPublic) {
+    jdbcTemplate.update(
+        "INSERT INTO common.location_mst (account_no, location_no, created_by, created_at,"
+            + " updated_by, updated_at, management_name, display_name, address, latitude,"
+            + " longitude) VALUES (1, ?, 1, NOW(), 1, NOW(), ?, ?, '', 35.0394, 135.7292)",
+        photoNo,
+        "管理名" + photoNo,
+        "撮影地" + photoNo);
+    jdbcTemplate.update(
+        "UPDATE photo.photo_mst SET location_no = ?, is_location_public = ?"
+            + " WHERE account_no = 1 AND photo_no = ?",
+        photoNo,
+        isLocationPublic,
+        photoNo);
+  }
+
   private String statusOf(Long accountNo, Long portfolioNo) {
     return jdbcTemplate.queryForObject(
         "SELECT status_kbn::text FROM photo.portfolio_mst WHERE account_no = ? AND portfolio_no = ?",
@@ -183,6 +205,27 @@ public class PortfolioControllerIntegrationTest {
           .andExpect(jsonPath("$.photoList[0].directionKbn").value("horizontal"))
           .andExpect(jsonPath("$.photoList[1].photoNo").value(2))
           .andExpect(jsonPath("$.tagList[0].tagJapaneseName").value("自然"));
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("正常系：写真ごとに撮影場所の登録有無と位置情報公開フラグを取得できる")
+    void getPortfolioDetail_location() throws Exception {
+      doAnswer(invocation -> invocation.getArgument(0))
+          .when(fileRepository)
+          .getPresignedUrl(any(ImageFilePath.class));
+      registLocation(1L, false);
+
+      mockMvc
+          .perform(
+              get(PORTFOLIOS + "/1")
+                  .with(SecurityMockMvcRequestPostProcessors.authentication(owner())))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.photoList[0].photoNo").value(1))
+          .andExpect(jsonPath("$.photoList[0].hasLocation").value(true))
+          .andExpect(jsonPath("$.photoList[0].isLocationPublic").value(false))
+          .andExpect(jsonPath("$.photoList[1].photoNo").value(2))
+          .andExpect(jsonPath("$.photoList[1].hasLocation").value(false));
     }
 
     @Test
@@ -587,6 +630,28 @@ public class PortfolioControllerIntegrationTest {
                   + " WHERE account_no = 1 AND portfolio_no = 2",
               String.class));
     }
+
+    @Test
+    @Order(20)
+    @DisplayName("正常系：地図型に変更し、空のテンプレート設定で保存する")
+    void updatePortfolio_map() throws Exception {
+      mockMvc
+          .perform(
+              put(PORTFOLIOS + "/2")
+                  .with(SecurityMockMvcRequestPostProcessors.authentication(owner()))
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(readJsonFile("update_map_two_photos.json")))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.message").value("ポートフォリオを更新しました。"));
+
+      assertEquals(
+          "map",
+          jdbcTemplate.queryForObject(
+              "SELECT template_kbn::text FROM photo.portfolio_mst"
+                  + " WHERE account_no = 1 AND portfolio_no = 2",
+              String.class));
+    }
   }
 
   @Nested
@@ -773,8 +838,69 @@ public class PortfolioControllerIntegrationTest {
       assertEquals("published", statusOf(1L, 2L));
     }
 
+    @Test
+    @Order(20)
+    @DisplayName("正常系：地図型で、撮影場所が登録され位置情報を公開している写真が1枚以上ある場合、公開できる")
+    void updatePortfolioStatus_publishMap() throws Exception {
+      registLocation(1L, true);
+      saveAsFrame("update_map_two_photos.json");
+
+      mockMvc
+          .perform(
+              put(PORTFOLIOS + "/2/status")
+                  .with(SecurityMockMvcRequestPostProcessors.authentication(owner()))
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(readJsonFile("status_published.json")))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.message").value("ポートフォリオを公開しました。"));
+
+      assertEquals("published", statusOf(1L, 2L));
+    }
+
+    @Test
+    @Order(21)
+    @DisplayName("異常系：地図型で、撮影場所が登録された写真がすべて位置情報を非公開にしている場合、公開できず400を返す")
+    void updatePortfolioStatus_mapLocationPrivate() throws Exception {
+      registLocation(1L, false);
+      saveAsFrame("update_map_two_photos.json");
+
+      mockMvc
+          .perform(
+              put(PORTFOLIOS + "/2/status")
+                  .with(SecurityMockMvcRequestPostProcessors.authentication(owner()))
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(readJsonFile("status_published.json")))
+          .andExpect(status().isBadRequest())
+          .andExpect(
+              jsonPath("$.message").value(ErrorEnum.PORTFOLIO_NOT_PUBLISHABLE.getErrorMessage()));
+
+      assertEquals("draft", statusOf(1L, 2L));
+    }
+
+    @Test
+    @Order(22)
+    @DisplayName("異常系：地図型で、撮影場所が登録された写真が1枚もない場合、公開できず400を返す")
+    void updatePortfolioStatus_mapNoLocation() throws Exception {
+      saveAsFrame("update_map_two_photos.json");
+
+      mockMvc
+          .perform(
+              put(PORTFOLIOS + "/2/status")
+                  .with(SecurityMockMvcRequestPostProcessors.authentication(owner()))
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(readJsonFile("status_published.json")))
+          .andExpect(status().isBadRequest())
+          .andExpect(
+              jsonPath("$.message").value(ErrorEnum.PORTFOLIO_NOT_PUBLISHABLE.getErrorMessage()));
+
+      assertEquals("draft", statusOf(1L, 2L));
+    }
+
     /**
-     * 下書きのグリッド型ポートフォリオ（番号2）を、指定したリクエストで額縁型・アルバム型に更新する
+     * 下書きのグリッド型ポートフォリオ（番号2）を、指定したリクエストで額縁型・アルバム型・地図型に更新する
      *
      * @param fileName 更新リクエストのJSONファイル名
      */
@@ -990,7 +1116,7 @@ public class PortfolioControllerIntegrationTest {
               get("/api/v1/portfolio-templates")
                   .with(SecurityMockMvcRequestPostProcessors.authentication(owner())))
           .andExpect(status().isOk())
-          .andExpect(jsonPath("$.templateList.length()").value(4))
+          .andExpect(jsonPath("$.templateList.length()").value(5))
           .andExpect(jsonPath("$.gridRowPatternList.length()").value(4));
     }
   }
@@ -1107,6 +1233,8 @@ public class PortfolioControllerIntegrationTest {
           .andExpect(jsonPath("$.photoList[0].photoJapaneseTitle").value("金閣寺"))
           .andExpect(jsonPath("$.photoList[0].directionKbn").value("horizontal"))
           .andExpect(jsonPath("$.photoList[0].imageFilePath").value("https://signed/1/1-aaa.jpg"))
+          .andExpect(jsonPath("$.photoList[0].hasLocation").value(false))
+          .andExpect(jsonPath("$.photoList[0].isLocationPublic").value(false))
           .andExpect(jsonPath("$.isLast").value(true));
 
       // 検索語が未指定の場合は、論理削除済みの写真3を除いて写真番号の降順に返す
