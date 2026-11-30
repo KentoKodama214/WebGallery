@@ -47,6 +47,11 @@ interface PortfolioMapProps {
   selectedIndex: number | null;
   /** ピンを選んだときに呼ばれる */
   onSelect: (index: number) => void;
+  /**
+   * 地図の右端に重ねて表示するもの（写真のパネル等）の幅（px）を返す。
+   * 選んだピンがその下に隠れる場合は、隠れていない範囲の中央へピンが来るよう地図を動かす
+   */
+  getRightInset?: () => number;
 }
 
 /**
@@ -54,18 +59,20 @@ interface PortfolioMapProps {
  *
  * 撮影地点ごとにピンを立て、ピンのクリックで選択を通知する。地図は日本周辺の範囲だけを動かせる。
  * ピンを選んだときの写真の表示は呼び出し元が行う（写真のタイトル等のユーザー入力を Leaflet のポップアップの
- * HTML に埋め込まないため）。キーボードの代替手段として、呼び出し元は撮影地の一覧のボタンを併せて置くこと。
+ * HTML に埋め込まないため）。ピンはキーボードでもフォーカスでき、Enterキーで選べる。
  */
-export function PortfolioMap({ pins, selectedIndex, onSelect }: PortfolioMapProps) {
+export function PortfolioMap({ pins, selectedIndex, onSelect, getRightInset }: PortfolioMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<import("leaflet").Map | null>(null);
   const markersRef = useRef<import("leaflet").Marker[]>([]);
   const onSelectRef = useRef(onSelect);
   const selectedIndexRef = useRef(selectedIndex);
+  const getRightInsetRef = useRef(getRightInset);
 
   useEffect(() => {
     onSelectRef.current = onSelect;
-  }, [onSelect]);
+    getRightInsetRef.current = getRightInset;
+  }, [onSelect, getRightInset]);
 
   // 地図を初期化し、ピンを立てる（ピンの一覧が変わった場合は立て直す）
   useEffect(() => {
@@ -82,6 +89,8 @@ export function PortfolioMap({ pins, selectedIndex, onSelect }: PortfolioMapProp
         minZoom: MIN_ZOOM,
       });
       map.fitBounds(JAPAN_INITIAL_BOUNDS);
+      // 地図の右側には写真のパネルを重ねるため、OpenStreetMap の帰属表示が隠れないよう左下に置く
+      map.attributionControl?.setPosition("bottomleft");
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         maxZoom: MAX_ZOOM,
@@ -113,7 +122,7 @@ export function PortfolioMap({ pins, selectedIndex, onSelect }: PortfolioMapProp
     };
   }, [pins]);
 
-  // 選択中のピンの色を変え、地図の表示範囲から外れていれば選択中のピンへ移動する
+  // 選択中のピンの色を変え、ピンが地図の表示範囲の外または右端に重ねたものの下にあれば、隠れていない範囲の中央へ移動する
   useEffect(() => {
     selectedIndexRef.current = selectedIndex;
 
@@ -133,8 +142,14 @@ export function PortfolioMap({ pins, selectedIndex, onSelect }: PortfolioMapProp
       });
       if (selectedIndex === null) return;
       const selected = markersRef.current[selectedIndex];
-      if (selected && !map.getBounds().contains(selected.getLatLng())) {
-        map.panTo(selected.getLatLng());
+      if (!selected) return;
+      const size = map.getSize();
+      // 地図の全幅を覆う場合（狭い画面）は、隠れていない範囲がないため地図の全幅を基準にする
+      const inset = getRightInsetRef.current?.() ?? 0;
+      const visibleWidth = inset < size.x ? size.x - inset : size.x;
+      const point = map.latLngToContainerPoint(selected.getLatLng());
+      if (point.x < 0 || point.x > visibleWidth || point.y < 0 || point.y > size.y) {
+        map.panBy([point.x - visibleWidth / 2, point.y - size.y / 2]);
       }
     });
 

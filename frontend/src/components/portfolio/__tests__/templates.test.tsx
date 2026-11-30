@@ -400,39 +400,75 @@ describe("ポートフォリオのテンプレート", () => {
       ],
     };
 
-    it("地図と撮影地の一覧を表示し、ピンを選ぶまでは写真を表示しないこと", () => {
+    it("地図を表示し、ピンを選ぶまでは写真のパネルを閉じたままにすること（撮影地の一覧は表示しない）", () => {
       render(<>{renderPortfolioLayout(layout, SUMMARY)}</>);
 
       expect(screen.getByTestId("portfolio-map")).toBeInTheDocument();
-      const list = screen.getByRole("navigation", { name: "撮影地の一覧" });
-      expect(within(list).getByRole("button", { name: "金閣寺（2枚）" })).toHaveAttribute("aria-pressed", "false");
-      expect(within(list).getByRole("button", { name: "大阪城（1枚）" })).toBeInTheDocument();
       expect(screen.getByText("地図のピンを選ぶと、その場所で撮影した写真を表示します")).toBeInTheDocument();
+      expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+      expect(screen.queryByText(/（\d+枚）/)).not.toBeInTheDocument();
+      const panel = screen.getByTestId("map-photo-panel");
+      expect(panel).toHaveAttribute("data-state", "closed");
+      expect(panel).toHaveClass("translate-x-full");
+      expect(panel).toHaveAttribute("inert");
       expect(screen.queryByRole("img")).not.toBeInTheDocument();
     });
 
-    it("地図のピンを選ぶと、その撮影地点の写真をすべて表示すること", () => {
+    it("地図のピンを選ぶと、右側からパネルが出て、その撮影地点の写真をすべてスクロールできる一覧で表示すること", () => {
       render(<>{renderPortfolioLayout(layout, SUMMARY)}</>);
 
       fireEvent.click(screen.getByTestId("map-pin-0"));
 
-      const selected = screen.getByTestId("map-selected-pin");
-      expect(within(selected).getByRole("heading", { name: "金閣寺" })).toBeInTheDocument();
-      expect(within(selected).getByRole("img", { name: "金閣" })).toHaveAttribute("src", "/photos/1.jpg");
-      expect(within(selected).getByRole("img", { name: "雪の金閣" })).toHaveAttribute("src", "/photos/3.jpg");
-      expect(selected).toHaveAttribute("aria-live", "polite");
-      expect(screen.getByRole("button", { name: "金閣寺（2枚）" })).toHaveAttribute("aria-pressed", "true");
+      const panel = screen.getByRole("complementary", { name: "金閣寺で撮影した写真" });
+      expect(panel).toHaveAttribute("data-state", "open");
+      expect(panel).toHaveClass("absolute", "right-0", "sm:w-1/3", "translate-x-0", "transition-transform");
+      expect(panel).not.toHaveAttribute("inert");
+      expect(within(panel).getByRole("heading", { name: "金閣寺" })).toBeInTheDocument();
+      expect(within(panel).getByText("2枚の写真")).toBeInTheDocument();
+      const list = within(panel).getByTestId("map-photo-list");
+      expect(list).toHaveClass("overflow-y-auto");
+      expect(list).toHaveAttribute("tabindex", "0");
+      expect(within(list).getByRole("img", { name: "金閣" })).toHaveAttribute("src", "/photos/1.jpg");
+      expect(within(list).getByRole("img", { name: "雪の金閣" })).toHaveAttribute("src", "/photos/3.jpg");
+      expect(within(panel).getByRole("button", { name: "閉じる" })).toHaveFocus();
     });
 
-    it("撮影地の一覧のボタンからも写真を表示できること（キーボードでの代替手段）", () => {
+    it("別のピンを選ぶと、パネルの写真がそのピンの写真に入れ替わること", () => {
       render(<>{renderPortfolioLayout(layout, SUMMARY)}</>);
 
-      fireEvent.click(screen.getByRole("button", { name: "大阪城（1枚）" }));
+      fireEvent.click(screen.getByTestId("map-pin-0"));
+      fireEvent.click(screen.getByTestId("map-pin-1"));
 
-      const selected = screen.getByTestId("map-selected-pin");
-      expect(within(selected).getByRole("heading", { name: "大阪城" })).toBeInTheDocument();
-      expect(within(selected).getByRole("img", { name: "天守閣" })).toBeInTheDocument();
-      expect(within(selected).queryByRole("img", { name: "金閣" })).not.toBeInTheDocument();
+      const panel = screen.getByTestId("map-photo-panel");
+      expect(within(panel).getByRole("heading", { name: "大阪城" })).toBeInTheDocument();
+      expect(within(panel).getByRole("img", { name: "天守閣" })).toBeInTheDocument();
+      expect(within(panel).queryByRole("img", { name: "金閣" })).not.toBeInTheDocument();
+    });
+
+    it("×ボタンを押すとパネルが右へスライドして閉じ、フォーカスが地図へ戻ること", () => {
+      render(<>{renderPortfolioLayout(layout, SUMMARY)}</>);
+      const map = screen.getByTestId("portfolio-map");
+      map.tabIndex = 0;
+      fireEvent.click(screen.getByTestId("map-pin-0"));
+
+      fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+
+      const panel = screen.getByTestId("map-photo-panel");
+      expect(panel).toHaveAttribute("data-state", "closed");
+      expect(panel).toHaveClass("translate-x-full");
+      expect(panel).toHaveAttribute("inert");
+      // 閉じるアニメーションの間も内容を残す
+      expect(within(panel).getByRole("heading", { name: "金閣寺", hidden: true })).toBeInTheDocument();
+      expect(map).toHaveFocus();
+    });
+
+    it("パネルの中でEscキーを押すとパネルを閉じること", () => {
+      render(<>{renderPortfolioLayout(layout, SUMMARY)}</>);
+      fireEvent.click(screen.getByTestId("map-pin-1"));
+
+      fireEvent.keyDown(screen.getByRole("button", { name: "閉じる" }), { key: "Escape" });
+
+      expect(screen.getByTestId("map-photo-panel")).toHaveAttribute("data-state", "closed");
     });
 
     it("地図に表示できる写真がない場合、その旨を表示し地図を表示しないこと", () => {

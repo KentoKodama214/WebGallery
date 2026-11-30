@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MapLayout } from "@/lib/portfolio-api/types";
 import { PortfolioMap } from "@/components/map/PortfolioMap";
 import { PortfolioPhotoImage } from "../PortfolioPhotoImage";
@@ -8,11 +8,43 @@ import { PortfolioPhotoImage } from "../PortfolioPhotoImage";
 /**
  * 地図型テンプレート
  *
- * 写真に登録された撮影場所をもとに日本地図上にピンを立て、ピン（または地図の下の撮影地の一覧）を選ぶと、
- * その場所で撮影した写真を地図の下に表示する。同じ撮影地点の写真は1本のピンにまとまっている。
+ * 写真に登録された撮影場所をもとに日本地図上にピンを立て、ピンを選ぶと地図の右側から写真のパネルが
+ * スライドして出てくる。パネルにはその場所で撮影した写真を縦に並べ、パネルの中をスクロールして見られる。
+ * パネルは×ボタン（またはEscキー）で閉じる。同じ撮影地点の写真は1本のピンにまとまっている。
  */
 export function MapTemplate({ layout }: { layout: MapLayout }) {
+  // 選択中のピン（パネルを閉じている間は null）
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  // パネルに表示するピン。閉じるアニメーションの間も内容を残すため、閉じても最後に選んだピンを保持する
+  const [shownIndex, setShownIndex] = useState<number | null>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const photoListRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  const isOpen = selectedIndex !== null;
+  const shown = shownIndex === null ? null : (layout.pins[shownIndex] ?? null);
+
+  const handleSelect = useCallback((index: number) => {
+    setSelectedIndex(index);
+    setShownIndex(index);
+  }, []);
+
+  // パネルを閉じ、フォーカスを地図へ戻す（閉じたパネルは操作できなくなるため）
+  const handleClose = useCallback(() => {
+    setSelectedIndex(null);
+    wrapperRef.current?.querySelector<HTMLElement>('[data-testid="portfolio-map"]')?.focus({ preventScroll: true });
+  }, []);
+
+  // ピンの地図上の位置がパネルに隠れないよう、地図にパネルの幅を伝える
+  const getPanelWidth = useCallback(() => panelRef.current?.offsetWidth ?? 0, []);
+
+  // ピンを選んだら、写真を先頭から見られるようにし、×ボタンへフォーカスを移す
+  useEffect(() => {
+    if (selectedIndex === null) return;
+    if (photoListRef.current) photoListRef.current.scrollTop = 0;
+    closeButtonRef.current?.focus({ preventScroll: true });
+  }, [selectedIndex]);
 
   if (layout.pins.length === 0) {
     return (
@@ -22,52 +54,61 @@ export function MapTemplate({ layout }: { layout: MapLayout }) {
     );
   }
 
-  const selected = selectedIndex === null ? null : (layout.pins[selectedIndex] ?? null);
-
   return (
-    <div className="flex flex-col gap-6" data-testid="map-template">
-      <PortfolioMap pins={layout.pins} selectedIndex={selectedIndex} onSelect={setSelectedIndex} />
+    <div className="flex flex-col gap-2" data-testid="map-template">
+      <p className="text-sm text-gray-700">地図のピンを選ぶと、その場所で撮影した写真を表示します</p>
+      <div ref={wrapperRef} className="relative overflow-hidden rounded">
+        <PortfolioMap
+          pins={layout.pins}
+          selectedIndex={selectedIndex}
+          onSelect={handleSelect}
+          getRightInset={getPanelWidth}
+        />
 
-      <section aria-live="polite" data-testid="map-selected-pin" className="flex flex-col gap-3">
-        {selected ? (
-          <>
-            <h2 className="text-xl font-bold">{selected.locationName}</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {selected.photos.map((photo) => (
-                <figure key={photo.photoNo} className="m-0 flex flex-col gap-1">
-                  <PortfolioPhotoImage photo={photo} className="w-full max-h-[70vh] object-contain rounded" />
-                  <figcaption className="text-sm text-gray-700">
-                    {photo.japaneseTitle || photo.englishTitle}
-                  </figcaption>
-                </figure>
-              ))}
+        <aside
+          ref={panelRef}
+          aria-label={shown ? `${shown.locationName}で撮影した写真` : "撮影地の写真"}
+          inert={!isOpen}
+          data-testid="map-photo-panel"
+          data-state={isOpen ? "open" : "closed"}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") handleClose();
+          }}
+          className={`absolute inset-y-0 right-0 z-[1000] flex w-full sm:w-1/3 sm:min-w-72 flex-col bg-white shadow-xl transition-transform duration-300 ease-out motion-reduce:transition-none ${
+            isOpen ? "translate-x-0" : "translate-x-full"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2 border-b border-gray-200 px-4 py-3">
+            <div className="min-w-0">
+              <h2 className="text-lg font-bold break-words">{shown?.locationName}</h2>
+              {shown && <p className="text-sm text-gray-700">{shown.photos.length}枚の写真</p>}
             </div>
-          </>
-        ) : (
-          <p className="text-gray-700">地図のピンを選ぶと、その場所で撮影した写真を表示します</p>
-        )}
-      </section>
-
-      <nav aria-label="撮影地の一覧">
-        <ul className="flex flex-wrap gap-2">
-          {layout.pins.map((pin, index) => (
-            <li key={`${pin.latitude},${pin.longitude}`}>
-              <button
-                type="button"
-                aria-pressed={index === selectedIndex}
-                onClick={() => setSelectedIndex(index)}
-                className={`text-sm px-3 py-1 border rounded-full ${
-                  index === selectedIndex
-                    ? "border-blue-700 bg-blue-700 text-white"
-                    : "border-gray-400 text-gray-800 hover:bg-gray-100"
-                }`}
-              >
-                {pin.locationName}（{pin.photos.length}枚）
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
+            <button
+              ref={closeButtonRef}
+              type="button"
+              aria-label="閉じる"
+              onClick={handleClose}
+              className="shrink-0 w-9 h-9 flex items-center justify-center rounded-full text-2xl leading-none text-gray-700 hover:bg-gray-100"
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+          {/* キーボードでもスクロールできるよう、写真の一覧にフォーカスできるようにする */}
+          <div
+            ref={photoListRef}
+            tabIndex={0}
+            data-testid="map-photo-list"
+            className="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-4"
+          >
+            {shown?.photos.map((photo) => (
+              <figure key={photo.photoNo} className="m-0 flex flex-col gap-1">
+                <PortfolioPhotoImage photo={photo} className="w-full h-auto object-contain rounded" />
+                <figcaption className="text-sm text-gray-700">{photo.japaneseTitle || photo.englishTitle}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }

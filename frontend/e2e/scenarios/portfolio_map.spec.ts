@@ -142,29 +142,47 @@ test.describe("地図型のポートフォリオ", () => {
         await expect(markers.first()).toHaveAttribute("title", "E2E金閣寺");
         // 位置情報を非公開にした写真の撮影場所の名前は、公開ページのどこにも出さない
         await expect(visitor.getByText("E2E大阪城")).toHaveCount(0);
-        const list = visitor.getByRole("navigation", { name: "撮影地の一覧" });
-        await expect(list.getByRole("button")).toHaveCount(1);
+        // 地図の下に撮影地の一覧は出さない
+        await expect(visitor.getByRole("navigation")).toHaveCount(0);
         await expect(visitor.getByText("地図のピンを選ぶと、その場所で撮影した写真を表示します")).toBeVisible();
+        // 写真のパネルはピンを選ぶまで地図の右の外に隠れている
+        const panel = visitor.getByTestId("map-photo-panel");
+        await expect(panel).toHaveAttribute("data-state", "closed");
+        await expect(panel).not.toBeInViewport();
       });
 
-      await test.step("地図のピンを選ぶと、その撮影地の写真が表示される", async () => {
-        await visitor.getByTestId("portfolio-map").locator(".leaflet-marker-icon").first().click();
-        const selected = visitor.getByTestId("map-selected-pin");
-        await expect(selected.getByRole("heading", { name: "E2E金閣寺" })).toBeVisible();
-        const image = selected.getByRole("img", { name: "E2E公開の写真" });
+      await test.step("地図のピンを選ぶと、地図の右側からパネルが出てその撮影地の写真が表示される", async () => {
+        const map = visitor.getByTestId("portfolio-map");
+        await map.locator(".leaflet-marker-icon").first().click();
+        const panel = visitor.getByRole("complementary", { name: "E2E金閣寺で撮影した写真" });
+        await expect(panel).toHaveAttribute("data-state", "open");
+        await expect(panel.getByRole("heading", { name: "E2E金閣寺" })).toBeVisible();
+        // スライドが終わると、パネルは地図の右端に揃う
+        await expect
+          .poll(async () => {
+            const mapBox = await map.boundingBox();
+            const panelBox = await panel.boundingBox();
+            return mapBox && panelBox ? Math.round(mapBox.x + mapBox.width - (panelBox.x + panelBox.width)) : null;
+          })
+          .toBe(0);
+        const image = panel.getByRole("img", { name: "E2E公開の写真" });
         await expect(image).toBeVisible();
         await expect
           .poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), {
             timeout: 10000,
           })
           .toBe(true);
-        await expect(visitor.getByRole("button", { name: "E2E金閣寺（1枚）" })).toHaveAttribute(
-          "aria-pressed",
-          "true"
-        );
+        await expect(panel.getByTestId("map-photo-list")).toHaveCSS("overflow-y", "auto");
         if (testInfo.project.name === "chromium") {
           await expectNoAccessibilityViolations(visitor);
         }
+      });
+
+      await test.step("×ボタンを押すと、パネルが右へスライドして閉じる", async () => {
+        const panel = visitor.getByTestId("map-photo-panel");
+        await panel.getByRole("button", { name: "閉じる" }).click();
+        await expect(panel).toHaveAttribute("data-state", "closed");
+        await expect(panel).not.toBeInViewport();
       });
     } finally {
       await visitorContext.close();
