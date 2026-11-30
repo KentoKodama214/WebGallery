@@ -169,4 +169,103 @@ describe("AlbumBook", () => {
 
     expect(screen.getByText("ページがありません")).toBeInTheDocument();
   });
+
+  describe("表紙がある場合", () => {
+    /**
+     * 表紙付きのアルバムを描画する
+     *
+     * @param pageCount ページ数
+     */
+    function renderBookWithCover(pageCount: number) {
+      return render(
+        <AlbumBook
+          pageSize={PAGE_SIZE}
+          pageCount={pageCount}
+          label="テストのアルバム"
+          cover={<span>表紙の中身</span>}
+          renderPage={(index) => <span>ページ{index + 1}の中身</span>}
+        />
+      );
+    }
+
+    it("最初の見開きは右に表紙だけを表示し、前へは捲れないこと", () => {
+      renderBookWithCover(3);
+
+      expect(within(screen.getByRole("group", { name: "表紙" })).getByText("表紙の中身")).toBeInTheDocument();
+      expect(screen.queryAllByTestId("album-page")).toHaveLength(0);
+      expect(screen.getByTestId("album-page-indicator")).toHaveTextContent("表紙 / 全3ページ");
+      expect(screen.getByRole("button", { name: "前のページ" })).toBeDisabled();
+    });
+
+    it("表紙を捲ると、紙の表に表紙・裏に表紙の裏を描画し、捲った後は左に表紙の裏・右に1ページ目を表示すること", async () => {
+      renderBookWithCover(3);
+
+      fireEvent.click(screen.getByRole("button", { name: "次のページ" }));
+      const leaf = screen.getByTestId("album-leaf");
+      expect(within(leaf).getByRole("group", { name: "表紙" })).toBeInTheDocument();
+      expect(within(leaf).getByTestId("album-cover-back")).toBeInTheDocument();
+      // 紙の下には、捲った先の見開きの右ページ（1ページ目）を先に描画する
+      expect(visiblePages()).toEqual(["1"]);
+
+      await finishTurn();
+      expect(screen.queryByRole("group", { name: "表紙" })).not.toBeInTheDocument();
+      expect(screen.getByTestId("album-cover-back")).toBeInTheDocument();
+      expect(visiblePages()).toEqual(["1"]);
+      expect(screen.getByTestId("album-page-indicator")).toHaveTextContent("1ページ目 / 全3ページ");
+
+      fireEvent.keyDown(document, { key: "ArrowRight" });
+      await finishTurn();
+      expect(visiblePages()).toEqual(["2", "3"]);
+      expect(screen.getByRole("button", { name: "次のページ" })).toBeDisabled();
+
+      // 前へ2回捲ると表紙に戻る
+      fireEvent.keyDown(document, { key: "ArrowLeft" });
+      await finishTurn();
+      fireEvent.keyDown(document, { key: "ArrowLeft" });
+      await finishTurn();
+      expect(screen.getByRole("group", { name: "表紙" })).toBeInTheDocument();
+    });
+
+    it("裏表紙がある場合は、最後のページの後に捲ると、最後の見開きの左に裏表紙だけを表示すること", async () => {
+      render(
+        <AlbumBook
+          pageSize={PAGE_SIZE}
+          pageCount={2}
+          label="テストのアルバム"
+          cover={<span>表紙の中身</span>}
+          backCover={<span>裏表紙の中身</span>}
+          renderPage={(index) => <span>ページ{index + 1}の中身</span>}
+        />
+      );
+
+      // 表紙 → 1ページ目 → 2ページ目（右は裏表紙の裏）→ 裏表紙
+      for (let i = 0; i < 2; i++) {
+        fireEvent.keyDown(document, { key: "ArrowRight" });
+        await finishTurn();
+      }
+      expect(visiblePages()).toEqual(["2"]);
+      expect(screen.getByTestId("album-cover-back")).toBeInTheDocument();
+      expect(screen.getByTestId("album-page-indicator")).toHaveTextContent("2ページ目 / 全2ページ");
+
+      fireEvent.click(screen.getByRole("button", { name: "次のページ" }));
+      // 捲っている紙の表は裏表紙の裏、裏は裏表紙
+      const leaf = screen.getByTestId("album-leaf");
+      expect(within(leaf).getByTestId("album-cover-back")).toBeInTheDocument();
+      expect(within(leaf).getByRole("group", { name: "裏表紙" })).toBeInTheDocument();
+      await finishTurn();
+
+      expect(within(screen.getByRole("group", { name: "裏表紙" })).getByText("裏表紙の中身")).toBeInTheDocument();
+      expect(screen.queryAllByTestId("album-page")).toHaveLength(0);
+      expect(screen.getByTestId("album-page-indicator")).toHaveTextContent("裏表紙 / 全2ページ");
+      expect(screen.getByRole("button", { name: "次のページ" })).toBeDisabled();
+    });
+
+    it("ページがなくても表紙を表示し、捲れないこと", () => {
+      renderBookWithCover(0);
+
+      expect(screen.queryByText("ページがありません")).not.toBeInTheDocument();
+      expect(screen.getByRole("group", { name: "表紙" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "次のページ" })).toBeDisabled();
+    });
+  });
 });

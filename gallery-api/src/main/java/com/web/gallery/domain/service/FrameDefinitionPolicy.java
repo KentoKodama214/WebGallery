@@ -18,6 +18,7 @@ import org.springframework.stereotype.Component;
  *   <li>{@code size}（必須）：額縁のサイズ。{@code width}・{@code height}（mm）
  *   <li>{@code background}（任意）：額縁の背景（台紙）。{@code color}（{@code #RRGGBB}）
  *   <li>{@code border}（任意）：額縁の外枠。{@code color}（{@code #RRGGBB}）・{@code width}（mm）
+ *   <li>{@code shadow}（任意）：額縁に影を付けるかどうか（真偽値。未設定の場合、表示側は影を付ける）
  *   <li>{@code slots}（必須。1件以上）：写真枠の一覧。{@code x}・{@code y}・{@code width}・{@code
  *       height}（左上の位置と大きさ。mm）・ {@code rotation}（傾き。度）・{@code borderColor}・{@code
  *       borderWidth}（枠線。mm）・{@code shadow}（影）
@@ -42,6 +43,9 @@ public class FrameDefinitionPolicy {
   /** 額縁定義の項目名：外枠 */
   public static final String KEY_BORDER = "border";
 
+  /** 額縁定義の項目名：額縁の影 */
+  public static final String KEY_SHADOW = "shadow";
+
   /** 額縁定義の項目名：写真枠の一覧 */
   public static final String KEY_SLOTS = "slots";
 
@@ -56,7 +60,7 @@ public class FrameDefinitionPolicy {
   public static final Set<String> TEXT_ALIGNS = Set.of("left", "center", "right");
 
   private static final Set<String> DEFINITION_KEYS =
-      Set.of(KEY_SIZE, KEY_BACKGROUND, KEY_BORDER, KEY_SLOTS, KEY_TEXTS);
+      Set.of(KEY_SIZE, KEY_BACKGROUND, KEY_BORDER, KEY_SHADOW, KEY_SLOTS, KEY_TEXTS);
 
   private static final Set<String> SIZE_KEYS = Set.of("width", "height");
 
@@ -121,7 +125,8 @@ public class FrameDefinitionPolicy {
     Map<String, Object> value = definition.value();
     if (!DEFINITION_KEYS.containsAll(value.keySet())
         || !isValidSize(value.get(KEY_SIZE))
-        || !isValidBackground(value.get(KEY_BACKGROUND))) {
+        || !isValidBackground(value.get(KEY_BACKGROUND))
+        || !isOptionalBoolean(value.get(KEY_SHADOW))) {
       return false;
     }
     Map<?, ?> size = (Map<?, ?>) value.get(KEY_SIZE);

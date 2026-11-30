@@ -29,15 +29,29 @@ export const PUBLISHED_PORTFOLIO_QUERY = `query PublishedPortfolio($accountId: I
       ... on FeatureLayout { sections { theme subTheme description photo { ${PHOTO_FIELDS} } } }
       ... on GridLayout { rows { pattern photos { photo { ${PHOTO_FIELDS} } } } }
       ... on FrameLayout {
-        width height backgroundColor borderColor borderWidth
+        width height backgroundColor borderColor borderWidth shadow
         slots { x y width height rotation borderColor borderWidth shadow photo { ${PHOTO_FIELDS} } }
         texts { x y width rotation fontFamily fontSize color align bold italic text }
       }
       ... on AlbumLayout {
         pageWidth pageHeight
+        cover {
+          frame {
+            width height backgroundColor borderColor borderWidth shadow
+            slots { x y width height rotation borderColor borderWidth shadow photo { ${PHOTO_FIELDS} } }
+            texts { x y width rotation fontFamily fontSize color align bold italic text }
+          }
+        }
         pages {
           frame {
-            width height backgroundColor borderColor borderWidth
+            width height backgroundColor borderColor borderWidth shadow
+            slots { x y width height rotation borderColor borderWidth shadow photo { ${PHOTO_FIELDS} } }
+            texts { x y width rotation fontFamily fontSize color align bold italic text }
+          }
+        }
+        backCover {
+          frame {
+            width height backgroundColor borderColor borderWidth shadow
             slots { x y width height rotation borderColor borderWidth shadow photo { ${PHOTO_FIELDS} } }
             texts { x y width rotation fontFamily fontSize color align bold italic text }
           }

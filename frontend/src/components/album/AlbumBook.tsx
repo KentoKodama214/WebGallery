@@ -9,7 +9,13 @@ import {
   type ReactNode,
 } from "react";
 import type { FrameSize } from "@/lib/frame/definition";
-import { describeSpread, getSpreadCount, getSpreadPages } from "@/lib/album/spread";
+import {
+  buildAlbumFaces,
+  describeSpread,
+  getSpreadCount,
+  getSpreadFaces,
+  type AlbumFace,
+} from "@/lib/album/spread";
 
 /** ページを捲る向き（1：次の見開きへ、-1：前の見開きへ） */
 type TurnDirection = 1 | -1;
@@ -44,10 +50,10 @@ const DRAG_THRESHOLD_PX = 4;
 const TURN_COMPLETE_PROGRESS = 0.25;
 
 /**
- * アルバムの縦幅の上限（画面の縦幅に対する比率）。縦長のページでも、見開き全体と下の＜＞ボタンが
- * 公開ページの見出しと合わせて画面に収まるようにする（78 では 1024×768・1280×900 でボタンが画面外に出た）
+ * アルバムの縦幅の上限の既定値（画面の縦幅に対する比率）。縦長のページでも、見開き全体と下の＜＞ボタンが
+ * 周りの見出し等と合わせて画面に収まるようにする（78 では 1024×768・1280×900 でボタンが画面外に出た）
  */
-const MAX_HEIGHT_VH = 70;
+const DEFAULT_MAX_HEIGHT_VH = 70;
 
 interface AlbumBookProps {
   /** ページのサイズ（mm。全ページ共通。見開きの縦横比に使う） */
@@ -62,8 +68,14 @@ interface AlbumBookProps {
   renderPage: (pageIndex: number) => ReactNode;
   /** アルバム全体の名前（読み上げ用） */
   label: string;
+  /** 表紙（指定した場合は、1ページ目の前に写真なしの表紙を置く） */
+  cover?: ReactNode;
+  /** 裏表紙（指定した場合は、最後のページの後に写真なしの裏表紙を置く） */
+  backCover?: ReactNode;
   /** ページ（紙）の色 */
   pageColor?: string;
+  /** アルバムの縦幅の上限（画面の縦幅に対する比率。周りに置く要素の量に合わせて変える） */
+  maxHeightVh?: number;
   testId?: string;
 }
 
@@ -113,16 +125,23 @@ function isEditableTarget(target: EventTarget | null): boolean {
  * 捲っている紙は、表に捲る前のページ、裏に捲った先のページを貼り合わせ、のどを軸に回転させて描画する
  * （紙の下には、捲った先の見開きのもう片側のページを先に描画しておく）。
  * 横長の見開きで見せるため PC・タブレットでの閲覧を想定し、狭い画面では画面の横幅に合わせて縮小する。
+ * 表紙（`cover`）を指定した場合は、最初の見開きの右に表紙だけを置き、表紙を捲ると表紙の裏（左）と1ページ目（右）が開く。
+ * 裏表紙（`backCover`）を指定した場合は、最後のページの後に捲ると、最後の見開きの左に裏表紙だけを置く。
  */
 export function AlbumBook({
   pageSize,
   pageCount,
   renderPage,
   label,
+  cover,
+  backCover,
   pageColor = "#ffffff",
+  maxHeightVh = DEFAULT_MAX_HEIGHT_VH,
   testId = "album-book",
 }: AlbumBookProps) {
-  const spreadCount = getSpreadCount(pageCount);
+  // 表紙・ページ・裏表紙を実物のアルバムの順に並べた面（ページがなくても表紙・裏表紙は表示する）
+  const faces = buildAlbumFaces(pageCount, { cover: cover !== undefined, backCover: backCover !== undefined });
+  const spreadCount = getSpreadCount(faces.length);
   const [spread, setSpread] = useState(0);
   const [turn, setTurn] = useState<Turn | null>(null);
   const bookRef = useRef<HTMLDivElement>(null);
@@ -256,25 +275,26 @@ export function AlbumBook({
     if (turn !== null) settle(turn, 0);
   };
 
-  if (pageCount === 0) {
+  if (faces.length === 0) {
     return <p className="text-center text-gray-700">ページがありません</p>;
   }
 
-  const current = getSpreadPages(currentSpread, pageCount);
+  const sidesOf = (index: number) => getSpreadFaces(faces, index);
+  const current = sidesOf(currentSpread);
   // 紙の下に描画するページ（捲っている間は、捲った先の見開きのうち紙に隠れない側を先に見せる）
   const base =
     turn === null
       ? current
       : turn.direction === 1
-        ? { left: current.left, right: getSpreadPages(currentSpread + 1, pageCount).right }
-        : { left: getSpreadPages(currentSpread - 1, pageCount).left, right: current.right };
+        ? { left: current.left, right: sidesOf(currentSpread + 1).right }
+        : { left: sidesOf(currentSpread - 1).left, right: current.right };
   // 捲っている紙の表（捲る前のページ）と裏（捲った先のページ）
   const leaf =
     turn === null
       ? null
       : turn.direction === 1
-        ? { front: current.right, back: getSpreadPages(currentSpread + 1, pageCount).left }
-        : { front: current.left, back: getSpreadPages(currentSpread - 1, pageCount).right };
+        ? { front: current.right, back: sidesOf(currentSpread + 1).left }
+        : { front: current.left, back: sidesOf(currentSpread - 1).right };
   // 紙が垂直に近いほど濃くする影
   const leafShade = turn === null ? 0 : Math.sin(turn.progress * Math.PI) * 0.35;
   const shadeOverlay = (
@@ -289,22 +309,36 @@ export function AlbumBook({
   const pageStyle: CSSProperties = { backgroundColor: pageColor };
 
   /**
-   * 片面のページを描画する
+   * 片面（ページ・表紙・裏表紙・表紙と裏表紙の裏）を描画する
    *
-   * @param pageIndex ページの位置（ページがない側は null）
-   * @param side 左右のどちらのページか（のど側に影を付ける）
+   * @param content 描画する面（何もない側は null）
+   * @param side 左右のどちらか（のど側に影を付ける）
    */
-  const renderSide = (pageIndex: number | null, side: "left" | "right") =>
-    pageIndex === null ? null : (
+  const renderSide = (content: AlbumFace | null, side: "left" | "right") =>
+    content === null ? null : (
       <div
         className="absolute inset-0 overflow-hidden"
         style={pageStyle}
-        data-testid="album-page"
-        data-page={pageIndex + 1}
-        aria-label={`${pageIndex + 1}ページ目`}
-        role="group"
+        {...(content.kind === "page"
+          ? {
+              "data-testid": "album-page",
+              "data-page": content.index + 1,
+              "aria-label": `${content.index + 1}ページ目`,
+              role: "group",
+            }
+          : content.kind === "cover"
+            ? { "data-testid": "album-cover-side", "aria-label": "表紙", role: "group" }
+            : content.kind === "backCover"
+              ? { "data-testid": "album-back-cover-side", "aria-label": "裏表紙", role: "group" }
+              : { "data-testid": "album-cover-back", "aria-hidden": true })}
       >
-        {renderPage(pageIndex)}
+        {content.kind === "page"
+          ? renderPage(content.index)
+          : content.kind === "cover"
+            ? cover
+            : content.kind === "backCover"
+              ? backCover
+              : null}
         {/* のど（見開きの中央）に向かって暗くなる影 */}
         <div
           aria-hidden="true"
@@ -331,7 +365,7 @@ export function AlbumBook({
         data-testid="album-spread"
         className="relative select-none"
         style={{
-          width: `min(100%, ${MAX_HEIGHT_VH * bookAspect}vh)`,
+          width: `min(100%, ${maxHeightVh * bookAspect}vh)`,
           aspectRatio: `${bookAspect}`,
           perspective: "2500px",
           touchAction: "pan-y",
@@ -398,7 +432,7 @@ export function AlbumBook({
           aria-live="polite"
           data-testid="album-page-indicator"
         >
-          {describeSpread(currentSpread, pageCount)} / 全{pageCount}ページ
+          {describeSpread(current)} / 全{pageCount}ページ
         </p>
         <button
           type="button"

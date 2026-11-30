@@ -735,6 +735,44 @@ public class PortfolioControllerIntegrationTest {
       assertEquals("draft", statusOf(1L, 2L));
     }
 
+    @Test
+    @Order(8)
+    @DisplayName("正常系：アルバム型で表紙に額縁を適用した場合、表紙と全ページの写真枠の数の合計（1＋1）と写真の枚数（2）が一致すれば公開できる")
+    void updatePortfolioStatus_publishAlbumWithCover() throws Exception {
+      saveAsFrame("update_album_with_cover.json");
+
+      mockMvc
+          .perform(
+              put(PORTFOLIOS + "/2/status")
+                  .with(SecurityMockMvcRequestPostProcessors.authentication(owner()))
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(readJsonFile("status_published.json")))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.message").value("ポートフォリオを公開しました。"));
+
+      assertEquals("published", statusOf(1L, 2L));
+    }
+
+    @Test
+    @Order(9)
+    @DisplayName("正常系：アルバム型で裏表紙に額縁を適用した場合、全ページと裏表紙の写真枠の数の合計（1＋1）と写真の枚数（2）が一致すれば公開できる")
+    void updatePortfolioStatus_publishAlbumWithBackCover() throws Exception {
+      saveAsFrame("update_album_with_back_cover.json");
+
+      mockMvc
+          .perform(
+              put(PORTFOLIOS + "/2/status")
+                  .with(SecurityMockMvcRequestPostProcessors.authentication(owner()))
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(readJsonFile("status_published.json")))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.message").value("ポートフォリオを公開しました。"));
+
+      assertEquals("published", statusOf(1L, 2L));
+    }
+
     /**
      * 下書きのグリッド型ポートフォリオ（番号2）を、指定したリクエストで額縁型・アルバム型に更新する
      *

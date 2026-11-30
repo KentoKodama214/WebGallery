@@ -143,6 +143,16 @@ function toFrameSettings(templateKbn: PortfolioTemplateKbn, templateSettings: Re
 }
 
 /**
+ * 写真枠の数を数える範囲（「表紙・全ページ・裏表紙」等。額縁を適用した表紙・裏表紙を含める）を説明する
+ *
+ * @param album アルバムの設定
+ * @returns 範囲の説明
+ */
+function describeAlbumSlotScope(album: AlbumSettingsValue): string {
+  return [album.cover && "表紙", "全ページ", album.backCover && "裏表紙"].filter(Boolean).join("・");
+}
+
+/**
  * アルバム型のポートフォリオ単位の設定（JSON）から、ページのサイズ・ページの一覧を取り出す
  *
  * @param templateKbn テンプレート区分
@@ -153,7 +163,7 @@ function toAlbumSettings(
   templateKbn: PortfolioTemplateKbn,
   templateSettings: Record<string, unknown>
 ): AlbumSettingsValue {
-  if (templateKbn !== "album") return { pageSize: { ...DEFAULT_ALBUM_PAGE_SIZE }, pages: [] };
+  if (templateKbn !== "album") return { pageSize: { ...DEFAULT_ALBUM_PAGE_SIZE }, cover: null, pages: [], backCover: null };
   return parseAlbumSettings(templateSettings);
 }
 
@@ -224,7 +234,12 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
   const [frameTemplatesError, setFrameTemplatesError] = useState("");
   const [pickedFrameTemplateNo, setPickedFrameTemplateNo] = useState("");
   // アルバム型：ページのサイズ・ページの一覧（ページごとに額縁定義のコピーとメッセージの文面を持つ）
-  const [album, setAlbum] = useState<AlbumSettingsValue>({ pageSize: { ...DEFAULT_ALBUM_PAGE_SIZE }, pages: [] });
+  const [album, setAlbum] = useState<AlbumSettingsValue>({
+    pageSize: { ...DEFAULT_ALBUM_PAGE_SIZE },
+    cover: null,
+    pages: [],
+    backCover: null,
+  });
 
   const [isLoading, setIsLoading] = useState(initialPortfolioNo !== undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -364,7 +379,7 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
   };
 
   const frameSlotCount = frameDefinition?.slots.length ?? 0;
-  const albumSlotCount = countAlbumSlots(album.pages);
+  const albumSlotCount = countAlbumSlots(album);
   const appliedFrameTemplateName =
     frameTemplateNo === null
       ? undefined
@@ -670,7 +685,7 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
             albumSlotCount === photos.length ? "text-sm text-green-700" : "text-sm text-red-700"
           }
         >
-          全ページの写真枠 {albumSlotCount}枠 / 写真 {photos.length}枚
+          {describeAlbumSlotScope(album)}の写真枠 {albumSlotCount}枠 / 写真 {photos.length}枚
           {albumSlotCount !== photos.length && "（公開するには一致させてください）"}
         </p>
       )}
@@ -1030,6 +1045,8 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
             frameTemplates={frameTemplates}
             frameTemplatesError={frameTemplatesError}
             photos={photos}
+            theme={theme.trim()}
+            description={description}
           />
         )}
 
@@ -1291,7 +1308,7 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
             {templateKbn === "grid" ? (
               <GridPreview photos={photos} rows={gridRows} />
             ) : templateKbn === "album" ? (
-              <AlbumPreview album={album} photos={photos} />
+              <AlbumPreview album={album} photos={photos} theme={theme} description={description} />
             ) : templateKbn === "frame" && frameDefinition !== null ? (
               <FramePreview
                 definition={frameDefinition}

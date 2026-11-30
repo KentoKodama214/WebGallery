@@ -37,6 +37,8 @@ type DirectiveRoot struct {
 
 type ComplexityRoot struct {
 	AlbumLayout struct {
+		BackCover  func(childComplexity int) int
+		Cover      func(childComplexity int) int
 		PageHeight func(childComplexity int) int
 		PageWidth  func(childComplexity int) int
 		Pages      func(childComplexity int) int
@@ -62,6 +64,7 @@ type ComplexityRoot struct {
 		BorderColor     func(childComplexity int) int
 		BorderWidth     func(childComplexity int) int
 		Height          func(childComplexity int) int
+		Shadow          func(childComplexity int) int
 		Slots           func(childComplexity int) int
 		Texts           func(childComplexity int) int
 		Width           func(childComplexity int) int
@@ -178,6 +181,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 	_ = ec
 	switch typeName + "." + field {
 
+	case "AlbumLayout.backCover":
+		if e.ComplexityRoot.AlbumLayout.BackCover == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AlbumLayout.BackCover(childComplexity), true
+	case "AlbumLayout.cover":
+		if e.ComplexityRoot.AlbumLayout.Cover == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AlbumLayout.Cover(childComplexity), true
 	case "AlbumLayout.pageHeight":
 		if e.ComplexityRoot.AlbumLayout.PageHeight == nil {
 			break
@@ -260,6 +275,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.FrameLayout.Height(childComplexity), true
+	case "FrameLayout.shadow":
+		if e.ComplexityRoot.FrameLayout.Shadow == nil {
+			break
+		}
+
+		return e.ComplexityRoot.FrameLayout.Shadow(childComplexity), true
 	case "FrameLayout.slots":
 		if e.ComplexityRoot.FrameLayout.Slots == nil {
 			break
@@ -722,6 +743,8 @@ func (ec *executionContext) childFields_FrameLayout(ctx context.Context, field g
 		return ec.fieldContext_FrameLayout_borderColor(ctx, field)
 	case "borderWidth":
 		return ec.fieldContext_FrameLayout_borderWidth(ctx, field)
+	case "shadow":
+		return ec.fieldContext_FrameLayout_shadow(ctx, field)
 	case "slots":
 		return ec.fieldContext_FrameLayout_slots(ctx, field)
 	case "texts":
@@ -1188,6 +1211,38 @@ func (ec *executionContext) fieldContext_AlbumLayout_pageHeight(_ context.Contex
 	return graphql.NewScalarFieldContext("AlbumLayout", field, false, false, "Float")
 }
 
+func (ec *executionContext) _AlbumLayout_cover(ctx context.Context, field graphql.CollectedField, obj *model.AlbumLayout) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AlbumLayout_cover(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Cover, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.AlbumPage) graphql.Marshaler {
+			return ec.marshalOAlbumPage2ᚖgithubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐAlbumPage(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AlbumLayout_cover(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AlbumLayout",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AlbumPage(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _AlbumLayout_pages(ctx context.Context, field graphql.CollectedField, obj *model.AlbumLayout) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -1208,6 +1263,38 @@ func (ec *executionContext) _AlbumLayout_pages(ctx context.Context, field graphq
 	)
 }
 func (ec *executionContext) fieldContext_AlbumLayout_pages(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AlbumLayout",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AlbumPage(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AlbumLayout_backCover(ctx context.Context, field graphql.CollectedField, obj *model.AlbumLayout) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AlbumLayout_backCover(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.BackCover, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.AlbumPage) graphql.Marshaler {
+			return ec.marshalOAlbumPage2ᚖgithubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐAlbumPage(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_AlbumLayout_backCover(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "AlbumLayout",
 		Field:      field,
@@ -1498,6 +1585,29 @@ func (ec *executionContext) _FrameLayout_borderWidth(ctx context.Context, field 
 }
 func (ec *executionContext) fieldContext_FrameLayout_borderWidth(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("FrameLayout", field, false, false, "Float")
+}
+
+func (ec *executionContext) _FrameLayout_shadow(ctx context.Context, field graphql.CollectedField, obj *model.FrameLayout) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_FrameLayout_shadow(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Shadow, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_FrameLayout_shadow(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("FrameLayout", field, false, false, "Boolean")
 }
 
 func (ec *executionContext) _FrameLayout_slots(ctx context.Context, field graphql.CollectedField, obj *model.FrameLayout) (ret graphql.Marshaler) {
@@ -4047,9 +4157,19 @@ func (ec *executionContext) _AlbumLayout(ctx context.Context, sel ast.SelectionS
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "cover":
+			out.Values[i] = ec._AlbumLayout_cover(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
 		case "pages":
 			out.Values[i] = ec._AlbumLayout_pages(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "backCover":
+			out.Values[i] = ec._AlbumLayout_backCover(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		default:
@@ -4216,6 +4336,11 @@ func (ec *executionContext) _FrameLayout(ctx context.Context, sel ast.SelectionS
 			}
 		case "borderWidth":
 			out.Values[i] = ec._FrameLayout_borderWidth(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "shadow":
+			out.Values[i] = ec._FrameLayout_shadow(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -5688,6 +5813,13 @@ func (ec *executionContext) marshalN__TypeKind2string(ctx context.Context, sel a
 		graphql.AddInvalidNullFromMarshaler(ctx, "__TypeKind!")
 	}
 	return res
+}
+
+func (ec *executionContext) marshalOAlbumPage2ᚖgithubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐAlbumPage(ctx context.Context, sel ast.SelectionSet, v *model.AlbumPage) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._AlbumPage(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalOBoolean2bool(ctx context.Context, v any) (bool, error) {

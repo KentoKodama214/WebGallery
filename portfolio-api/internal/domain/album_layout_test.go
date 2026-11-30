@@ -1,6 +1,9 @@
 package domain
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 // albumPage はアルバム型のページの設定（額縁型と同じ構造）を作る。
 //
@@ -70,6 +73,124 @@ func TestBuildLayout_Album(t *testing.T) {
 	if len(third.Texts) != 0 {
 		t.Errorf("third page texts = %+v, want none", third.Texts)
 	}
+}
+
+// TestBuildLayout_AlbumCover は、アルバム型で表紙に額縁を適用した場合、写真を表示順の先頭から表紙の写真枠へ割り当て、
+// 続きの写真を1ページ目から割り当てること、表紙の1つ目・2つ目のメッセージ枠にテーマ・説明文を入れ、3つ目以降は保存した文面を使うことを検証する。
+// 表紙が未設定の場合は Cover を nil にすることも検証する。
+func TestBuildLayout_AlbumCover(t *testing.T) {
+	t.Run("表紙の写真枠から写真を割り当て、メッセージ枠にテーマ・説明文と保存した文面を入れる", func(t *testing.T) {
+		p := Portfolio{
+			Template:    TemplateAlbum,
+			Theme:       "旅の記録",
+			Description: "三日間の旅",
+			TemplateSettings: map[string]any{
+				"pageSize": map[string]any{"width": 148.0, "height": 210.0},
+				// 保存した1つ目・2つ目の文面は使わない
+				"cover": albumPage(1, "保存した文面1", "保存した文面2", "2025年 夏"),
+				"pages": []any{albumPage(2)},
+			},
+			Photos: portfolioPhotos(map[string]any{}, map[string]any{}, map[string]any{}),
+		}
+
+		album := buildAlbumLayout(p)
+		if album.Cover == nil {
+			t.Fatal("cover = nil, want cover")
+		}
+		cover := album.Cover.Frame
+		if len(cover.Slots) != 1 || cover.Slots[0].Photo.PhotoNo != 1 {
+			t.Errorf("cover slots = %+v, want photos [1]", cover.Slots)
+		}
+		texts := make([]string, 0, len(cover.Texts))
+		for _, text := range cover.Texts {
+			texts = append(texts, text.Text)
+		}
+		if want := []string{"旅の記録", "三日間の旅", "2025年 夏"}; !reflect.DeepEqual(texts, want) {
+			t.Errorf("cover texts = %v, want %v", texts, want)
+		}
+		page := album.Pages[0].Frame
+		if len(page.Slots) != 2 || page.Slots[0].Photo.PhotoNo != 2 || page.Slots[1].Photo.PhotoNo != 3 {
+			t.Errorf("first page slots = %+v, want photos [2 3]", page.Slots)
+		}
+	})
+
+	t.Run("説明文が空の場合は、2つ目のメッセージ枠を表示しない", func(t *testing.T) {
+		p := Portfolio{
+			Template: TemplateAlbum,
+			Theme:    "旅の記録",
+			TemplateSettings: map[string]any{
+				"cover": albumPage(0, "", ""),
+				"pages": []any{albumPage(0)},
+			},
+		}
+
+		cover := buildAlbumLayout(p).Cover.Frame
+		if len(cover.Texts) != 1 || cover.Texts[0].Text != "旅の記録" {
+			t.Errorf("cover texts = %+v, want [旅の記録]", cover.Texts)
+		}
+	})
+
+	t.Run("表紙が未設定・オブジェクトでない場合は、表紙を nil にして1ページ目から写真を割り当てる", func(t *testing.T) {
+		for _, cover := range []any{nil, "表紙"} {
+			settings := map[string]any{"pages": []any{albumPage(1)}}
+			if cover != nil {
+				settings["cover"] = cover
+			}
+			album := buildAlbumLayout(Portfolio{Template: TemplateAlbum, TemplateSettings: settings,
+				Photos: portfolioPhotos(map[string]any{})})
+			if album.Cover != nil {
+				t.Errorf("cover = %+v, want nil", album.Cover)
+			}
+			if album.Pages[0].Frame.Slots[0].Photo.PhotoNo != 1 {
+				t.Errorf("first page photo = %+v, want photo 1", album.Pages[0].Frame.Slots[0].Photo)
+			}
+		}
+	})
+}
+
+// TestBuildLayout_AlbumBackCover は、アルバム型で、裏表紙の写真枠に最後のページの続きから写真を割り当て、
+// メッセージ枠に保存した文面を入れること、裏表紙が未設定の場合は nil にすることを検証する。
+func TestBuildLayout_AlbumBackCover(t *testing.T) {
+	t.Run("裏表紙の写真枠に最後のページの続きから写真を割り当て、メッセージ枠に保存した文面を入れる", func(t *testing.T) {
+		p := Portfolio{
+			Template:    TemplateAlbum,
+			Theme:       "旅の記録",
+			Description: "三日間の旅",
+			TemplateSettings: map[string]any{
+				"cover":     albumPage(1),
+				"pages":     []any{albumPage(1)},
+				"backCover": albumPage(1, "おわり"),
+			},
+			Photos: portfolioPhotos(map[string]any{}, map[string]any{}, map[string]any{}),
+		}
+
+		album := buildAlbumLayout(p)
+		if album.BackCover == nil {
+			t.Fatal("backCover = nil, want back cover")
+		}
+		backCover := album.BackCover.Frame
+		if len(backCover.Slots) != 1 || backCover.Slots[0].Photo.PhotoNo != 3 {
+			t.Errorf("back cover slots = %+v, want photos [3]", backCover.Slots)
+		}
+		// 裏表紙のメッセージ枠は、テーマ・説明文ではなく保存した文面を表示する
+		if len(backCover.Texts) != 1 || backCover.Texts[0].Text != "おわり" {
+			t.Errorf("back cover texts = %+v, want [おわり]", backCover.Texts)
+		}
+	})
+
+	t.Run("裏表紙が未設定・オブジェクトでない場合は、裏表紙を nil にする", func(t *testing.T) {
+		for _, backCover := range []any{nil, "裏表紙"} {
+			settings := map[string]any{"pages": []any{albumPage(1)}}
+			if backCover != nil {
+				settings["backCover"] = backCover
+			}
+			album := buildAlbumLayout(Portfolio{Template: TemplateAlbum, TemplateSettings: settings,
+				Photos: portfolioPhotos(map[string]any{})})
+			if album.BackCover != nil {
+				t.Errorf("backCover = %+v, want nil", album.BackCover)
+			}
+		}
+	})
 }
 
 // TestBuildLayout_AlbumPhotoAssignment は、アルバム型で、管理者により非公開にされた写真の枠・写真が足りない枠を空き枠

@@ -35,6 +35,8 @@ interface FrameCanvasProps {
   borderColor: string;
   /** 額縁の外枠の太さ（mm） */
   borderWidth: number;
+  /** 額縁に影を付けるかどうか（既定は付ける） */
+  shadow?: boolean;
   slots: FrameCanvasSlot[];
   texts: FrameCanvasText[];
   /**
@@ -119,6 +121,7 @@ export function FrameCanvas({
   backgroundColor,
   borderColor,
   borderWidth,
+  shadow = true,
   slots,
   texts,
   emptySlotLabel,
@@ -140,7 +143,7 @@ export function FrameCanvas({
         aspectRatio: `${size.width} / ${size.height}`,
         containerType: "inline-size",
         backgroundColor: borderColor,
-        boxShadow: "0 6px 18px rgba(0, 0, 0, 0.25)",
+        boxShadow: shadow ? "0 6px 18px rgba(0, 0, 0, 0.25)" : undefined,
       }}
     >
       {/*

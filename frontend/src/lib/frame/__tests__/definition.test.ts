@@ -146,11 +146,19 @@ describe("frame/definition", () => {
   });
 
   describe("parseFrameDefinition", () => {
+    it("額縁の影は真偽値の場合はその値を、真偽値でない場合は影を付ける値にすること", () => {
+      const base = { size: { width: 300, height: 300 }, slots: [] };
+      expect(parseFrameDefinition({ ...base, shadow: false }).shadow).toBe(false);
+      expect(parseFrameDefinition({ ...base, shadow: true }).shadow).toBe(true);
+      expect(parseFrameDefinition({ ...base, shadow: "false" }).shadow).toBe(true);
+    });
+
     it("保存済みの額縁定義をそのまま変換すること", () => {
       const json = {
         size: { width: 254, height: 305 },
         background: { color: "#f5f0e6" },
         border: { color: "#3b2a1a", width: 4 },
+        shadow: false,
         slots: [
           { x: 5, y: 10, width: 40, height: 60, rotation: -3, borderColor: "#ffffff", borderWidth: 1, shadow: true },
         ],
@@ -173,6 +181,8 @@ describe("frame/definition", () => {
       expect(parsed.size).toEqual({ width: 50, height: 254 });
       expect(parsed.background.color).toBe("#ffffff");
       expect(parsed.border).toEqual({ color: "#000000", width: 0 });
+      // 額縁の影の項目がない（項目の追加前に保存した）額縁定義は、追加前と同じく影を付ける
+      expect(parsed.shadow).toBe(true);
       // 位置・大きさは台紙（外枠なしのため 50×254mm）の範囲内に収め、欠けた大きさは台紙の縦横にする
       expect(parsed.slots).toEqual([
         { x: 0, y: 254, width: 1, height: 254, rotation: 180, borderColor: "#ffffff", borderWidth: 0, shadow: false },

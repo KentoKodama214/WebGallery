@@ -15,8 +15,10 @@ import org.springframework.stereotype.Component;
  * <p>アルバム型は、額縁テンプレートを1ページずつ当てはめたページを見開きで並べ、ページを捲って見せる。 ポートフォリオ単位の設定として{@code
  * pageSize}（全ページ共通のページのサイズ。{@code width}・{@code height}（mm））・ {@code
  * pages}（ページの一覧。見開きの片面を1ページとし、各ページは額縁型のポートフォリオ単位の設定と同じ構造（{@code frame}・{@code messages}・{@code
- * frameTemplateNo}。{@link FrameTemplateSettingsPolicy}を参照）を持つ）を持ち、写真単位の設定は持たない。
- * 写真は表示順に、先頭のページの写真枠から順に1枚ずつ当てはめる
+ * frameTemplateNo}。{@link FrameTemplateSettingsPolicy}を参照）を持つ）・{@code
+ * cover}（任意。表紙に適用した額縁。ページと同じ構造で、1つ目・2つ目のメッセージ枠には表示時にテーマ・説明文を入れる）・{@code
+ * backCover}（任意。裏表紙に適用した額縁。ページと同じ構造）を持ち、 写真単位の設定は持たない。
+ * 写真は表示順に、表紙の写真枠、先頭のページの写真枠、裏表紙の写真枠の順に1枚ずつ当てはめる（表紙・裏表紙が未設定の場合は、写真なしの既定の表紙・裏表紙を表示する）
  */
 @Component
 @RequiredArgsConstructor
@@ -28,7 +30,14 @@ public class AlbumTemplateSettingsPolicy {
   /** ポートフォリオ設定の項目名：ページの一覧 */
   public static final String KEY_PAGES = "pages";
 
-  private static final Set<String> TEMPLATE_SETTING_KEYS = Set.of(KEY_PAGE_SIZE, KEY_PAGES);
+  /** ポートフォリオ設定の項目名：表紙 */
+  public static final String KEY_COVER = "cover";
+
+  /** ポートフォリオ設定の項目名：裏表紙 */
+  public static final String KEY_BACK_COVER = "backCover";
+
+  private static final Set<String> TEMPLATE_SETTING_KEYS =
+      Set.of(KEY_PAGE_SIZE, KEY_PAGES, KEY_COVER, KEY_BACK_COVER);
 
   private static final Set<String> PAGE_SIZE_KEYS = Set.of("width", "height");
 
@@ -43,15 +52,17 @@ public class AlbumTemplateSettingsPolicy {
   /**
    * ポートフォリオ単位の設定が妥当かどうかを判定する
    *
-   * <p>未知の項目を含まず、ページのサイズが範囲内で、ページの一覧が上限以下かつ各ページが額縁型の設定として妥当な場合に妥当とする。
-   * 下書き保存時にも適用するため、ページが0件であることや、写真の枚数と写真枠の数の一致は問わない
+   * <p>未知の項目を含まず、ページのサイズが範囲内で、表紙・裏表紙（任意）が額縁型の設定として妥当で、ページの一覧が上限以下かつ各ページが額縁型の設定として
+   * 妥当な場合に妥当とする。下書き保存時にも適用するため、ページが0件であることや、写真の枚数と写真枠の数の一致は問わない
    *
    * @param templateSettings ポートフォリオ単位の設定
    * @return 妥当な場合、true
    */
   public Boolean isValidTemplateSettings(TemplateSettings templateSettings) {
     if (!TEMPLATE_SETTING_KEYS.containsAll(templateSettings.keys())
-        || !isValidPageSize(templateSettings.get(KEY_PAGE_SIZE))) {
+        || !isValidPageSize(templateSettings.get(KEY_PAGE_SIZE))
+        || !isValidCover(templateSettings.get(KEY_COVER))
+        || !isValidCover(templateSettings.get(KEY_BACK_COVER))) {
       return false;
     }
     Object pages = templateSettings.get(KEY_PAGES);
@@ -82,12 +93,12 @@ public class AlbumTemplateSettingsPolicy {
   /**
    * ポートフォリオ単位の設定と写真枚数から、公開できる状態かどうかを判定する
    *
-   * <p>ページが1件以上あり、全ページの写真枠の数の合計と、ポートフォリオに設定した写真の枚数が一致する場合に公開できる
+   * <p>ページが1件以上あり、表紙・全ページ・裏表紙の写真枠の数の合計と、ポートフォリオに設定した写真の枚数が一致する場合に公開できる
    * （過不足があると、空いた写真枠やどのページにも収まらない写真が生じるため）
    *
    * @param templateSettings ポートフォリオ単位の設定
    * @param photoCount ポートフォリオに設定した写真の枚数
-   * @return 設定が妥当で、ページが1件以上あり、写真枠の数の合計と写真の枚数が一致する場合、true
+   * @return 設定が妥当で、ページが1件以上あり、表紙・ページ・裏表紙の写真枠の数の合計と写真の枚数が一致する場合、true
    */
   public Boolean isPublishable(TemplateSettings templateSettings, PhotoCount photoCount) {
     if (photoCount.value() == 0 || !isValidTemplateSettings(templateSettings)) {
@@ -97,7 +108,10 @@ public class AlbumTemplateSettingsPolicy {
     if (pages.isEmpty()) {
       return false;
     }
-    int slotCount = pages.stream().mapToInt(frameTemplateSettingsPolicy::countSlots).sum();
+    int slotCount =
+        countCoverSlots(templateSettings.get(KEY_COVER))
+            + pages.stream().mapToInt(frameTemplateSettingsPolicy::countSlots).sum()
+            + countCoverSlots(templateSettings.get(KEY_BACK_COVER));
     return slotCount == photoCount.value();
   }
 
@@ -111,6 +125,32 @@ public class AlbumTemplateSettingsPolicy {
    */
   public Boolean isPublishablePhotoSettings(TemplateSettings photoSettings) {
     return true;
+  }
+
+  /**
+   * 表紙・裏表紙が妥当かどうかを判定する（未設定は既定の表紙・裏表紙を表示するため妥当とする）
+   *
+   * @param cover 表紙・裏表紙の設定
+   * @return 未設定、または額縁型の設定として妥当な場合、true
+   */
+  private boolean isValidCover(Object cover) {
+    if (cover == null) {
+      return true;
+    }
+    return cover instanceof Map<?, ?> coverMap
+        && frameTemplateSettingsPolicy.isValidTemplateSettings(toPageSettings(coverMap));
+  }
+
+  /**
+   * 表紙・裏表紙の写真枠の数を取得する（妥当と判定済みの設定であること）
+   *
+   * @param cover 表紙・裏表紙の設定
+   * @return 写真枠の数。未設定の場合は0
+   */
+  private int countCoverSlots(Object cover) {
+    return cover instanceof Map<?, ?> coverMap
+        ? frameTemplateSettingsPolicy.countSlots(toPageSettings(coverMap))
+        : 0;
   }
 
   private boolean isValidPageSize(Object pageSize) {

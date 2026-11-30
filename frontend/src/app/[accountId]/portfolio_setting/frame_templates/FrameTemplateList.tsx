@@ -139,6 +139,7 @@ export function FrameTemplateList({ accountId }: FrameTemplateListProps) {
                     backgroundColor={definition.background.color}
                     borderColor={definition.border.color}
                     borderWidth={definition.border.width}
+                    shadow={definition.shadow}
                     slots={definition.slots.map((slot) => ({ ...slot, photo: null }))}
                     texts={definition.texts.map((text, index) => ({ ...text, text: `メッセージ${index + 1}` }))}
                     emptySlotLabel={(index) => `${index + 1}`}

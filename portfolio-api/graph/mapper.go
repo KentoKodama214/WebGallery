@@ -210,6 +210,7 @@ func toFrameLayout(layout domain.FrameLayout) (model.FrameLayout, error) {
 		BackgroundColor: layout.BackgroundColor,
 		BorderColor:     layout.BorderColor,
 		BorderWidth:     layout.BorderWidth,
+		Shadow:          layout.Shadow,
 		Slots:           slots,
 		Texts:           texts,
 	}, nil
@@ -234,11 +235,40 @@ func toAlbumLayout(layout domain.AlbumLayout) (model.AlbumLayout, error) {
 	if err != nil {
 		return model.AlbumLayout{}, err
 	}
+	cover, err := toOptionalAlbumPage(layout.Cover)
+	if err != nil {
+		return model.AlbumLayout{}, err
+	}
+	backCover, err := toOptionalAlbumPage(layout.BackCover)
+	if err != nil {
+		return model.AlbumLayout{}, err
+	}
 	return model.AlbumLayout{
 		PageWidth:  layout.PageWidth,
 		PageHeight: layout.PageHeight,
+		Cover:      cover,
 		Pages:      pages,
+		BackCover:  backCover,
 	}, nil
+}
+
+// toOptionalAlbumPage は、未設定の場合がある表紙・裏表紙を GraphQL のアルバム型のページに変換する。
+//
+// 引数:
+//   - page: 表紙・裏表紙（未設定の場合は nil）
+//
+// 戻り値:
+//   - GraphQL のアルバム型のページ（未設定の場合は nil）
+//   - 写真の向き・フォント・揃えが未知の場合はエラー
+func toOptionalAlbumPage(page *domain.AlbumPage) (*model.AlbumPage, error) {
+	if page == nil {
+		return nil, nil
+	}
+	frame, err := toFrameLayout(page.Frame)
+	if err != nil {
+		return nil, err
+	}
+	return &model.AlbumPage{Frame: &frame}, nil
 }
 
 // photoDirections は写真の向き（DB の値）と GraphQL の列挙型の対応。

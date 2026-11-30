@@ -5,9 +5,12 @@ import Link from "next/link";
 import type { FrameTemplateItem } from "@/lib/api/client";
 import { FRAME_MESSAGE_MAX_LENGTH } from "@/lib/frame/definition";
 import {
+  ALBUM_COVER_AUTO_MESSAGE_COUNT,
   ALBUM_PAGE_MAX_SIZE,
   ALBUM_PAGE_SIZE_PRESETS,
+  countCoverSlots,
   createAlbumPage,
+  getCoverMessages,
   getPagePhotoOffsets,
   type AlbumPageValue,
   type AlbumSettingsValue,
@@ -26,8 +29,29 @@ interface AlbumPagesEditorProps {
   frameTemplates: FrameTemplateItem[] | null;
   /** 額縁テンプレートの取得に失敗した場合のメッセージ */
   frameTemplatesError: string;
-  /** 表示順の写真（各ページの見本に当てはめる） */
+  /** 表示順の写真（表紙・各ページの見本に当てはめる） */
   photos: SelectedPhoto[];
+  /** 入力中のテーマ（表紙の1つ目のメッセージ枠に表示する） */
+  theme: string;
+  /** 入力中の説明文（表紙の2つ目のメッセージ枠に表示する） */
+  description: string;
+}
+
+/** 表紙の自動で入れるメッセージ枠に表示するもの（メッセージ枠の順） */
+const COVER_AUTO_MESSAGE_NAMES = ["テーマ", "説明文"];
+
+/**
+ * 写真枠に当てはめる写真の説明（「写真1〜3枚目を当てはめます」など）を取得する
+ *
+ * @param offset 先頭の写真の位置（0始まり）
+ * @param slotCount 写真枠の数
+ * @returns 説明
+ */
+function describePhotos(offset: number, slotCount: number): string {
+  if (slotCount === 0) return "写真枠なし";
+  return slotCount === 1
+    ? `写真${offset + 1}枚目を当てはめます`
+    : `写真${offset + 1}〜${offset + slotCount}枚目を当てはめます`;
 }
 
 /** 選択肢にないページのサイズを表す選択欄の値 */
@@ -38,7 +62,9 @@ const CUSTOM_PAGE_SIZE = "custom";
  *
  * ページのサイズ（全ページ共通）を選び、額縁テンプレートを選んでページを追加する（額縁定義はページへコピーするため、
  * 額縁テンプレートを後から変更・削除しても影響しない）。ページの並べ替え・削除と、ページごとのメッセージの文面の入力ができる。
- * 写真は表示順に、先頭のページの写真枠から順に当てはめる。
+ * 表紙にも額縁テンプレートを適用でき、1つ目・2つ目のメッセージ枠にはテーマ・説明文を自動で入れる（未適用の場合は既定の表紙）。
+ * 裏表紙にも額縁テンプレートを適用でき、メッセージ枠にはページと同じく入力した文面を表示する（未適用の場合は既定の裏表紙）。
+ * 写真は表示順に、表紙の写真枠、先頭のページの写真枠、裏表紙の写真枠の順に当てはめる。
  */
 export function AlbumPagesEditor({
   accountId,
@@ -47,10 +73,19 @@ export function AlbumPagesEditor({
   frameTemplates,
   frameTemplatesError,
   photos,
+  theme,
+  description,
 }: AlbumPagesEditorProps) {
   const [pickedFrameTemplateNo, setPickedFrameTemplateNo] = useState("");
-  const { pageSize, pages } = album;
-  const offsets = getPagePhotoOffsets(pages);
+  const [pickedCoverTemplateNo, setPickedCoverTemplateNo] = useState("");
+  const [pickedBackCoverTemplateNo, setPickedBackCoverTemplateNo] = useState("");
+  const { pageSize, pages, cover, backCover } = album;
+  const offsets = getPagePhotoOffsets(pages, countCoverSlots(cover));
+  // 裏表紙の写真は、最後のページの写真の続きから当てはめる
+  const backCoverOffset = pages.reduce(
+    (sum, page) => sum + page.definition.slots.length,
+    countCoverSlots(cover)
+  );
   const isFull = pages.length >= ALBUM_PAGE_MAX_SIZE;
   // 選択欄の値が未選択・削除済みのテンプレートの場合は、先頭のテンプレートを選んでいるものとする
   const pickedTemplate =
@@ -59,7 +94,43 @@ export function AlbumPagesEditor({
     (preset) => preset.size.width === pageSize.width && preset.size.height === pageSize.height
   );
 
+  const pickedCoverTemplate =
+    frameTemplates?.find((t) => String(t.frameTemplateNo) === pickedCoverTemplateNo) ?? frameTemplates?.[0];
+
+  const pickedBackCoverTemplate =
+    frameTemplates?.find((t) => String(t.frameTemplateNo) === pickedBackCoverTemplateNo) ?? frameTemplates?.[0];
+
   const updatePages = (next: AlbumPageValue[]) => onChange({ ...album, pages: next });
+
+  const applyCover = () => {
+    if (!pickedCoverTemplate) return;
+    onChange({
+      ...album,
+      cover: createAlbumPage(pickedCoverTemplate.frameTemplateNo, pickedCoverTemplate.frameDefinition),
+    });
+  };
+
+  const updateCoverMessage = (messageIndex: number, value: string) => {
+    if (!cover) return;
+    const messages = [...cover.messages];
+    messages[messageIndex] = value;
+    onChange({ ...album, cover: { ...cover, messages } });
+  };
+
+  const applyBackCover = () => {
+    if (!pickedBackCoverTemplate) return;
+    onChange({
+      ...album,
+      backCover: createAlbumPage(pickedBackCoverTemplate.frameTemplateNo, pickedBackCoverTemplate.frameDefinition),
+    });
+  };
+
+  const updateBackCoverMessage = (messageIndex: number, value: string) => {
+    if (!backCover) return;
+    const messages = [...backCover.messages];
+    messages[messageIndex] = value;
+    onChange({ ...album, backCover: { ...backCover, messages } });
+  };
 
   const addPage = () => {
     if (!pickedTemplate || isFull) return;
@@ -130,6 +201,91 @@ export function AlbumPagesEditor({
         </span>
       </div>
 
+      <section
+        className="flex flex-col gap-2 border border-gray-200 rounded p-3"
+        aria-labelledby="album-cover-heading"
+        data-testid="album-cover-editor"
+      >
+        <h3 id="album-cover-heading" className="text-sm font-bold">
+          表紙
+        </h3>
+        {cover ? (
+          <div className="flex items-start gap-3">
+            <FramePreview
+              definition={cover.definition}
+              photos={photos}
+              messages={getCoverMessages(cover, theme, description)}
+              className="w-36 flex-shrink-0 p-1"
+            />
+            <div className="flex-1 flex flex-col gap-2">
+              <p className="text-sm text-gray-700">額縁：{templateName(cover)}</p>
+              <p className="text-xs text-gray-600" data-testid="album-cover-photos">
+                {describePhotos(0, cover.definition.slots.length)}
+              </p>
+              {cover.definition.texts.map((_, messageIndex) =>
+                messageIndex < ALBUM_COVER_AUTO_MESSAGE_COUNT ? (
+                  <p key={messageIndex} className="text-xs text-gray-700">
+                    メッセージ{messageIndex + 1}：{COVER_AUTO_MESSAGE_NAMES[messageIndex]}を表示します
+                  </p>
+                ) : (
+                  <div key={messageIndex} className="flex flex-col">
+                    <label htmlFor={`album-cover-message-${messageIndex}`} className="text-xs font-bold mb-1">
+                      メッセージ{messageIndex + 1}
+                    </label>
+                    <textarea
+                      id={`album-cover-message-${messageIndex}`}
+                      aria-label={`表紙のメッセージ${messageIndex + 1}`}
+                      value={cover.messages[messageIndex] ?? ""}
+                      maxLength={FRAME_MESSAGE_MAX_LENGTH}
+                      rows={2}
+                      onChange={(e) => updateCoverMessage(messageIndex, e.target.value)}
+                      className="w-full border border-gray-300 rounded px-3 py-2"
+                    />
+                  </div>
+                )
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => onChange({ ...album, cover: null })}
+              className="px-2 py-1 text-sm border border-red-400 text-red-700 rounded"
+            >
+              既定の表紙に戻す
+            </button>
+          </div>
+        ) : (
+          <p className="text-sm text-gray-700">
+            額縁を適用していないため、テーマと説明文を載せた写真なしの既定の表紙を表示します。
+          </p>
+        )}
+        {frameTemplates !== null && frameTemplates.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="表紙に適用する額縁テンプレート"
+              value={pickedCoverTemplate ? String(pickedCoverTemplate.frameTemplateNo) : ""}
+              onChange={(e) => setPickedCoverTemplateNo(e.target.value)}
+              className="border border-gray-300 rounded px-2 py-1"
+            >
+              {frameTemplates.map((template) => (
+                <option key={template.frameTemplateNo} value={String(template.frameTemplateNo)}>
+                  {template.templateName}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={applyCover}
+              className="px-4 py-2 text-sm bg-blue-700 text-white rounded hover:bg-blue-800"
+            >
+              {cover ? "表紙の額縁を変更" : "表紙に適用"}
+            </button>
+          </div>
+        )}
+        <p className="text-xs text-gray-600">
+          表紙の1つ目のメッセージ枠にはテーマ、2つ目には説明文を表示します。写真は表示順の先頭から表紙の写真枠に当てはめ、続きを1ページ目から当てはめます。
+        </p>
+      </section>
+
       {frameTemplatesError ? (
         <p className="text-red-700 text-sm">{frameTemplatesError}</p>
       ) : frameTemplates === null ? (
@@ -176,11 +332,7 @@ export function AlbumPagesEditor({
                   </p>
                   <p className="text-sm text-gray-700">額縁：{templateName(page)}</p>
                   <p className="text-xs text-gray-600" data-testid="album-page-photos">
-                    {slotCount === 0
-                      ? "写真枠なし"
-                      : slotCount === 1
-                        ? `写真${offset + 1}枚目を当てはめます`
-                        : `写真${offset + 1}〜${offset + slotCount}枚目を当てはめます`}
+                    {describePhotos(offset, slotCount)}
                   </p>
                   {page.definition.texts.map((_, messageIndex) => (
                     <div key={messageIndex} className="flex flex-col">
@@ -271,6 +423,84 @@ export function AlbumPagesEditor({
           </span>
         </div>
       )}
+      <section
+        className="flex flex-col gap-2 border border-gray-200 rounded p-3"
+        aria-labelledby="album-back-cover-heading"
+        data-testid="album-back-cover-editor"
+      >
+        <h3 id="album-back-cover-heading" className="text-sm font-bold">
+          裏表紙
+        </h3>
+        {backCover ? (
+          <div className="flex items-start gap-3">
+            <FramePreview
+              definition={backCover.definition}
+              photos={photos}
+              messages={backCover.messages}
+              photoOffset={backCoverOffset}
+              className="w-36 flex-shrink-0 p-1"
+            />
+            <div className="flex-1 flex flex-col gap-2">
+              <p className="text-sm text-gray-700">額縁：{templateName(backCover)}</p>
+              <p className="text-xs text-gray-600" data-testid="album-back-cover-photos">
+                {describePhotos(backCoverOffset, backCover.definition.slots.length)}
+              </p>
+              {backCover.definition.texts.map((_, messageIndex) => (
+                <div key={messageIndex} className="flex flex-col">
+                  <label htmlFor={`album-back-cover-message-${messageIndex}`} className="text-xs font-bold mb-1">
+                    メッセージ{messageIndex + 1}
+                  </label>
+                  <textarea
+                    id={`album-back-cover-message-${messageIndex}`}
+                    aria-label={`裏表紙のメッセージ${messageIndex + 1}`}
+                    value={backCover.messages[messageIndex] ?? ""}
+                    maxLength={FRAME_MESSAGE_MAX_LENGTH}
+                    rows={2}
+                    onChange={(e) => updateBackCoverMessage(messageIndex, e.target.value)}
+                    className="w-full border border-gray-300 rounded px-3 py-2"
+                  />
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => onChange({ ...album, backCover: null })}
+              className="px-2 py-1 text-sm border border-red-400 text-red-700 rounded"
+            >
+              既定の裏表紙に戻す
+            </button>
+          </div>
+        ) : (
+          <p className="text-sm text-gray-700">額縁を適用していないため、写真なしの既定の裏表紙を表示します。</p>
+        )}
+        {frameTemplates !== null && frameTemplates.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="裏表紙に適用する額縁テンプレート"
+              value={pickedBackCoverTemplate ? String(pickedBackCoverTemplate.frameTemplateNo) : ""}
+              onChange={(e) => setPickedBackCoverTemplateNo(e.target.value)}
+              className="border border-gray-300 rounded px-2 py-1"
+            >
+              {frameTemplates.map((template) => (
+                <option key={template.frameTemplateNo} value={String(template.frameTemplateNo)}>
+                  {template.templateName}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={applyBackCover}
+              className="px-4 py-2 text-sm bg-blue-700 text-white rounded hover:bg-blue-800"
+            >
+              {backCover ? "裏表紙の額縁を変更" : "裏表紙に適用"}
+            </button>
+          </div>
+        )}
+        <p className="text-xs text-gray-600">
+          写真は最後のページの続きから裏表紙の写真枠に当てはめます。
+        </p>
+      </section>
+
       <p className="text-xs text-gray-600">
         額縁はページの追加時にこのポートフォリオへコピーされます。額縁テンプレートを後から変更しても反映されないため、変更を反映するにはページを追加し直してください。
       </p>

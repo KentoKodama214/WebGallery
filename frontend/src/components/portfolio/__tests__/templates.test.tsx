@@ -3,6 +3,9 @@ import "@testing-library/jest-dom";
 import { renderPortfolioLayout } from "../templates/registry";
 import type { AlbumPageFrame, PortfolioLayout, PublicPhoto } from "@/lib/portfolio-api/types";
 
+/** テンプレートに渡すテーマ・説明文（表紙を持つアルバム型だけが使う） */
+const SUMMARY = { theme: "旅の記録", description: "" };
+
 function photo(photoNo: number, title = `写真${photoNo}`): PublicPhoto {
   return {
     photoNo,
@@ -24,7 +27,7 @@ describe("ポートフォリオのテンプレート", () => {
             { photo: photo(1, "金閣寺"), theme: "日本の自然", subTheme: "京都", description: "金色に輝く" },
             { photo: photo(2), theme: "光と影", subTheme: "", description: "" },
           ],
-        })}
+        }, SUMMARY)}
       </>
     );
 
@@ -63,7 +66,7 @@ describe("ポートフォリオのテンプレート", () => {
               ],
             },
           ],
-        })}
+        }, SUMMARY)}
       </>
     );
 
@@ -101,7 +104,7 @@ describe("ポートフォリオのテンプレート", () => {
             { pattern: "WIDE_NARROW", photos: [{ photo: null }, { photo: photo(2) }] },
             { pattern: "TWO_EQUAL", photos: [{ photo: photo(3) }, { photo: photo(4) }] },
           ],
-        })}
+        }, SUMMARY)}
       </>
     );
 
@@ -134,7 +137,7 @@ describe("ポートフォリオのテンプレート", () => {
               ],
             },
           ],
-        })}
+        }, SUMMARY)}
       </>
     );
 
@@ -153,6 +156,7 @@ describe("ポートフォリオのテンプレート", () => {
           backgroundColor: "#f5f0e6",
           borderColor: "#3b2a1a",
           borderWidth: 2.5,
+          shadow: false,
           slots: [
             { ...slot, photo: photo(1, "金閣寺") },
             { ...slot, x: 55, rotation: 0, photo: photo(2, "茶畑") },
@@ -172,12 +176,14 @@ describe("ポートフォリオのテンプレート", () => {
               text: "春の訪れ",
             },
           ],
-        })}
+        }, SUMMARY)}
       </>
     );
 
     const frame = screen.getByRole("img", { name: "組写真：金閣寺、茶畑" });
     expect(frame).toHaveStyle({ aspectRatio: "366 / 254" });
+    // 額縁の影を付けない設定の場合は、額縁に影を付けない（写真枠の影は写真枠ごとの設定に従う）
+    expect(frame.style.boxShadow).toBe("");
     const slots = screen.getAllByTestId("frame-slot");
     expect(slots).toHaveLength(2);
     expect(within(slots[0]).getByAltText("金閣寺")).toHaveAttribute("src", "/photos/1.jpg");
@@ -198,9 +204,10 @@ describe("ポートフォリオのテンプレート", () => {
           backgroundColor: "#ffffff",
           borderColor: "#000000",
           borderWidth: 0,
+          shadow: true,
           slots: [{ ...slot, photo: photo(1) }, { ...slot, photo: null }],
           texts: [],
-        })}
+        }, SUMMARY)}
       </>
     );
 
@@ -208,10 +215,12 @@ describe("ポートフォリオのテンプレート", () => {
     expect(slots).toHaveLength(2);
     expect(slots[1].querySelector("img")).toBeNull();
     expect(slots[1]).toBeEmptyDOMElement();
-    expect(screen.getByRole("img", { name: "組写真：写真1" })).toBeInTheDocument();
+    const frame = screen.getByRole("img", { name: "組写真：写真1" });
+    // 額縁の影を付ける設定の場合は、額縁に影を付ける
+    expect(frame.style.boxShadow).not.toBe("");
   });
 
-  it("アルバム型はページを見開きで表示し、各ページの額縁をページの中に縦横比を保って収め、＞ボタンで次の見開きへ捲れること", async () => {
+  it("アルバム型は表紙にテーマ・説明文を載せ、表紙を捲るとページを見開きで表示し、各ページの額縁をページの中に縦横比を保って収め、最後に裏表紙を表示すること", async () => {
     const slot = { x: 5, y: 10, width: 40, height: 60, rotation: 0, borderColor: "#ffffff", borderWidth: 0, shadow: false };
     const frame = (width: number, height: number, slots: AlbumPageFrame["slots"]): AlbumPageFrame => ({
       width,
@@ -219,6 +228,7 @@ describe("ポートフォリオのテンプレート", () => {
       backgroundColor: "#ffffff",
       borderColor: "#000000",
       borderWidth: 0,
+      shadow: true,
       slots,
       texts: [],
     });
@@ -228,21 +238,37 @@ describe("ポートフォリオのテンプレート", () => {
           __typename: "AlbumLayout",
           pageWidth: 148,
           pageHeight: 210,
+          cover: null,
           pages: [
             // ページより横長の額縁は、ページの横幅に合わせる
             { frame: frame(210, 148, [{ ...slot, photo: photo(1, "金閣寺") }]) },
             { frame: frame(148, 210, [{ ...slot, photo: null }]) },
             { frame: frame(148, 210, [{ ...slot, photo: photo(3, "茶畑") }]) },
           ],
-        })}
+          backCover: null,
+        }, { theme: "京都の旅", description: "古都を巡った三日間" })}
       </>
     );
 
     expect(screen.getByRole("region", { name: "フォトアルバム" })).toBeInTheDocument();
     expect(screen.getByTestId("album-spread")).toHaveStyle({ aspectRatio: `${(148 * 2) / 210}` });
+    // 最初の見開きは、テーマと説明文を載せた写真なしの表紙だけを表示する
+    const cover = screen.getByRole("group", { name: "表紙" });
+    expect(within(cover).getByText("京都の旅")).toBeInTheDocument();
+    expect(within(cover).getByText("古都を巡った三日間")).toBeInTheDocument();
+    expect(within(cover).queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("album-page")).not.toBeInTheDocument();
+    expect(screen.getByTestId("album-page-indicator")).toHaveTextContent("表紙 / 全3ページ");
+
+    // 表紙を捲ると、左に表紙の裏、右に1ページ目を表示する
+    fireEvent.click(screen.getByRole("button", { name: "次のページ" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("album-page-indicator")).toHaveTextContent("1ページ目 / 全3ページ")
+    );
+    expect(screen.getByTestId("album-cover-back")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "1ページ目の写真：金閣寺" })).toBeInTheDocument();
-    expect(screen.getByTestId("album-page-frame").firstElementChild).toHaveStyle({ width: "92%" });
-    expect(screen.getByTestId("album-page-indicator")).toHaveTextContent("1ページ目 / 全3ページ");
+    // ページより横長の額縁はページの横幅いっぱいに表示する（余白を作らない）
+    expect(screen.getByTestId("album-page-frame").firstElementChild).toHaveStyle({ width: "100%" });
 
     fireEvent.click(screen.getByRole("button", { name: "次のページ" }));
 
@@ -253,10 +279,94 @@ describe("ポートフォリオのテンプレート", () => {
     expect(screen.getByRole("img", { name: "2ページ目" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "3ページ目の写真：茶畑" })).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "1ページ目の写真：金閣寺" })).not.toBeInTheDocument();
+
+    // 最後のページの後は、写真なしの裏表紙を左に表示する
+    fireEvent.click(screen.getByRole("button", { name: "次のページ" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("album-page-indicator")).toHaveTextContent("裏表紙 / 全3ページ")
+    );
+    const backCover = screen.getByRole("group", { name: "裏表紙" });
+    expect(within(backCover).getByTestId("album-back-cover")).toBeInTheDocument();
+    expect(within(backCover).queryByRole("img")).not.toBeInTheDocument();
+    expect(backCover).not.toHaveTextContent("京都の旅");
+    expect(screen.getByRole("button", { name: "次のページ" })).toBeDisabled();
+  });
+
+  it("アルバム型で表紙に額縁を適用した場合は、既定の表紙の代わりに、写真とテーマ・説明文を配置した額縁を表紙に表示すること", () => {
+    const slot = { x: 5, y: 10, width: 40, height: 60, rotation: 0, borderColor: "#ffffff", borderWidth: 0, shadow: false };
+    const text = (value: string): AlbumPageFrame["texts"][number] => ({
+      x: 10, y: 80, width: 80, rotation: 0, fontFamily: "MINCHO", fontSize: 5, color: "#333333",
+      align: "CENTER", bold: false, italic: false, text: value,
+    });
+    const frame = (slots: AlbumPageFrame["slots"], texts: AlbumPageFrame["texts"]): AlbumPageFrame => ({
+      width: 148, height: 210, backgroundColor: "#ffffff", borderColor: "#000000", borderWidth: 0, shadow: true,
+      slots, texts,
+    });
+    render(
+      <>
+        {renderPortfolioLayout({
+          __typename: "AlbumLayout",
+          pageWidth: 148,
+          pageHeight: 210,
+          cover: { frame: frame([{ ...slot, photo: photo(1, "表紙の写真") }], [text("京都の旅"), text("古都を巡った三日間")]) },
+          pages: [{ frame: frame([{ ...slot, photo: photo(2) }], []) }],
+          backCover: null,
+        }, { theme: "京都の旅", description: "古都を巡った三日間" })}
+      </>
+    );
+
+    const cover = screen.getByRole("group", { name: "表紙" });
+    expect(within(cover).queryByTestId("album-cover")).not.toBeInTheDocument();
+    expect(within(cover).getByRole("img", { name: "表紙の写真：表紙の写真" })).toBeInTheDocument();
+    expect(within(cover).getByText("京都の旅")).toBeInTheDocument();
+    expect(within(cover).getByText("古都を巡った三日間")).toBeInTheDocument();
+    // ページと同じサイズの額縁は、余白を作らずページ全面に表示する
+    expect(within(cover).getByTestId("album-page-frame").firstElementChild).toHaveStyle({ width: "100%" });
+  });
+
+  it("アルバム型で裏表紙に額縁を適用した場合は、既定の裏表紙の代わりに、写真と文面を配置した額縁を裏表紙に表示すること", async () => {
+    const slot = { x: 5, y: 10, width: 40, height: 60, rotation: 0, borderColor: "#ffffff", borderWidth: 0, shadow: false };
+    const text: AlbumPageFrame["texts"][number] = {
+      x: 10, y: 80, width: 80, rotation: 0, fontFamily: "MINCHO", fontSize: 5, color: "#333333",
+      align: "CENTER", bold: false, italic: false, text: "おわり",
+    };
+    // ページ（148×210mm）より縦長の額縁（100×210mm）は、ページの縦幅に合わせて中央に置く
+    const frame = (width: number, slots: AlbumPageFrame["slots"], texts: AlbumPageFrame["texts"]): AlbumPageFrame => ({
+      width, height: 210, backgroundColor: "#ffffff", borderColor: "#000000", borderWidth: 0, shadow: true,
+      slots, texts,
+    });
+    render(
+      <>
+        {renderPortfolioLayout({
+          __typename: "AlbumLayout",
+          pageWidth: 148,
+          pageHeight: 210,
+          cover: null,
+          pages: [{ frame: frame(148, [{ ...slot, photo: photo(1) }], []) }],
+          backCover: { frame: frame(100, [{ ...slot, photo: photo(2, "裏表紙の写真") }], [text]) },
+        }, { theme: "京都の旅", description: "古都を巡った三日間" })}
+      </>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "次のページ" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("album-page-indicator")).toHaveTextContent("1ページ目 / 全1ページ")
+    );
+    fireEvent.click(screen.getByRole("button", { name: "次のページ" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("album-page-indicator")).toHaveTextContent("裏表紙 / 全1ページ")
+    );
+    const backCover = screen.getByRole("group", { name: "裏表紙" });
+    expect(within(backCover).queryByTestId("album-back-cover")).not.toBeInTheDocument();
+    expect(within(backCover).getByRole("img", { name: "裏表紙の写真：裏表紙の写真" })).toBeInTheDocument();
+    expect(within(backCover).getByText("おわり")).toBeInTheDocument();
+    const pageFrame = within(backCover).getByTestId("album-page-frame");
+    expect(pageFrame).toHaveClass("items-center", "justify-center");
+    expect(pageFrame.firstElementChild).toHaveStyle({ width: `${(100 / 210 / (148 / 210)) * 100}%` });
   });
 
   it("未対応のレイアウトの型の場合は、画面を壊さずにメッセージを表示すること", () => {
-    render(<>{renderPortfolioLayout({ __typename: "SlideLayout" } as unknown as PortfolioLayout)}</>);
+    render(<>{renderPortfolioLayout({ __typename: "SlideLayout" } as unknown as PortfolioLayout, SUMMARY)}</>);
 
     expect(screen.getByText("このポートフォリオは表示できません")).toBeInTheDocument();
   });

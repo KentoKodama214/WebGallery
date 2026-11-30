@@ -33,6 +33,7 @@ export function FramePreview({ definition, photos, messages, className, photoOff
         backgroundColor={definition.background.color}
         borderColor={definition.border.color}
         borderWidth={definition.border.width}
+        shadow={definition.shadow}
         label="額縁のプレビュー"
         slots={definition.slots.map((slot, index) => {
           const photo = photos[photoOffset + index];

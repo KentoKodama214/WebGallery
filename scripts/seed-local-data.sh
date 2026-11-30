@@ -425,11 +425,14 @@ INSERT INTO photo.portfolio_photo (account_no, portfolio_no, photo_no, created_b
   (:u1_account_no, 9, 23, :u1_account_no, now(), 2, '{}'),
   (:u1_account_no, 9, 21, :u1_account_no, now(), 3, '{}');
 
--- P10: アルバム型・公開中（片面A4縦の5ページ＝見開き3つ。各ページの frame は選択時にコピーした額縁テンプレートの額縁定義と同じにする。
---      T1(3) + T3(4) + T2(5) + T3(4) + T1(3) = 写真枠19＝写真19枚。横長の T2 はページの中に縦横比を保って収まる）
+-- P10: アルバム型・公開中（片面A4縦の5ページ。表紙・各ページの frame は選択時にコピーした額縁テンプレートの額縁定義と同じにする。
+--      表紙に T1 を適用（1つ目・2つ目のメッセージ枠はテーマ・説明文を表示するため、保存する文面は空）。
+--      表紙 T1(3) + ページ T1(3) + T3(4) + T2(5) + T3(4) + T1(3) = 写真枠22＝写真22枚。横長の T2 はページの中に縦横比を保って収まる）
 INSERT INTO photo.portfolio_mst (account_no, portfolio_no, created_by, created_at, updated_by, updated_at, theme, description, template_kbn, template_settings, settings_version, status_kbn, display_order)
 SELECT :u1_account_no, 10, :u1_account_no, now() - interval '2 days', :u1_account_no, now() - interval '1 hour', '四季のアルバム', 'ページを捲りながら、一年の風景を振り返ります。', 'album',
   jsonb_build_object('pageSize', '{"width": 210, "height": 297}'::jsonb,
+    'cover', (SELECT jsonb_build_object('frameTemplateNo', 1, 'frame', c.frame_definition, 'messages', '["", ""]'::jsonb)
+              FROM photo.frame_template_mst c WHERE c.account_no = :u1_account_no AND c.frame_template_no = 1),
     'pages', jsonb_agg(jsonb_build_object('frameTemplateNo', t.frame_template_no, 'frame', t.frame_definition, 'messages', p.messages) ORDER BY p.page_order)),
   1, 'published', 10
 FROM (VALUES
@@ -442,7 +445,7 @@ FROM (VALUES
 JOIN photo.frame_template_mst t ON t.account_no = :u1_account_no AND t.frame_template_no = p.frame_template_no;
 INSERT INTO photo.portfolio_photo (account_no, portfolio_no, photo_no, created_by, created_at, display_order, photo_settings)
 SELECT :u1_account_no, 10, n, :u1_account_no, now(), n, '{}'
-FROM generate_series(1, 19) AS n;
+FROM generate_series(1, 22) AS n;
 INSERT INTO photo.portfolio_tag_mst (account_no, portfolio_no, tag_no, created_by, created_at, tag_japanese_name, tag_english_name) VALUES
   (:u1_account_no, 10, 1, :u1_account_no, now(), 'アルバム', 'album');
 

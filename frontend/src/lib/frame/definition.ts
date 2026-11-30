@@ -65,6 +65,8 @@ export interface FrameDefinition {
   background: { color: string };
   /** 額縁の外枠（太さは mm） */
   border: { color: string; width: number };
+  /** 額縁に影を付けるかどうか（項目がない保存済みの額縁定義は、追加前と同じく付ける） */
+  shadow: boolean;
   slots: FrameSlot[];
   texts: FrameText[];
 }
@@ -358,6 +360,7 @@ export function createDefaultDefinition(): FrameDefinition {
     size,
     background: { color: "#f7f4ee" },
     border: { color: "#2b2118", width: 9 },
+    shadow: true,
     slots: [
       { ...createSlot(0, mat), x: 21, y: 28, width: 94, height: 130, rotation: -2 },
       { ...createSlot(0, mat), x: 127, y: 24, width: 94, height: 130 },
@@ -437,6 +440,7 @@ export function parseFrameDefinition(value: unknown): FrameDefinition {
     size: frameSize,
     background: { color: toColor(background.color, "#ffffff") },
     border: { color: toColor(border.color, "#000000"), width: borderWidth },
+    shadow: typeof definition.shadow === "boolean" ? definition.shadow : true,
     slots: toObjectList(definition.slots)
       .slice(0, FRAME_SLOT_MAX_SIZE)
       .map((slot) => ({
@@ -490,6 +494,7 @@ export function toFrameDefinitionJson(definition: FrameDefinition): Record<strin
     size: fitted.size,
     background: { color: fitted.background.color },
     border: { color: fitted.border.color, width: fitted.border.width },
+    shadow: fitted.shadow,
     slots: fitted.slots.map((slot) => ({
       x: fit(slot.x, 0, mat.width),
       y: fit(slot.y, 0, mat.height),

@@ -87,6 +87,8 @@ export interface FrameLayout {
   backgroundColor: string;
   borderColor: string;
   borderWidth: number;
+  /** 額縁に影を付けるかどうか */
+  shadow: boolean;
   /** 写真枠（管理者により非公開にされた写真の枠は photo が null） */
   slots: {
     x: number;
@@ -125,8 +127,12 @@ export interface AlbumLayout {
   pageWidth: number;
   /** ページの縦幅（mm。全ページ共通） */
   pageHeight: number;
+  /** 表紙に適用した額縁（未設定の場合は null。1つ目・2つ目のメッセージ枠はテーマ・説明文） */
+  cover: { frame: AlbumPageFrame } | null;
   /** ページの順のページ（写真は表示順に、先頭のページの写真枠から順に当てはめたもの） */
   pages: { frame: AlbumPageFrame }[];
+  /** 裏表紙に適用した額縁（未設定の場合は null。写真は最後のページの続きから当てはめたもの） */
+  backCover: { frame: AlbumPageFrame } | null;
 }
 
 /** テンプレートごとのレイアウト（`__typename` で判別する） */

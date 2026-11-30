@@ -25,8 +25,12 @@ type AlbumLayout struct {
 	PageWidth float64 `json:"pageWidth"`
 	// ページの縦幅（mm）
 	PageHeight float64 `json:"pageHeight"`
-	// ページの順のページ（写真は表示順に、先頭のページの写真枠から順に割り当てたもの）
+	// 表紙に適用した額縁（未設定の場合は null。1つ目・2つ目のメッセージ枠はテーマ・説明文。写真は表示順の先頭から割り当てたもの）
+	Cover *AlbumPage `json:"cover,omitempty"`
+	// ページの順のページ（写真は表示順に、表紙の続きから、先頭のページの写真枠から順に割り当てたもの）
 	Pages []*AlbumPage `json:"pages"`
+	// 裏表紙に適用した額縁（未設定の場合は null。写真は最後のページの続きから割り当てたもの）
+	BackCover *AlbumPage `json:"backCover,omitempty"`
 }
 
 func (AlbumLayout) IsPortfolioLayout() {}
@@ -69,6 +73,8 @@ type FrameLayout struct {
 	BorderColor string `json:"borderColor"`
 	// 額縁の外枠の太さ（mm。0 の場合は外枠なし）
 	BorderWidth float64 `json:"borderWidth"`
+	// 額縁に影を付けるかどうか（未設定の額縁定義は付ける）
+	Shadow bool `json:"shadow"`
 	// 写真枠（写真を表示順に1枚ずつ割り当てたもの）
 	Slots []*FrameSlot `json:"slots"`
 	// 文面を入力したメッセージ枠

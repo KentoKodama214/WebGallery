@@ -169,6 +169,36 @@ class AlbumTemplateSettingsPolicyTest {
           policy.isValidTemplateSettings(
               settings(Map.of("pages", List.of(PAGE_TWO_SLOTS, PAGE_INVALID)))));
     }
+
+    @Test
+    @Order(11)
+    @DisplayName("正常系：表紙に額縁型の設定として妥当な額縁を設定した場合、妥当と判定すること")
+    void isValidTemplateSettings_validCover() {
+      assertTrue(policy.isValidTemplateSettings(settings(Map.of("cover", PAGE_THREE_SLOTS))));
+    }
+
+    @Test
+    @Order(12)
+    @DisplayName("異常系：表紙がオブジェクトでない・額縁型の設定として不正な場合、不正と判定すること")
+    void isValidTemplateSettings_invalidCover() {
+      assertFalse(policy.isValidTemplateSettings(settings(Map.of("cover", List.of()))));
+      assertFalse(policy.isValidTemplateSettings(settings(Map.of("cover", PAGE_INVALID))));
+    }
+
+    @Test
+    @Order(13)
+    @DisplayName("正常系：裏表紙に額縁型の設定として妥当な額縁を設定した場合、妥当と判定すること")
+    void isValidTemplateSettings_validBackCover() {
+      assertTrue(policy.isValidTemplateSettings(settings(Map.of("backCover", PAGE_THREE_SLOTS))));
+    }
+
+    @Test
+    @Order(14)
+    @DisplayName("異常系：裏表紙がオブジェクトでない・額縁型の設定として不正な場合、不正と判定すること")
+    void isValidTemplateSettings_invalidBackCover() {
+      assertFalse(policy.isValidTemplateSettings(settings(Map.of("backCover", "裏表紙"))));
+      assertFalse(policy.isValidTemplateSettings(settings(Map.of("backCover", PAGE_INVALID))));
+    }
   }
 
   @Nested
@@ -231,6 +261,27 @@ class AlbumTemplateSettingsPolicyTest {
     @DisplayName("異常系：設定が不正な場合、公開できないと判定すること")
     void isPublishable_invalidSettings() {
       assertFalse(policy.isPublishable(TemplateSettings.empty(), new PhotoCount(5)));
+    }
+
+    @Test
+    @Order(6)
+    @DisplayName("正常系・異常系：表紙がある場合、表紙と全ページの写真枠の数の合計と写真の枚数が一致する場合だけ公開できると判定すること")
+    void isPublishable_withCover() {
+      // 表紙（写真枠3）＋ページ（2＋3）＝8枚
+      TemplateSettings withCover = settings(Map.of("cover", PAGE_THREE_SLOTS));
+      assertTrue(policy.isPublishable(withCover, new PhotoCount(8)));
+      assertFalse(policy.isPublishable(withCover, new PhotoCount(5)));
+    }
+
+    @Test
+    @Order(7)
+    @DisplayName("正常系・異常系：表紙・裏表紙がある場合、表紙・全ページ・裏表紙の写真枠の数の合計と写真の枚数が一致する場合だけ公開できると判定すること")
+    void isPublishable_withBackCover() {
+      // 表紙（写真枠3）＋ページ（2＋3）＋裏表紙（写真枠2）＝10枚
+      TemplateSettings withCovers =
+          settings(Map.of("cover", PAGE_THREE_SLOTS, "backCover", PAGE_TWO_SLOTS));
+      assertTrue(policy.isPublishable(withCovers, new PhotoCount(10)));
+      assertFalse(policy.isPublishable(withCovers, new PhotoCount(8)));
     }
   }
 
