@@ -1,0 +1,83 @@
+{
+  "theme": "旅のアルバム",
+  "description": "",
+  "templateKbn": "album",
+  "templateSettings": {
+    "pageSize": {
+      "width": 148,
+      "height": 210
+    },
+    "pages": [
+      {
+        "frameTemplateNo": 1,
+        "frame": {
+          "size": {
+            "width": 148,
+            "height": 210
+          },
+          "background": {
+            "color": "#ffffff"
+          },
+          "slots": [
+            {
+              "x": 5,
+              "y": 10,
+              "width": 60,
+              "height": 40,
+              "rotation": 0
+            }
+          ],
+          "texts": [
+            {
+              "x": 10,
+              "y": 150,
+              "width": 120,
+              "fontFamily": "mincho",
+              "fontSize": 5
+            }
+          ]
+        },
+        "messages": [
+          "1ページ目"
+        ]
+      },
+      {
+        "frameTemplateNo": 2,
+        "frame": {
+          "size": {
+            "width": 148,
+            "height": 210
+          },
+          "background": {
+            "color": "#ffffff"
+          },
+          "slots": [
+            {
+              "x": 5,
+              "y": 10,
+              "width": 60,
+              "height": 40,
+              "rotation": 0
+            },
+            {
+              "x": 75,
+              "y": 10,
+              "width": 60,
+              "height": 40,
+              "rotation": 0
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "photoList": [
+    {
+      "photoNo": 1
+    },
+    {
+      "photoNo": 2
+    }
+  ],
+  "tagList": []
+}

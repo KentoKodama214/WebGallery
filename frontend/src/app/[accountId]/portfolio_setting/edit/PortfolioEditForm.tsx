@@ -32,7 +32,16 @@ import {
   toFrameDefinitionJson,
   type FrameDefinition,
 } from "@/lib/frame/definition";
+import {
+  DEFAULT_ALBUM_PAGE_SIZE,
+  countAlbumSlots,
+  parseAlbumSettings,
+  toAlbumSettingsJson,
+  type AlbumSettingsValue,
+} from "@/lib/album/settings";
 import { PORTFOLIO_STATUS_LABELS, PORTFOLIO_TEMPLATE_LABELS } from "../labels";
+import { AlbumPagesEditor } from "./AlbumPagesEditor";
+import { AlbumPreview } from "./AlbumPreview";
 import { FeaturePreview } from "./FeaturePreview";
 import { FramePreview } from "./FramePreview";
 import { GridPreview } from "./GridPreview";
@@ -134,6 +143,21 @@ function toFrameSettings(templateKbn: PortfolioTemplateKbn, templateSettings: Re
 }
 
 /**
+ * アルバム型のポートフォリオ単位の設定（JSON）から、ページのサイズ・ページの一覧を取り出す
+ *
+ * @param templateKbn テンプレート区分
+ * @param templateSettings ポートフォリオ詳細APIのポートフォリオ単位の設定
+ * @returns アルバム型の入力値（アルバム型でない場合は既定のページのサイズ・ページなし）
+ */
+function toAlbumSettings(
+  templateKbn: PortfolioTemplateKbn,
+  templateSettings: Record<string, unknown>
+): AlbumSettingsValue {
+  if (templateKbn !== "album") return { pageSize: { ...DEFAULT_ALBUM_PAGE_SIZE }, pages: [] };
+  return parseAlbumSettings(templateSettings);
+}
+
+/**
  * ポートフォリオ詳細APIの内容を、フォームの入力値に変換する
  *
  * @param detail ポートフォリオ詳細
@@ -148,6 +172,7 @@ function toFormState(detail: PortfolioDetail) {
     templateKbn: detail.templateKbn,
     gridRows: toGridRows(detail.templateSettings),
     ...toFrameSettings(detail.templateKbn, detail.templateSettings),
+    album: toAlbumSettings(detail.templateKbn, detail.templateSettings),
     photos: detail.photoList.map(
       (photo): SelectedPhoto => ({
         photoNo: photo.photoNo,
@@ -170,9 +195,10 @@ function toFormState(detail: PortfolioDetail) {
 /**
  * ポートフォリオの作成・編集フォーム
  *
- * テンプレートごとに、写真単位の設定（フィーチャー型：テーマ・サブテーマ・説明。グリッド型・額縁型は持たない）と
- * ポートフォリオ単位の設定（グリッド型：行パターン。額縁型：額縁テンプレートの選択とメッセージの文面）を入力する。
- * 額縁型は、選んだ額縁テンプレートの額縁定義をポートフォリオへコピーして保存する（テンプレートを後から変更・削除しても影響しない）。保存は常に下書きの内容として行い、
+ * テンプレートごとに、写真単位の設定（フィーチャー型：テーマ・サブテーマ・説明。グリッド型・額縁型・アルバム型は持たない）と
+ * ポートフォリオ単位の設定（グリッド型：行パターン。額縁型：額縁テンプレートの選択とメッセージの文面。
+ * アルバム型：ページのサイズと、額縁テンプレートを1ページずつ当てはめたページ・ページごとのメッセージの文面）を入力する。
+ * 額縁型・アルバム型は、選んだ額縁テンプレートの額縁定義をポートフォリオへコピーして保存する（テンプレートを後から変更・削除しても影響しない）。保存は常に下書きの内容として行い、
  * 公開状態は保存済みのポートフォリオに対して別途切り替える（未保存の変更がある間は切り替えさせない）。
  */
 export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEditFormProps) {
@@ -197,6 +223,8 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
   const [frameTemplates, setFrameTemplates] = useState<FrameTemplateItem[] | null>(null);
   const [frameTemplatesError, setFrameTemplatesError] = useState("");
   const [pickedFrameTemplateNo, setPickedFrameTemplateNo] = useState("");
+  // アルバム型：ページのサイズ・ページの一覧（ページごとに額縁定義のコピーとメッセージの文面を持つ）
+  const [album, setAlbum] = useState<AlbumSettingsValue>({ pageSize: { ...DEFAULT_ALBUM_PAGE_SIZE }, pages: [] });
 
   const [isLoading, setIsLoading] = useState(initialPortfolioNo !== undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -237,6 +265,7 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
         setFrameDefinition(form.frameDefinition);
         setFrameTemplateNo(form.frameTemplateNo);
         setFrameMessages(form.frameMessages);
+        setAlbum(form.album);
         setPhotos(form.photos);
         setTags(form.tags);
         setIsDirty(false);
@@ -269,9 +298,9 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
     };
   }, [isOwner]);
 
-  // 額縁テンプレートの一覧（額縁型を選んだときに一度だけ取得する）
+  // 額縁テンプレートの一覧（額縁型・アルバム型を選んだときに一度だけ取得する）
   useEffect(() => {
-    if (!isOwner || templateKbn !== "frame" || frameTemplates !== null) return;
+    if (!isOwner || (templateKbn !== "frame" && templateKbn !== "album") || frameTemplates !== null) return;
     let cancelled = false;
     getFrameTemplateList(accountId)
       .then((data) => {
@@ -335,6 +364,7 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
   };
 
   const frameSlotCount = frameDefinition?.slots.length ?? 0;
+  const albumSlotCount = countAlbumSlots(album.pages);
   const appliedFrameTemplateName =
     frameTemplateNo === null
       ? undefined
@@ -458,6 +488,9 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
   const buildTemplateSettings = (): Record<string, unknown> => {
     if (templateKbn === "grid") {
       return { rows: gridRows.map((pattern) => ({ pattern })) };
+    }
+    if (templateKbn === "album") {
+      return toAlbumSettingsJson(album);
     }
     if (templateKbn === "frame" && frameDefinition !== null) {
       return {
@@ -593,15 +626,17 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
   // 公開に必要な設定の不足（画面側の検証・バックエンドの400のどちらでも同じ文言）は、ボタンの下に表示する
   const isPublishSettingsError = submitError === PUBLISH_SETTINGS_ERROR;
 
-  // プレビューは、表示する内容（フィーチャー型は写真、グリッド型は行、額縁型は額縁）があるときだけ開ける
+  // プレビューは、表示する内容（フィーチャー型は写真、グリッド型は行、額縁型は額縁、アルバム型はページ）があるときだけ開ける
   const canPreview =
     templateKbn === "grid"
       ? gridRows.length > 0
       : templateKbn === "frame"
         ? frameDefinition !== null
-        : photos.length > 0;
+        : templateKbn === "album"
+          ? album.pages.length > 0
+          : photos.length > 0;
 
-  /** 「写真を選択」ボタン（グリッド型・額縁型は、行の枚数の合計・写真枠の数と写真の枚数をボタンの上に表示する） */
+  /** 「写真を選択」ボタン（グリッド型・額縁型・アルバム型は、行の枚数の合計・写真枠の数と写真の枚数をボタンの上に表示する） */
   const photoActions = (
     <div className="flex flex-col gap-2">
       {templateKbn === "grid" && (
@@ -626,6 +661,17 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
         >
           写真枠 {frameSlotCount}枠 / 写真 {photos.length}枚
           {frameSlotCount !== photos.length && "（公開するには一致させてください）"}
+        </p>
+      )}
+      {templateKbn === "album" && album.pages.length > 0 && (
+        <p
+          data-testid="album-photo-count"
+          className={
+            albumSlotCount === photos.length ? "text-sm text-green-700" : "text-sm text-red-700"
+          }
+        >
+          全ページの写真枠 {albumSlotCount}枠 / 写真 {photos.length}枚
+          {albumSlotCount !== photos.length && "（公開するには一致させてください）"}
         </p>
       )}
       <div>
@@ -972,6 +1018,21 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
           </section>
         )}
 
+        {/* アルバム型のページ（テンプレートの下、写真より上） */}
+        {templateKbn === "album" && (
+          <AlbumPagesEditor
+            accountId={accountId}
+            album={album}
+            onChange={(next) => {
+              markDirty();
+              setAlbum(next);
+            }}
+            frameTemplates={frameTemplates}
+            frameTemplatesError={frameTemplatesError}
+            photos={photos}
+          />
+        )}
+
         {/* 写真（「写真を選択」は、未選択の間は見出しの下、選択後は写真の一覧の下に置く） */}
         <section className="flex flex-col gap-3" aria-labelledby="portfolio-photos-heading">
           <h2 id="portfolio-photos-heading" className="font-bold">
@@ -1229,6 +1290,8 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
 
             {templateKbn === "grid" ? (
               <GridPreview photos={photos} rows={gridRows} />
+            ) : templateKbn === "album" ? (
+              <AlbumPreview album={album} photos={photos} />
             ) : templateKbn === "frame" && frameDefinition !== null ? (
               <FramePreview
                 definition={frameDefinition}

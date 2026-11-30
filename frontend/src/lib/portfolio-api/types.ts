@@ -9,7 +9,7 @@
 export type PhotoDirection = "VERTICAL" | "HORIZONTAL" | "SQUARE" | "NONE";
 
 /** ポートフォリオのテンプレート */
-export type PortfolioTemplate = "FEATURE" | "GRID" | "FRAME";
+export type PortfolioTemplate = "FEATURE" | "GRID" | "FRAME" | "ALBUM";
 
 /** グリッド型の行パターン */
 export type GridRowPattern = "TWO_EQUAL" | "THREE_EQUAL" | "WIDE_NARROW" | "NARROW_WIDE";
@@ -115,8 +115,22 @@ export interface FrameLayout {
   }[];
 }
 
+/** アルバム型のページに当てはめた額縁（額縁型のレイアウトと同じ項目を持つ） */
+export type AlbumPageFrame = Omit<FrameLayout, "__typename">;
+
+/** アルバム型のレイアウト（ページは見開きの片面を1ページと数える。サイズは実寸の mm） */
+export interface AlbumLayout {
+  __typename: "AlbumLayout";
+  /** ページの横幅（mm。全ページ共通） */
+  pageWidth: number;
+  /** ページの縦幅（mm。全ページ共通） */
+  pageHeight: number;
+  /** ページの順のページ（写真は表示順に、先頭のページの写真枠から順に当てはめたもの） */
+  pages: { frame: AlbumPageFrame }[];
+}
+
 /** テンプレートごとのレイアウト（`__typename` で判別する） */
-export type PortfolioLayout = FeatureLayout | GridLayout | FrameLayout;
+export type PortfolioLayout = FeatureLayout | GridLayout | FrameLayout | AlbumLayout;
 
 /** 公開中のポートフォリオ */
 export interface PublicPortfolio {

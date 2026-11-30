@@ -33,6 +33,16 @@ export const PUBLISHED_PORTFOLIO_QUERY = `query PublishedPortfolio($accountId: I
         slots { x y width height rotation borderColor borderWidth shadow photo { ${PHOTO_FIELDS} } }
         texts { x y width rotation fontFamily fontSize color align bold italic text }
       }
+      ... on AlbumLayout {
+        pageWidth pageHeight
+        pages {
+          frame {
+            width height backgroundColor borderColor borderWidth
+            slots { x y width height rotation borderColor borderWidth shadow photo { ${PHOTO_FIELDS} } }
+            texts { x y width rotation fontFamily fontSize color align bold italic text }
+          }
+        }
+      }
     }
   }
 }`;

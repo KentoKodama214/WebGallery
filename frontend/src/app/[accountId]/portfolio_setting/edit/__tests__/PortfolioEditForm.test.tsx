@@ -124,6 +124,20 @@ const frameDetail = {
   templateSettings: { frameTemplateNo: 1, frame: frameDefinition(2, 1), messages: ["春の訪れ"] },
 };
 
+/** アルバム型・下書きのポートフォリオ詳細（A5縦。写真枠1・メッセージ枠1のページと、写真枠1のページの2ページ） */
+const albumDetail = {
+  ...gridDetail,
+  statusKbn: "draft" as const,
+  templateKbn: "album" as const,
+  templateSettings: {
+    pageSize: { width: 148, height: 210 },
+    pages: [
+      { frameTemplateNo: 1, frame: frameDefinition(1, 1), messages: ["旅のはじまり"] },
+      { frameTemplateNo: 2, frame: frameDefinition(1, 0), messages: [] },
+    ],
+  },
+};
+
 /**
  * 要素が、文書内でこの順に並んでいるかを判定する
  *
@@ -1036,6 +1050,127 @@ describe("PortfolioEditForm", () => {
       const dialog = screen.getByRole("dialog", { name: "プレビュー" });
       expect(within(dialog).getAllByTestId("frame-slot")).toHaveLength(2);
       expect(within(dialog).getByText("春の訪れ")).toBeInTheDocument();
+    });
+  });
+
+  describe("アルバム型", () => {
+    beforeEach(() => {
+      mockGetFrameTemplateList.mockResolvedValue({
+        frameTemplateList: [
+          frameTemplate(1, "1枚・メッセージ付き", frameDefinition(1, 1)),
+          frameTemplate(2, "2枚組", frameDefinition(2, 0)),
+        ],
+      });
+    });
+
+    it("アルバム型を選ぶと額縁テンプレートを取得し、選んだ額縁テンプレートでページを追加できること", async () => {
+      mockGetPortfolioDetail.mockResolvedValue(gridDetail);
+      render(<PortfolioEditForm accountId="user1" initialPortfolioNo={3} />);
+
+      fireEvent.click(await screen.findByRole("radio", { name: "アルバム" }));
+      const select = await screen.findByRole("combobox", { name: "追加するページの額縁テンプレート" });
+      expect(mockGetFrameTemplateList).toHaveBeenCalledWith("user1");
+      expect(screen.getByText("ページがありません")).toBeInTheDocument();
+      expect(screen.getByLabelText("ページのサイズ（片面）")).toHaveValue("0");
+
+      fireEvent.click(screen.getByRole("button", { name: "＋ページを追加" }));
+      fireEvent.change(select, { target: { value: "2" } });
+      fireEvent.click(screen.getByRole("button", { name: "＋ページを追加" }));
+
+      const items = screen.getAllByTestId("album-page-item");
+      expect(items).toHaveLength(2);
+      expect(items[0]).toHaveTextContent("1ページ目（見開きの右）");
+      expect(items[0]).toHaveTextContent("額縁：1枚・メッセージ付き");
+      expect(items[0]).toHaveTextContent("写真1枚目を当てはめます");
+      expect(items[1]).toHaveTextContent("2ページ目（見開きの左）");
+      expect(items[1]).toHaveTextContent("写真2〜3枚目を当てはめます");
+      expect(screen.getByTestId("album-page-count")).toHaveTextContent("2 / 100ページ");
+      // 写真2枚に対して全ページの写真枠が3つのため、公開するには一致させる必要がある
+      expect(screen.getByTestId("album-photo-count")).toHaveTextContent(
+        "全ページの写真枠 3枠 / 写真 2枚（公開するには一致させてください）"
+      );
+    });
+
+    it("保存すると、ページのサイズと、ページごとのコピーした額縁定義・コピー元の額縁テンプレート番号・文面を送ること", async () => {
+      mockGetPortfolioDetail.mockResolvedValue(gridDetail);
+      mockSavePortfolio.mockResolvedValue({ message: "ポートフォリオを更新しました。", portfolioNo: 3 });
+      render(<PortfolioEditForm accountId="user1" initialPortfolioNo={3} />);
+
+      fireEvent.click(await screen.findByRole("radio", { name: "アルバム" }));
+      await screen.findByRole("combobox", { name: "追加するページの額縁テンプレート" });
+      fireEvent.change(screen.getByLabelText("ページのサイズ（片面）"), { target: { value: "1" } });
+      fireEvent.click(screen.getByRole("button", { name: "＋ページを追加" }));
+      fireEvent.click(screen.getByRole("button", { name: "＋ページを追加" }));
+      fireEvent.change(screen.getByLabelText("2ページ目のメッセージ1"), { target: { value: "旅の終わり" } });
+      expect(screen.getByTestId("album-photo-count")).toHaveTextContent("全ページの写真枠 2枠 / 写真 2枚");
+      fireEvent.click(screen.getByRole("button", { name: "保存する" }));
+
+      await waitFor(() => expect(mockSavePortfolio).toHaveBeenCalled());
+      const data = mockSavePortfolio.mock.calls[0][1];
+      expect(data.templateKbn).toBe("album");
+      expect(data.templateSettings.pageSize).toEqual({ width: 148, height: 210 });
+      expect(data.templateSettings.pages).toHaveLength(2);
+      expect(data.templateSettings.pages[0].frameTemplateNo).toBe(1);
+      expect(data.templateSettings.pages[0].messages).toEqual([""]);
+      expect(data.templateSettings.pages[1].messages).toEqual(["旅の終わり"]);
+      expect(data.templateSettings.pages[1].frame.slots).toHaveLength(1);
+      expect(data.photoList).toEqual([
+        { photoNo: 5, photoSettings: {} },
+        { photoNo: 8, photoSettings: {} },
+      ]);
+    });
+
+    it("アルバム型のポートフォリオは、ページのサイズ・ページ・文面を読み込み、ページの並べ替え・削除ができること", async () => {
+      mockGetPortfolioDetail.mockResolvedValue(albumDetail);
+      mockSavePortfolio.mockResolvedValue({ message: "ポートフォリオを更新しました。", portfolioNo: 3 });
+      render(<PortfolioEditForm accountId="user1" initialPortfolioNo={3} />);
+
+      expect(await screen.findByLabelText("1ページ目のメッセージ1")).toHaveValue("旅のはじまり");
+      expect(screen.getByLabelText("ページのサイズ（片面）")).toHaveValue("1");
+      expect(screen.getByTestId("album-photo-count")).toHaveTextContent("全ページの写真枠 2枠 / 写真 2枚");
+
+      fireEvent.click(screen.getByRole("button", { name: "1ページ目を後ろへ移動" }));
+      expect(screen.getByLabelText("2ページ目のメッセージ1")).toHaveValue("旅のはじまり");
+      fireEvent.click(screen.getByRole("button", { name: "1ページ目を削除" }));
+      expect(screen.getAllByTestId("album-page-item")).toHaveLength(1);
+      fireEvent.click(screen.getByRole("button", { name: "保存する" }));
+
+      await waitFor(() => expect(mockSavePortfolio).toHaveBeenCalled());
+      const pages = mockSavePortfolio.mock.calls[0][1].templateSettings.pages;
+      expect(pages).toHaveLength(1);
+      expect(pages[0].frameTemplateNo).toBe(1);
+      expect(pages[0].messages).toEqual(["旅のはじまり"]);
+    });
+
+    it("ページが上限（100ページ）に達した場合は、ページを追加できないこと", async () => {
+      mockGetPortfolioDetail.mockResolvedValue({
+        ...albumDetail,
+        templateSettings: {
+          ...albumDetail.templateSettings,
+          pages: Array.from({ length: 100 }, () => ({ frameTemplateNo: 2, frame: frameDefinition(1, 0) })),
+        },
+      });
+      render(<PortfolioEditForm accountId="user1" initialPortfolioNo={3} />);
+
+      expect(await screen.findByRole("button", { name: "＋ページを追加" })).toBeDisabled();
+      expect(screen.getByTestId("album-page-count")).toHaveTextContent(
+        "100 / 100ページ（上限に達したため追加できません）"
+      );
+    });
+
+    it("プレビューでは、見開きのアルバムを表示し、＜＞ボタンでページを捲れること", async () => {
+      mockGetPortfolioDetail.mockResolvedValue(albumDetail);
+      render(<PortfolioEditForm accountId="user1" initialPortfolioNo={3} />);
+
+      fireEvent.click(await screen.findByRole("button", { name: "プレビューを表示" }));
+
+      const dialog = screen.getByRole("dialog", { name: "プレビュー" });
+      expect(within(dialog).getByTestId("album-page-indicator")).toHaveTextContent("1ページ目 / 全2ページ");
+      expect(within(dialog).getByText("旅のはじまり")).toBeInTheDocument();
+      fireEvent.click(within(dialog).getByRole("button", { name: "次のページ" }));
+      await waitFor(() =>
+        expect(within(dialog).getByTestId("album-page-indicator")).toHaveTextContent("2ページ目 / 全2ページ")
+      );
     });
   });
 });

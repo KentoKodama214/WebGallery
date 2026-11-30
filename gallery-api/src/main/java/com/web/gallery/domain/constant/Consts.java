@@ -103,4 +103,7 @@ public final class Consts {
 
   /** 額縁に添えるメッセージ1件あたりの最大文字数 */
   public static final int FRAME_MESSAGE_MAX_LENGTH = 200;
+
+  /** アルバム型のポートフォリオ1つに作成できるページ数の上限（見開きの片面を1ページと数える） */
+  public static final int ALBUM_PAGE_MAX_SIZE = 100;
 }

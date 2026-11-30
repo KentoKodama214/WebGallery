@@ -30,6 +30,8 @@ enum PortfolioTemplate {
   GRID
   "額縁型（1枚の額縁に複数の写真・メッセージを自由に配置した組写真）"
   FRAME
+  "アルバム型（額縁を1ページずつ当てはめたページを見開きで捲って見せる）"
+  ALBUM
 }
 
 "写真の向き"
@@ -99,7 +101,7 @@ type Portfolio {
 
 テンプレートを追加する場合は、レイアウトの型を追加してこの union に加える
 """
-union PortfolioLayout = FeatureLayout | GridLayout | FrameLayout
+union PortfolioLayout = FeatureLayout | GridLayout | FrameLayout | AlbumLayout
 
 "フィーチャー型のレイアウト"
 type FeatureLayout {
@@ -235,4 +237,24 @@ type FrameText {
   italic: Boolean!
   "文面"
   text: String!
+}
+
+"""
+アルバム型のレイアウト（額縁定義を1ページずつ当てはめたページを、見開きで捲って見せる）
+
+ページは見開きの片面を1ページと数える。ページのサイズは全ページ共通で、各ページの額縁はページの中に縦横比を保って収めて表示する
+"""
+type AlbumLayout {
+  "ページの横幅（mm）"
+  pageWidth: Float!
+  "ページの縦幅（mm）"
+  pageHeight: Float!
+  "ページの順のページ（写真は表示順に、先頭のページの写真枠から順に割り当てたもの）"
+  pages: [AlbumPage!]!
+}
+
+"アルバム型のページ"
+type AlbumPage {
+  "ページに当てはめた額縁"
+  frame: FrameLayout!
 }

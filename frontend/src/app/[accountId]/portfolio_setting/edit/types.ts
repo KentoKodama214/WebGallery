@@ -47,9 +47,10 @@ export const EMPTY_PHOTO_SETTINGS: PhotoSettingValues = {
 /** テンプレートごとに送信する写真単位の設定項目（バックエンドは未知の項目を受け付けない） */
 export const PHOTO_SETTING_KEYS: Record<PortfolioTemplateKbn, (keyof PhotoSettingValues)[]> = {
   feature: ["theme", "subTheme", "description"],
-  // グリッド型・額縁型は写真単位の設定を持たない
+  // グリッド型・額縁型・アルバム型は写真単位の設定を持たない
   grid: [],
   frame: [],
+  album: [],
 };
 
 /** グリッド型の行パターンごとの1行あたりの写真枚数（テンプレート一覧APIの取得前・取得失敗時にも使う） */

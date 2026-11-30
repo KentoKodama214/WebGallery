@@ -9,7 +9,7 @@
 # その上で、画面の全パターンを手動でのデータ追加なしに確認できるよう、以下を新規作成する
 #   - アカウント25件（権限4種、ロック状態・退会済み、一覧のページング用のダミー）
 #   - localuser01・04・05 の写真（縦・横・正方形、位置情報の公開/非公開、タグ0〜20件、論理削除済み等）とロケーション・タグ・お気に入り
-#   - localuser01・04・05 のポートフォリオ（フィーチャー型/グリッド型/額縁型 × 公開/下書き、公開不可の状態、上限値の文字列・タグ、一覧のページング等）
+#   - localuser01・04・05 のポートフォリオ（フィーチャー型/グリッド型/額縁型 × 公開/下書き、アルバム型（公開）、公開不可の状態、上限値の文字列・タグ、一覧のページング等）
 #   - localuser01 の額縁テンプレート（サイズ・写真枠の数と傾き・メッセージ枠の有無が異なる3種類）
 #   - localuser01・04・05 のお問い合わせと管理者（localuser03）の返信（未対応/回答済み（既読・未読）/取り下げ、複数返信、上限値の文字列等）
 #   - ダミー画像（ImageMagickで生成）をMinIOへアップロード
@@ -266,6 +266,8 @@ echo "ダミー画像と投入用SQLを生成します"
   # grid: template_settings の rows に行パターン（行の枚数の合計＝写真の枚数で公開可能）、photo_settings は {}
   # frame: template_settings に選択時にコピーした額縁定義（frame）・コピー元の番号（frameTemplateNo）・メッセージ枠ごとの文面（messages）、
   #        photo_settings は {}。写真は表示順に写真枠へ当てはめ、写真枠の数＝写真の枚数で公開可能
+  # album: template_settings に片面のページのサイズ（pageSize）とページの一覧（pages。各ページは frame と同じ frameTemplateNo/frame/messages）、
+  #        photo_settings は {}。写真は表示順に先頭のページの写真枠から当てはめ、全ページの写真枠の合計＝写真の枚数で公開可能
   cat <<'SQL'
 -- localuser01 P1: フィーチャー型・公開中（写真7は P3 と共有し、削除時に両方が下書きへ戻ることを確認する）
 INSERT INTO photo.portfolio_mst (account_no, portfolio_no, created_by, created_at, updated_by, updated_at, theme, description, template_kbn, template_settings, settings_version, status_kbn, display_order)
@@ -422,6 +424,27 @@ INSERT INTO photo.portfolio_photo (account_no, portfolio_no, photo_no, created_b
   (:u1_account_no, 9, 14, :u1_account_no, now(), 1, '{}'),
   (:u1_account_no, 9, 23, :u1_account_no, now(), 2, '{}'),
   (:u1_account_no, 9, 21, :u1_account_no, now(), 3, '{}');
+
+-- P10: アルバム型・公開中（片面A4縦の5ページ＝見開き3つ。各ページの frame は選択時にコピーした額縁テンプレートの額縁定義と同じにする。
+--      T1(3) + T3(4) + T2(5) + T3(4) + T1(3) = 写真枠19＝写真19枚。横長の T2 はページの中に縦横比を保って収まる）
+INSERT INTO photo.portfolio_mst (account_no, portfolio_no, created_by, created_at, updated_by, updated_at, theme, description, template_kbn, template_settings, settings_version, status_kbn, display_order)
+SELECT :u1_account_no, 10, :u1_account_no, now() - interval '2 days', :u1_account_no, now() - interval '1 hour', '四季のアルバム', 'ページを捲りながら、一年の風景を振り返ります。', 'album',
+  jsonb_build_object('pageSize', '{"width": 210, "height": 297}'::jsonb,
+    'pages', jsonb_agg(jsonb_build_object('frameTemplateNo', t.frame_template_no, 'frame', t.frame_definition, 'messages', p.messages) ORDER BY p.page_order)),
+  1, 'published', 10
+FROM (VALUES
+  (1, 1, '["冬から春へ", "雪の朝と、桜の便り。"]'::jsonb),
+  (2, 3, '[]'::jsonb),
+  (3, 2, '["夏の光", "Light of summer.", "2021-2025"]'::jsonb),
+  (4, 3, '[]'::jsonb),
+  (5, 1, '["秋、そしてまた冬へ", ""]'::jsonb)
+) AS p(page_order, frame_template_no, messages)
+JOIN photo.frame_template_mst t ON t.account_no = :u1_account_no AND t.frame_template_no = p.frame_template_no;
+INSERT INTO photo.portfolio_photo (account_no, portfolio_no, photo_no, created_by, created_at, display_order, photo_settings)
+SELECT :u1_account_no, 10, n, :u1_account_no, now(), n, '{}'
+FROM generate_series(1, 19) AS n;
+INSERT INTO photo.portfolio_tag_mst (account_no, portfolio_no, tag_no, created_by, created_at, tag_japanese_name, tag_english_name) VALUES
+  (:u1_account_no, 10, 1, :u1_account_no, now(), 'アルバム', 'album');
 
 -- localuser04（mini-user）: ポートフォリオの作成数上限（ローカルは3件）に達した状態
 INSERT INTO photo.portfolio_mst (account_no, portfolio_no, created_by, created_at, updated_by, updated_at, theme, description, template_kbn, template_settings, settings_version, status_kbn, display_order) VALUES

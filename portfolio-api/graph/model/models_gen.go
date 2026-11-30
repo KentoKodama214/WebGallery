@@ -17,6 +17,26 @@ type PortfolioLayout interface {
 	IsPortfolioLayout()
 }
 
+// アルバム型のレイアウト（額縁定義を1ページずつ当てはめたページを、見開きで捲って見せる）
+//
+// ページは見開きの片面を1ページと数える。ページのサイズは全ページ共通で、各ページの額縁はページの中に縦横比を保って収めて表示する
+type AlbumLayout struct {
+	// ページの横幅（mm）
+	PageWidth float64 `json:"pageWidth"`
+	// ページの縦幅（mm）
+	PageHeight float64 `json:"pageHeight"`
+	// ページの順のページ（写真は表示順に、先頭のページの写真枠から順に割り当てたもの）
+	Pages []*AlbumPage `json:"pages"`
+}
+
+func (AlbumLayout) IsPortfolioLayout() {}
+
+// アルバム型のページ
+type AlbumPage struct {
+	// ページに当てはめた額縁
+	Frame *FrameLayout `json:"frame"`
+}
+
 // フィーチャー型のレイアウト
 type FeatureLayout struct {
 	// 表示順のセクション
@@ -445,17 +465,20 @@ const (
 	PortfolioTemplateGrid PortfolioTemplate = "GRID"
 	// 額縁型（1枚の額縁に複数の写真・メッセージを自由に配置した組写真）
 	PortfolioTemplateFrame PortfolioTemplate = "FRAME"
+	// アルバム型（額縁を1ページずつ当てはめたページを見開きで捲って見せる）
+	PortfolioTemplateAlbum PortfolioTemplate = "ALBUM"
 )
 
 var AllPortfolioTemplate = []PortfolioTemplate{
 	PortfolioTemplateFeature,
 	PortfolioTemplateGrid,
 	PortfolioTemplateFrame,
+	PortfolioTemplateAlbum,
 }
 
 func (e PortfolioTemplate) IsValid() bool {
 	switch e {
-	case PortfolioTemplateFeature, PortfolioTemplateGrid, PortfolioTemplateFrame:
+	case PortfolioTemplateFeature, PortfolioTemplateGrid, PortfolioTemplateFrame, PortfolioTemplateAlbum:
 		return true
 	}
 	return false

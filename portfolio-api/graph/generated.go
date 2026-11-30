@@ -36,6 +36,16 @@ type DirectiveRoot struct {
 }
 
 type ComplexityRoot struct {
+	AlbumLayout struct {
+		PageHeight func(childComplexity int) int
+		PageWidth  func(childComplexity int) int
+		Pages      func(childComplexity int) int
+	}
+
+	AlbumPage struct {
+		Frame func(childComplexity int) int
+	}
+
 	FeatureLayout struct {
 		Sections func(childComplexity int) int
 	}
@@ -167,6 +177,32 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 	ec := newExecutionContext(nil, e, nil)
 	_ = ec
 	switch typeName + "." + field {
+
+	case "AlbumLayout.pageHeight":
+		if e.ComplexityRoot.AlbumLayout.PageHeight == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AlbumLayout.PageHeight(childComplexity), true
+	case "AlbumLayout.pageWidth":
+		if e.ComplexityRoot.AlbumLayout.PageWidth == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AlbumLayout.PageWidth(childComplexity), true
+	case "AlbumLayout.pages":
+		if e.ComplexityRoot.AlbumLayout.Pages == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AlbumLayout.Pages(childComplexity), true
+
+	case "AlbumPage.frame":
+		if e.ComplexityRoot.AlbumPage.Frame == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AlbumPage.Frame(childComplexity), true
 
 	case "FeatureLayout.sections":
 		if e.ComplexityRoot.FeatureLayout.Sections == nil {
@@ -652,6 +688,14 @@ var parsedSchema = gqlparser.MustLoadSchema(sources...)
 // Each function is generated once per unique object type, deduplicating the
 // switch statements that were previously inlined in every fieldContext_* function.
 
+func (ec *executionContext) childFields_AlbumPage(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "frame":
+		return ec.fieldContext_AlbumPage_frame(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type AlbumPage", field.Name)
+}
+
 func (ec *executionContext) childFields_FeatureSection(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "photo":
@@ -664,6 +708,26 @@ func (ec *executionContext) childFields_FeatureSection(ctx context.Context, fiel
 		return ec.fieldContext_FeatureSection_description(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type FeatureSection", field.Name)
+}
+
+func (ec *executionContext) childFields_FrameLayout(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "width":
+		return ec.fieldContext_FrameLayout_width(ctx, field)
+	case "height":
+		return ec.fieldContext_FrameLayout_height(ctx, field)
+	case "backgroundColor":
+		return ec.fieldContext_FrameLayout_backgroundColor(ctx, field)
+	case "borderColor":
+		return ec.fieldContext_FrameLayout_borderColor(ctx, field)
+	case "borderWidth":
+		return ec.fieldContext_FrameLayout_borderWidth(ctx, field)
+	case "slots":
+		return ec.fieldContext_FrameLayout_slots(ctx, field)
+	case "texts":
+		return ec.fieldContext_FrameLayout_texts(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type FrameLayout", field.Name)
 }
 
 func (ec *executionContext) childFields_FrameSlot(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -1077,6 +1141,116 @@ func (ec *executionContext) field___Type_inputFields_args(ctx context.Context, r
 // endregion ***************************** args.gotpl *****************************
 
 // region    **************************** field.gotpl *****************************
+
+func (ec *executionContext) _AlbumLayout_pageWidth(ctx context.Context, field graphql.CollectedField, obj *model.AlbumLayout) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AlbumLayout_pageWidth(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PageWidth, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AlbumLayout_pageWidth(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AlbumLayout", field, false, false, "Float")
+}
+
+func (ec *executionContext) _AlbumLayout_pageHeight(ctx context.Context, field graphql.CollectedField, obj *model.AlbumLayout) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AlbumLayout_pageHeight(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PageHeight, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v float64) graphql.Marshaler {
+			return ec.marshalNFloat2float64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AlbumLayout_pageHeight(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AlbumLayout", field, false, false, "Float")
+}
+
+func (ec *executionContext) _AlbumLayout_pages(ctx context.Context, field graphql.CollectedField, obj *model.AlbumLayout) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AlbumLayout_pages(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Pages, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.AlbumPage) graphql.Marshaler {
+			return ec.marshalNAlbumPage2ᚕᚖgithubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐAlbumPageᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AlbumLayout_pages(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AlbumLayout",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_AlbumPage(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AlbumPage_frame(ctx context.Context, field graphql.CollectedField, obj *model.AlbumPage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AlbumPage_frame(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Frame, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.FrameLayout) graphql.Marshaler {
+			return ec.marshalNFrameLayout2ᚖgithubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐFrameLayout(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AlbumPage_frame(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AlbumPage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_FrameLayout(ctx, field)
+		},
+	}
+	return fc, nil
+}
 
 func (ec *executionContext) _FeatureLayout_sections(ctx context.Context, field graphql.CollectedField, obj *model.FeatureLayout) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
@@ -3832,6 +4006,13 @@ func (ec *executionContext) _PortfolioLayout(ctx context.Context, sel ast.Select
 			return graphql.Null
 		}
 		return ec._FeatureLayout(ctx, sel, obj)
+	case model.AlbumLayout:
+		return ec._AlbumLayout(ctx, sel, &obj)
+	case *model.AlbumLayout:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._AlbumLayout(ctx, sel, obj)
 	default:
 		if typedObj, ok := obj.(graphql.Marshaler); ok {
 			return typedObj
@@ -3844,6 +4025,82 @@ func (ec *executionContext) _PortfolioLayout(ctx context.Context, sel ast.Select
 // endregion ************************** interface.gotpl ***************************
 
 // region    **************************** object.gotpl ****************************
+
+var albumLayoutImplementors = []string{"AlbumLayout", "PortfolioLayout"}
+
+func (ec *executionContext) _AlbumLayout(ctx context.Context, sel ast.SelectionSet, obj *model.AlbumLayout) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, albumLayoutImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AlbumLayout")
+		case "pageWidth":
+			out.Values[i] = ec._AlbumLayout_pageWidth(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "pageHeight":
+			out.Values[i] = ec._AlbumLayout_pageHeight(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "pages":
+			out.Values[i] = ec._AlbumLayout_pages(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var albumPageImplementors = []string{"AlbumPage"}
+
+func (ec *executionContext) _AlbumPage(ctx context.Context, sel ast.SelectionSet, obj *model.AlbumPage) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, albumPageImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AlbumPage")
+		case "frame":
+			out.Values[i] = ec._AlbumPage_frame(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
 
 var featureLayoutImplementors = []string{"FeatureLayout", "PortfolioLayout"}
 
@@ -4933,6 +5190,30 @@ func (ec *executionContext) ___Type(ctx context.Context, sel ast.SelectionSet, o
 
 // region    ***************************** type.gotpl *****************************
 
+func (ec *executionContext) marshalNAlbumPage2ᚕᚖgithubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐAlbumPageᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.AlbumPage) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNAlbumPage2ᚖgithubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐAlbumPage(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNAlbumPage2ᚖgithubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐAlbumPage(ctx context.Context, sel ast.SelectionSet, v *model.AlbumPage) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "AlbumPage!")
+		return graphql.Null
+	}
+	return ec._AlbumPage(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNBoolean2bool(ctx context.Context, v any) (bool, error) {
 	res, err := graphql.UnmarshalBoolean(v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -5007,6 +5288,14 @@ func (ec *executionContext) unmarshalNFrameFontFamily2githubᚗcomᚋKentoKodama
 
 func (ec *executionContext) marshalNFrameFontFamily2githubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐFrameFontFamily(ctx context.Context, sel ast.SelectionSet, v model.FrameFontFamily) graphql.Marshaler {
 	return v
+}
+
+func (ec *executionContext) marshalNFrameLayout2ᚖgithubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐFrameLayout(ctx context.Context, sel ast.SelectionSet, v *model.FrameLayout) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "FrameLayout!")
+		return graphql.Null
+	}
+	return ec._FrameLayout(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNFrameSlot2ᚕᚖgithubᚗcomᚋKentoKodama214ᚋWebGalleryᚋportfolioᚑapiᚋgraphᚋmodelᚐFrameSlotᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.FrameSlot) graphql.Marshaler {

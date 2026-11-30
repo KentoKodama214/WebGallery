@@ -29,12 +29,13 @@ class PortfolioTemplateListGetResponseTest {
           List.of(
               PortfolioTemplateEnum.FEATURE,
               PortfolioTemplateEnum.GRID,
-              PortfolioTemplateEnum.FRAME),
+              PortfolioTemplateEnum.FRAME,
+              PortfolioTemplateEnum.ALBUM),
           actual.getTemplateList().stream()
               .map(PortfolioTemplateItemResponse::getTemplateKbn)
               .toList());
       assertEquals(
-          List.of("フィーチャー", "グリッド", "額縁"),
+          List.of("フィーチャー", "グリッド", "額縁", "アルバム"),
           actual.getTemplateList().stream()
               .map(PortfolioTemplateItemResponse::getDisplayName)
               .toList());

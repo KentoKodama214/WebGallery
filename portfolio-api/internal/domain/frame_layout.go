@@ -141,7 +141,22 @@ var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 // 戻り値:
 //   - 額縁定義の順に写真枠・メッセージ枠を並べたレイアウト
 func buildFrameLayout(p Portfolio) FrameLayout {
-	frame, _ := p.TemplateSettings[settingFrame].(map[string]any)
+	return buildFrame(p.TemplateSettings, p.Photos)
+}
+
+// buildFrame は額縁型の設定（frame・messages）と写真から、1枚の額縁のレイアウトを組み立てる。
+//
+// 額縁型のポートフォリオ単位の設定と、アルバム型の各ページの設定は同じ構造のため、両方から使う。
+// 値の扱いは buildFrameLayout を参照。
+//
+// 引数:
+//   - settings: 額縁型の設定（frame に額縁定義、messages にメッセージ枠ごとの文面を持つ）
+//   - photos: 写真枠へ先頭から順に1枚ずつ割り当てる写真
+//
+// 戻り値:
+//   - 額縁定義の順に写真枠・メッセージ枠を並べたレイアウト
+func buildFrame(settings map[string]any, photos []PortfolioPhoto) FrameLayout {
+	frame, _ := settings[settingFrame].(map[string]any)
 	size, _ := frame[frameSize].(map[string]any)
 	background, _ := frame[frameBackground].(map[string]any)
 	border, _ := frame[frameBorder].(map[string]any)
@@ -177,14 +192,14 @@ func buildFrameLayout(p Portfolio) FrameLayout {
 			BorderWidth: clampedNumberSetting(slot, frameBorderWidth, 0, 0, slotBorderWidthMax),
 			Shadow:      boolSetting(slot, frameShadow),
 		}
-		if i < len(p.Photos) && !p.Photos[i].HiddenByAdmin {
-			photo := p.Photos[i].Photo
+		if i < len(photos) && !photos[i].HiddenByAdmin {
+			photo := photos[i].Photo
 			frameSlot.Photo = &photo
 		}
 		layout.Slots = append(layout.Slots, frameSlot)
 	}
 
-	messages, _ := p.TemplateSettings[settingMessages].([]any)
+	messages, _ := settings[settingMessages].([]any)
 	for i, text := range objectList(frame[frameTexts]) {
 		message := ""
 		if i < len(messages) {

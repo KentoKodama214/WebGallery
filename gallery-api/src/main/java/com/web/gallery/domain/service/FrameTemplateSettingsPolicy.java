@@ -92,8 +92,22 @@ public class FrameTemplateSettingsPolicy {
     if (photoCount.value() == 0 || !isValidTemplateSettings(templateSettings)) {
       return false;
     }
-    FrameDefinition frame = toFrameDefinition((Map<?, ?>) templateSettings.get(KEY_FRAME));
-    return frameDefinitionPolicy.countSlots(frame).equals(photoCount.value());
+    return countSlots(templateSettings).equals(photoCount.value());
+  }
+
+  /**
+   * ポートフォリオ単位の設定の額縁定義の写真枠の数を取得する
+   *
+   * <p>アルバム型で、ページ（額縁型と同じ構造の設定）ごとの写真枠の数を合計するために使う
+   *
+   * @param templateSettings ポートフォリオ単位の設定（{@link #isValidTemplateSettings}で妥当と判定済みであること）
+   * @return 写真枠の数。額縁定義が未設定・オブジェクトでない場合は0
+   */
+  public Integer countSlots(TemplateSettings templateSettings) {
+    if (!(templateSettings.get(KEY_FRAME) instanceof Map<?, ?> frameMap)) {
+      return 0;
+    }
+    return frameDefinitionPolicy.countSlots(toFrameDefinition(frameMap));
   }
 
   /**

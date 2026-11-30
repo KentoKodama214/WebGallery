@@ -39,6 +39,13 @@ class PortfolioTemplateEnumTest {
     }
 
     @Test
+    @Order(6)
+    @DisplayName("正常系：アルバム型のDB保存値に一致する場合、アルバム型を返すこと")
+    void fromValue_album() {
+      assertEquals(PortfolioTemplateEnum.ALBUM, PortfolioTemplateEnum.fromValue("album"));
+    }
+
+    @Test
     @Order(3)
     @DisplayName("異常系：nullを指定した場合、別の値として扱わずnullを返すこと")
     void fromValue_null() {

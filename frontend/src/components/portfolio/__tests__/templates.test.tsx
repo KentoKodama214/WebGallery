@@ -1,7 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { renderPortfolioLayout } from "../templates/registry";
-import type { PortfolioLayout, PublicPhoto } from "@/lib/portfolio-api/types";
+import type { AlbumPageFrame, PortfolioLayout, PublicPhoto } from "@/lib/portfolio-api/types";
 
 function photo(photoNo: number, title = `写真${photoNo}`): PublicPhoto {
   return {
@@ -209,6 +209,50 @@ describe("ポートフォリオのテンプレート", () => {
     expect(slots[1].querySelector("img")).toBeNull();
     expect(slots[1]).toBeEmptyDOMElement();
     expect(screen.getByRole("img", { name: "組写真：写真1" })).toBeInTheDocument();
+  });
+
+  it("アルバム型はページを見開きで表示し、各ページの額縁をページの中に縦横比を保って収め、＞ボタンで次の見開きへ捲れること", async () => {
+    const slot = { x: 5, y: 10, width: 40, height: 60, rotation: 0, borderColor: "#ffffff", borderWidth: 0, shadow: false };
+    const frame = (width: number, height: number, slots: AlbumPageFrame["slots"]): AlbumPageFrame => ({
+      width,
+      height,
+      backgroundColor: "#ffffff",
+      borderColor: "#000000",
+      borderWidth: 0,
+      slots,
+      texts: [],
+    });
+    render(
+      <>
+        {renderPortfolioLayout({
+          __typename: "AlbumLayout",
+          pageWidth: 148,
+          pageHeight: 210,
+          pages: [
+            // ページより横長の額縁は、ページの横幅に合わせる
+            { frame: frame(210, 148, [{ ...slot, photo: photo(1, "金閣寺") }]) },
+            { frame: frame(148, 210, [{ ...slot, photo: null }]) },
+            { frame: frame(148, 210, [{ ...slot, photo: photo(3, "茶畑") }]) },
+          ],
+        })}
+      </>
+    );
+
+    expect(screen.getByRole("region", { name: "フォトアルバム" })).toBeInTheDocument();
+    expect(screen.getByTestId("album-spread")).toHaveStyle({ aspectRatio: `${(148 * 2) / 210}` });
+    expect(screen.getByRole("img", { name: "1ページ目の写真：金閣寺" })).toBeInTheDocument();
+    expect(screen.getByTestId("album-page-frame").firstElementChild).toHaveStyle({ width: "92%" });
+    expect(screen.getByTestId("album-page-indicator")).toHaveTextContent("1ページ目 / 全3ページ");
+
+    fireEvent.click(screen.getByRole("button", { name: "次のページ" }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("album-page-indicator")).toHaveTextContent("2〜3ページ目 / 全3ページ")
+    );
+    // 管理者により非公開にされた写真の枠は空けたまま表示する
+    expect(screen.getByRole("img", { name: "2ページ目" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "3ページ目の写真：茶畑" })).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "1ページ目の写真：金閣寺" })).not.toBeInTheDocument();
   });
 
   it("未対応のレイアウトの型の場合は、画面を壊さずにメッセージを表示すること", () => {

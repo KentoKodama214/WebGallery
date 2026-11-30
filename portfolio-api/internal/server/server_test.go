@@ -151,7 +151,7 @@ func toJSON(v any) string {
 	return string(b)
 }
 
-// portfolioQuery は publishedPortfolio をレイアウト（FeatureLayout・GridLayout・FrameLayout のすべて）まで取得するクエリ。変数 no にポートフォリオ番号を渡す。
+// portfolioQuery は publishedPortfolio をレイアウト（FeatureLayout・GridLayout・FrameLayout・AlbumLayout のすべて）まで取得するクエリ。変数 no にポートフォリオ番号を渡す。
 const portfolioQuery = `query($no: Int!) {
   publishedPortfolio(accountId: "owner123", portfolioNo: $no) {
     portfolioNo theme template tags { japaneseName englishName }
@@ -164,12 +164,16 @@ const portfolioQuery = `query($no: Int!) {
         slots { x y width height rotation borderColor borderWidth shadow photo { photoNo } }
         texts { x y width rotation fontFamily fontSize color align bold italic text }
       }
+      ... on AlbumLayout {
+        pageWidth pageHeight
+        pages { frame { width height slots { photo { photoNo } } texts { text fontFamily align } } }
+      }
     }
   }
 }`
 
 // TestPublishedPortfolio_LayoutUnion は、publishedPortfolio のレイアウトが、テンプレートに応じて
-// FeatureLayout・GridLayout・FrameLayout のいずれかの型（__typename）で返り、各型のフィールド・タグ・列挙値が正しく変換されることを検証する。
+// FeatureLayout・GridLayout・FrameLayout・AlbumLayout のいずれかの型（__typename）で返り、各型のフィールド・タグ・列挙値が正しく変換されることを検証する。
 func TestPublishedPortfolio_LayoutUnion(t *testing.T) {
 	gridPhoto := signedPhoto(1)
 	query := &fakeQuery{published: map[int64]*usecase.PublishedPortfolio{
@@ -194,6 +198,14 @@ func TestPublishedPortfolio_LayoutUnion(t *testing.T) {
 				},
 				Texts: []domain.FrameText{{X: 10, Y: 80, Width: 80, FontFamily: "mincho", FontSize: 3, Color: "#333333", Align: "center", Bold: true, Italic: true, Text: "春の訪れ"}}},
 		},
+		4: {
+			Portfolio: domain.Portfolio{PortfolioNo: 4, Theme: "旅のアルバム", Template: domain.TemplateAlbum, UpdatedAt: updatedAt, Tags: []domain.Tag{}},
+			Layout: domain.AlbumLayout{PageWidth: 148, PageHeight: 210, Pages: []domain.AlbumPage{
+				{Frame: domain.FrameLayout{Width: 148, Height: 210, Slots: []domain.FrameSlot{{Photo: &gridPhoto}},
+					Texts: []domain.FrameText{{FontFamily: "handwriting", Align: "left", Text: "1ページ目"}}}},
+				{Frame: domain.FrameLayout{Width: 210, Height: 148, Slots: []domain.FrameSlot{{}}, Texts: []domain.FrameText{}}},
+			}},
+		},
 	}}
 	server := newTestServer(t, query, Options{})
 
@@ -207,6 +219,10 @@ func TestPublishedPortfolio_LayoutUnion(t *testing.T) {
 			`"slots":[{"x":5,"y":10,"width":40,"height":60,"rotation":-3,"borderColor":"#ffffff","borderWidth":1,"shadow":true,"photo":{"photoNo":1}},` +
 			`{"x":55,"y":10,"width":40,"height":60,"rotation":0,"borderColor":"#ffffff","borderWidth":0,"shadow":false,"photo":null}],` +
 			`"texts":[{"x":10,"y":80,"width":80,"rotation":0,"fontFamily":"MINCHO","fontSize":3,"color":"#333333","align":"CENTER","bold":true,"italic":true,"text":"春の訪れ"}]}}`,
+		4: `{"portfolioNo":4,"theme":"旅のアルバム","template":"ALBUM","tags":[],` +
+			`"layout":{"__typename":"AlbumLayout","pageWidth":148,"pageHeight":210,"pages":[` +
+			`{"frame":{"width":148,"height":210,"slots":[{"photo":{"photoNo":1}}],"texts":[{"text":"1ページ目","fontFamily":"HANDWRITING","align":"LEFT"}]}},` +
+			`{"frame":{"width":210,"height":148,"slots":[{"photo":null}],"texts":[]}}]}}`,
 	} {
 		body, _ := json.Marshal(map[string]any{"query": portfolioQuery, "variables": map[string]any{"no": no}})
 		res, err := http.Post(server.URL+"/graphql", "application/json", bytes.NewReader(body))
