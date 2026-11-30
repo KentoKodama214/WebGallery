@@ -60,24 +60,27 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * 公開中のポートフォリオページ（未ログインでも閲覧できる）
  *
  * レイアウトはテンプレート（`layout.__typename`）ごとのコンポーネントで描画する。
+ * アルバム型はテーマ・説明文を表紙に載せるため、見出しのテーマ・説明文・タグを表示せず（テーマは読み上げ用にだけ残す）、
+ * 見開きを大きく見せるよう表示領域を広げる。
  */
 export default async function PublicPortfolioPage({ params }: PageProps) {
   const { accountId, portfolio } = await loadPortfolio(params);
+  const isAlbum = portfolio.layout.__typename === "AlbumLayout";
 
   return (
     <>
       <Header />
-      <div className="flex flex-col items-center py-12 px-4">
-        <article className="w-full max-w-[1100px] flex flex-col gap-10">
+      <div className={`flex flex-col items-center ${isAlbum ? "py-6 px-4" : "py-12 px-4"}`}>
+        <article className={`w-full flex flex-col ${isAlbum ? "max-w-[1600px] gap-4" : "max-w-[1100px] gap-10"}`}>
           <div className="flex flex-col gap-3">
             <Link href={`/portfolio/${accountId}`} className="text-sm text-blue-700 hover:underline">
               ← {accountId} のポートフォリオ一覧
             </Link>
-            <h1 className="text-3xl font-bold">{portfolio.theme}</h1>
-            {portfolio.description && (
+            <h1 className={isAlbum ? "sr-only" : "text-3xl font-bold"}>{portfolio.theme}</h1>
+            {!isAlbum && portfolio.description && (
               <p className="leading-relaxed whitespace-pre-wrap text-gray-800">{portfolio.description}</p>
             )}
-            {portfolio.tags.length > 0 && (
+            {!isAlbum && portfolio.tags.length > 0 && (
               <ul className="flex flex-wrap gap-2" aria-label="タグ">
                 {portfolio.tags.map((tag) => (
                   <li
@@ -90,7 +93,10 @@ export default async function PublicPortfolioPage({ params }: PageProps) {
               </ul>
             )}
           </div>
-          {renderPortfolioLayout(portfolio.layout)}
+          {renderPortfolioLayout(portfolio.layout, {
+            theme: portfolio.theme,
+            description: portfolio.description,
+          })}
         </article>
       </div>
       <Footer variant="light" />

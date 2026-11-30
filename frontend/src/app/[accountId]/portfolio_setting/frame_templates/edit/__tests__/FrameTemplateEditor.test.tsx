@@ -76,6 +76,7 @@ function selectValueOf(select: HTMLElement, label: string): string {
 function savedDefinition() {
   return mockSaveFrameTemplate.mock.calls.at(-1)![1].frameDefinition as {
     size: { width: number; height: number };
+    shadow: boolean;
     slots: { x: number; y: number; width: number; height: number; rotation: number }[];
     texts: { fontFamily: string; bold: boolean; italic: boolean }[];
   };
@@ -233,7 +234,7 @@ describe("FrameTemplateEditor", () => {
 
       const box = await screen.findByRole("button", { name: "写真枠2" });
       fireEvent.focus(box);
-      const resize = within(box).getByTestId("frame-handle-resize");
+      const resize = screen.getByTestId("frame-handle-resize");
       fireEvent.pointerDown(resize, { button: 0, pointerId: 2, clientX: 0, clientY: 0 });
       fireEvent.pointerMove(resize, { pointerId: 2, clientX: 50, clientY: -70 });
       fireEvent.pointerUp(resize, { pointerId: 2 });
@@ -242,7 +243,7 @@ describe("FrameTemplateEditor", () => {
       expect(numberValue(/^縦幅/)).toBe(129);
 
       // 回転の軸は枠の中心（500, 350）。中心の右へポインタを動かすと、上のつまみが右を向く 90° になる
-      const rotate = within(box).getByTestId("frame-handle-rotate");
+      const rotate = screen.getByTestId("frame-handle-rotate");
       fireEvent.pointerDown(rotate, { button: 0, pointerId: 3, clientX: 500, clientY: 0 });
       fireEvent.pointerMove(rotate, { pointerId: 3, clientX: 900, clientY: 350 });
       expect(numberValue(/^傾き/)).toBe(90);
@@ -253,6 +254,60 @@ describe("FrameTemplateEditor", () => {
       fireEvent.pointerMove(rotate, { pointerId: 3, clientX: 900, clientY: 100, shiftKey: true });
       expect(numberValue(/^傾き/) % 15).toBe(0);
       fireEvent.pointerUp(rotate, { pointerId: 3 });
+    });
+
+    it("メッセージ枠を写真枠より手前に重ね、選択しても重なり順を変えず、選択中の枠のつまみはすべての枠より手前に描画すること", async () => {
+      mockGetFrameTemplate.mockResolvedValue(savedTemplate);
+      render(<FrameTemplateEditor accountId="user1" initialFrameTemplateNo={4} />);
+
+      const slot = await screen.findByRole("button", { name: "写真枠1" });
+      const text = screen.getByRole("button", { name: "メッセージ枠1" });
+      fireEvent.focus(slot);
+
+      expect(Number(text.style.zIndex)).toBeGreaterThan(Number(slot.style.zIndex));
+      // つまみは枠の中ではなく、すべての枠より手前の選択中の枠のレイヤーに描画する
+      const selectionLayer = screen.getByTestId("frame-selection");
+      expect(within(slot).queryByTestId("frame-handle-resize")).not.toBeInTheDocument();
+      expect(within(selectionLayer).getByTestId("frame-handle-resize")).toBeInTheDocument();
+      expect(Number(selectionLayer.style.zIndex)).toBeGreaterThan(Number(text.style.zIndex));
+      expect(selectionLayer.style.left).toBe(slot.style.left);
+      expect(selectionLayer.style.width).toBe(slot.style.width);
+    });
+
+    it("選択中の枠を動かさずにもう一度クリックすると、その位置で下に重なっている枠を選択すること", async () => {
+      mockGetFrameTemplate.mockResolvedValue(savedTemplate);
+      render(<FrameTemplateEditor accountId="user1" initialFrameTemplateNo={4} />);
+
+      const slot = await screen.findByRole("button", { name: "写真枠1" });
+      const text = screen.getByRole("button", { name: "メッセージ枠1" });
+      // メッセージ枠が写真枠1に重なっている位置（手前のものから順に返る）
+      const original = document.elementsFromPoint;
+      document.elementsFromPoint = jest.fn(() => [text, slot]);
+      try {
+        // 1回目のクリックは手前のメッセージ枠を選択する
+        fireEvent.pointerDown(text, { button: 0, pointerId: 1, clientX: 100, clientY: 100 });
+        fireEvent.pointerUp(text, { pointerId: 1, clientX: 100, clientY: 100 });
+        expect(screen.getByRole("heading", { name: "メッセージ枠1" })).toBeInTheDocument();
+
+        // 2回目は下の写真枠1を選択し、さらにクリックすると一番手前のメッセージ枠に戻る
+        fireEvent.pointerDown(text, { button: 0, pointerId: 2, clientX: 101, clientY: 100 });
+        fireEvent.pointerUp(text, { pointerId: 2, clientX: 101, clientY: 100 });
+        expect(screen.getByRole("heading", { name: "写真枠1" })).toBeInTheDocument();
+        expect(slot).toHaveFocus();
+        expect(numberValue(/^左/)).toBe(15);
+
+        fireEvent.pointerDown(slot, { button: 0, pointerId: 4, clientX: 100, clientY: 100 });
+        fireEvent.pointerUp(slot, { pointerId: 4, clientX: 100, clientY: 100 });
+        expect(screen.getByRole("heading", { name: "メッセージ枠1" })).toBeInTheDocument();
+
+        // ドラッグした場合は、下の枠を選択しない
+        fireEvent.pointerDown(text, { button: 0, pointerId: 5, clientX: 100, clientY: 100 });
+        fireEvent.pointerMove(text, { pointerId: 5, clientX: 110, clientY: 100 });
+        fireEvent.pointerUp(text, { pointerId: 5, clientX: 110, clientY: 100 });
+        expect(screen.getByRole("heading", { name: "メッセージ枠1" })).toBeInTheDocument();
+      } finally {
+        document.elementsFromPoint = original;
+      }
     });
 
     it("選択中の枠は矢印キーで移動（Shift キーで大きく移動）でき、Delete キーで削除できること", async () => {
@@ -370,6 +425,24 @@ describe("FrameTemplateEditor", () => {
       await waitFor(() => expect(mockSaveFrameTemplate).toHaveBeenCalled());
       expect(savedDefinition().texts[0]).toMatchObject({ fontFamily: "script", bold: true, italic: true });
       expect(JSON.stringify(mockSaveFrameTemplate.mock.calls[0][1])).not.toContain("Spring has come");
+    });
+
+    it("額縁の影は既定で付け、チェックを外すとキャンバスの額縁から影を消し、影を付けない設定で保存すること", async () => {
+      mockSaveFrameTemplate.mockResolvedValue({ message: "額縁テンプレートを登録しました。", frameTemplateNo: 7 });
+      render(<FrameTemplateEditor accountId="user1" />);
+
+      const checkbox = screen.getByRole("checkbox", { name: "額縁に影を付ける" });
+      expect(checkbox).toBeChecked();
+      expect(screen.getByTestId("frame-canvas").style.boxShadow).not.toBe("");
+
+      fireEvent.click(checkbox);
+      expect(checkbox).not.toBeChecked();
+      expect(screen.getByTestId("frame-canvas").style.boxShadow).toBe("");
+
+      fireEvent.change(screen.getByLabelText(/テンプレート名/), { target: { value: "影なし" } });
+      fireEvent.click(screen.getByRole("button", { name: "登録する" }));
+      await waitFor(() => expect(mockSaveFrameTemplate).toHaveBeenCalled());
+      expect(savedDefinition().shadow).toBe(false);
     });
 
     it("選択中の写真枠を複製すると、少しずらした写真枠を末尾に追加すること", async () => {

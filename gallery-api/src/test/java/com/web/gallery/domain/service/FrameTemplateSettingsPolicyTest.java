@@ -188,6 +188,27 @@ class FrameTemplateSettingsPolicyTest {
   }
 
   @Nested
+  @Order(5)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class countSlots {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：額縁定義の写真枠の数を返すこと")
+    void countSlots_frame() {
+      assertEquals(3, policy.countSlots(settings(Map.of())));
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("正常系：額縁定義が未設定・オブジェクトでない場合、額縁定義を判定せずに0を返すこと")
+    void countSlots_missingFrame() {
+      assertEquals(0, policy.countSlots(TemplateSettings.empty()));
+      assertEquals(0, policy.countSlots(settings(Map.of("frame", List.of()))));
+      verify(frameDefinitionPolicy, never()).countSlots(any());
+    }
+  }
+
+  @Nested
   @Order(4)
   @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
   class isPublishablePhotoSettings {

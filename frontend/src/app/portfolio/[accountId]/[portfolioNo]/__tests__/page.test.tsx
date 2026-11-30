@@ -59,6 +59,25 @@ describe("PublicPortfolioPage", () => {
     );
   });
 
+  it("アルバム型は、テーマを読み上げ用の見出しにだけ残し、説明文・タグを表示せずに、テーマ・説明文を表紙に載せること", async () => {
+    mockGetPublishedPortfolio.mockResolvedValue({
+      ...portfolio,
+      template: "ALBUM",
+      layout: { __typename: "AlbumLayout", pageWidth: 210, pageHeight: 297, cover: null, pages: [] },
+    });
+
+    render(await PublicPortfolioPage(props("owner123", "3")));
+
+    expect(screen.getByRole("heading", { level: 1, name: "日本の自然" })).toHaveClass("sr-only");
+    expect(screen.queryByRole("list", { name: "タグ" })).not.toBeInTheDocument();
+    expect(screen.queryByText("自然")).not.toBeInTheDocument();
+    // 説明文は表紙にだけ載せる
+    const cover = screen.getByTestId("album-cover");
+    expect(screen.getByText("日本各地の風景").closest("[data-testid='album-cover']")).toBe(cover);
+    expect(cover).toHaveTextContent("日本の自然");
+    expect(screen.getByRole("link", { name: /owner123 のポートフォリオ一覧/ })).toBeInTheDocument();
+  });
+
   it("公開されていない・存在しない場合は404として扱う（notFoundを呼ぶ）", async () => {
     mockGetPublishedPortfolio.mockResolvedValue(null);
 

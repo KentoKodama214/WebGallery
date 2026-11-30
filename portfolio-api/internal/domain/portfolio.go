@@ -14,6 +14,8 @@ const (
 	TemplateGrid TemplateKbn = "grid"
 	// TemplateFrame は額縁型（アカウントで作成した額縁テンプレートの写真枠に写真を当てはめて1枚の組写真にする）。
 	TemplateFrame TemplateKbn = "frame"
+	// TemplateAlbum はアルバム型（額縁テンプレートを1ページずつ当てはめたページを見開きで捲って見せる）。
+	TemplateAlbum TemplateKbn = "album"
 )
 
 // Direction は写真の向き（DB の photo.direction_enum の値）。

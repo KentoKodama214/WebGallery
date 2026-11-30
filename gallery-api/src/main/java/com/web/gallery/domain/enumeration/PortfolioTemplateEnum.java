@@ -25,7 +25,10 @@ public enum PortfolioTemplateEnum {
   GRID("grid", "グリッド"),
   /** 額縁型（アカウントで作成した額縁テンプレートの写真枠に写真を当てはめて1枚の組写真にする） */
   @JsonProperty("frame")
-  FRAME("frame", "額縁");
+  FRAME("frame", "額縁"),
+  /** アルバム型（額縁テンプレートを1ページずつ当てはめたページを、見開きで捲って見せる） */
+  @JsonProperty("album")
+  ALBUM("album", "アルバム");
 
   /** DBに保持する値 */
   private final String dbValue;

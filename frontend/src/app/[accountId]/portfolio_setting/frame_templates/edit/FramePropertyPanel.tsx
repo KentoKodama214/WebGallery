@@ -497,11 +497,22 @@ export function FramePropertyPanel({
         max={getBorderWidthMax(definition.size)}
         onChange={(width) => onChangeDefinition((prev) => ({ ...prev, border: { ...prev.border, width } }))}
       />
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={definition.shadow}
+          onChange={(e) => {
+            const shadow = e.target.checked;
+            onChangeDefinition((prev) => ({ ...prev, shadow }));
+          }}
+        />
+        額縁に影を付ける
+      </label>
       <p className="text-xs text-gray-600">
         写真枠・メッセージ枠の位置は、台紙（外枠の内側）の左上からの距離です。額縁を小さくしたり外枠を太くしたりして台紙からはみ出した枠は、台紙の内側に収めます。
       </p>
       <p className="text-xs text-gray-600">
-        写真枠・メッセージ枠をクリックすると、その枠の設定を表示します。枠はドラッグで移動、右下のつまみで大きさの変更、上のつまみで回転できます（Shiftキーで15°刻み）。選択中の枠は矢印キーでも移動できます。
+        写真枠・メッセージ枠をクリックすると、その枠の設定を表示します。枠はドラッグで移動、右下のつまみで大きさの変更、上のつまみで回転できます（Shiftキーで15°刻み）。選択中の枠は矢印キーでも移動できます。枠が重なっている場合は、メッセージ枠が写真枠より手前になります。選択中の枠を動かさずにもう一度クリックすると、下に重なっている枠を選択します。
       </p>
     </section>
   );

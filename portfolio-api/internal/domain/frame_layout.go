@@ -20,6 +20,8 @@ type FrameLayout struct {
 	BorderColor string
 	// BorderWidth は額縁の外枠の太さ（mm。0 の場合は外枠なし）。
 	BorderWidth float64
+	// Shadow は額縁に影を付けるかどうか（未設定の場合は付ける。項目の追加前に作った額縁定義の見た目を変えないため）。
+	Shadow bool
 	// Slots は写真枠（額縁定義の順。写真を表示順に1枚ずつ割り当てる）。
 	Slots []FrameSlot
 	// Texts は文面を入力したメッセージ枠（額縁定義の順）。
@@ -141,7 +143,22 @@ var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 // 戻り値:
 //   - 額縁定義の順に写真枠・メッセージ枠を並べたレイアウト
 func buildFrameLayout(p Portfolio) FrameLayout {
-	frame, _ := p.TemplateSettings[settingFrame].(map[string]any)
+	return buildFrame(p.TemplateSettings, p.Photos)
+}
+
+// buildFrame は額縁型の設定（frame・messages）と写真から、1枚の額縁のレイアウトを組み立てる。
+//
+// 額縁型のポートフォリオ単位の設定と、アルバム型の各ページの設定は同じ構造のため、両方から使う。
+// 値の扱いは buildFrameLayout を参照。
+//
+// 引数:
+//   - settings: 額縁型の設定（frame に額縁定義、messages にメッセージ枠ごとの文面を持つ）
+//   - photos: 写真枠へ先頭から順に1枚ずつ割り当てる写真
+//
+// 戻り値:
+//   - 額縁定義の順に写真枠・メッセージ枠を並べたレイアウト
+func buildFrame(settings map[string]any, photos []PortfolioPhoto) FrameLayout {
+	frame, _ := settings[settingFrame].(map[string]any)
 	size, _ := frame[frameSize].(map[string]any)
 	background, _ := frame[frameBackground].(map[string]any)
 	border, _ := frame[frameBorder].(map[string]any)
@@ -162,6 +179,7 @@ func buildFrameLayout(p Portfolio) FrameLayout {
 		BackgroundColor: colorSetting(background, frameColor, defaultBackgroundColor),
 		BorderColor:     colorSetting(border, frameColor, defaultBorderColor),
 		BorderWidth:     borderWidth,
+		Shadow:          boolSettingOr(frame, frameShadow, true),
 		Slots:           make([]FrameSlot, 0),
 		Texts:           make([]FrameText, 0),
 	}
@@ -177,14 +195,14 @@ func buildFrameLayout(p Portfolio) FrameLayout {
 			BorderWidth: clampedNumberSetting(slot, frameBorderWidth, 0, 0, slotBorderWidthMax),
 			Shadow:      boolSetting(slot, frameShadow),
 		}
-		if i < len(p.Photos) && !p.Photos[i].HiddenByAdmin {
-			photo := p.Photos[i].Photo
+		if i < len(photos) && !photos[i].HiddenByAdmin {
+			photo := photos[i].Photo
 			frameSlot.Photo = &photo
 		}
 		layout.Slots = append(layout.Slots, frameSlot)
 	}
 
-	messages, _ := p.TemplateSettings[settingMessages].([]any)
+	messages, _ := settings[settingMessages].([]any)
 	for i, text := range objectList(frame[frameTexts]) {
 		message := ""
 		if i < len(messages) {
@@ -309,8 +327,23 @@ func choiceSetting(settings map[string]any, key string, choices []string, fallba
 // 戻り値:
 //   - 項目の値。未設定・真偽値以外の場合は false
 func boolSetting(settings map[string]any, key string) bool {
-	value, _ := settings[key].(bool)
-	return value
+	return boolSettingOr(settings, key, false)
+}
+
+// boolSettingOr は設定から真偽値の項目を取り出し、未設定・真偽値以外の場合は代わりの値を返す。
+//
+// 引数:
+//   - settings: 設定（nil 可）
+//   - key: 取り出す項目名
+//   - fallback: 未設定・真偽値以外の場合に使う値
+//
+// 戻り値:
+//   - 項目の値。未設定・真偽値以外の場合は fallback
+func boolSettingOr(settings map[string]any, key string, fallback bool) bool {
+	if value, ok := settings[key].(bool); ok {
+		return value
+	}
+	return fallback
 }
 
 // isLayout は FrameLayout を Layout として扱えるようにするためのマーカー。

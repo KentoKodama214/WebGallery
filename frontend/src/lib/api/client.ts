@@ -1614,7 +1614,7 @@ export async function replyToInquiry(
 }
 
 /** ポートフォリオのテンプレート区分 */
-export type PortfolioTemplateKbn = "feature" | "grid" | "frame";
+export type PortfolioTemplateKbn = "feature" | "grid" | "frame" | "album";
 
 /** ポートフォリオの公開状態区分 */
 export type PortfolioStatusKbn = "draft" | "published";

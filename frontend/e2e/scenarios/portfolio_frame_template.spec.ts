@@ -90,7 +90,7 @@ test.describe("額縁テンプレートを使ったポートフォリオ", () =>
 
       // 右下のつまみで大きさを変える
       const widthBefore = await numberValue(page, /^横幅/);
-      const resize = await centerOf(slot1.getByTestId("frame-handle-resize"));
+      const resize = await centerOf(page.getByTestId("frame-handle-resize"));
       await page.mouse.move(resize.x, resize.y);
       await page.mouse.down();
       await page.mouse.move(resize.x + 30, resize.y + 20, { steps: 5 });
@@ -98,7 +98,7 @@ test.describe("額縁テンプレートを使ったポートフォリオ", () =>
       expect(await numberValue(page, /^横幅/)).toBeGreaterThan(widthBefore);
 
       // 上のつまみを枠の右へ回して傾ける
-      const rotate = await centerOf(slot1.getByTestId("frame-handle-rotate"));
+      const rotate = await centerOf(page.getByTestId("frame-handle-rotate"));
       const center = await centerOf(slot1);
       await page.mouse.move(rotate.x, rotate.y);
       await page.mouse.down();
@@ -109,6 +109,13 @@ test.describe("額縁テンプレートを使ったポートフォリオ", () =>
       // メッセージ枠のフォントを変える
       await page.getByRole("button", { name: "メッセージ枠1" }).focus();
       await page.getByLabel("フォント").selectOption("script");
+
+      // 枠の選択を外して額縁全体の設定に戻し、額縁の影を外す
+      await page.getByRole("button", { name: "額縁全体の設定に戻る" }).click();
+      const frameShadow = page.getByRole("checkbox", { name: "額縁に影を付ける" });
+      await expect(frameShadow).toBeChecked();
+      await frameShadow.uncheck();
+      await expect(page.getByTestId("frame-canvas")).toHaveCSS("box-shadow", "none");
 
       const resultDialog = page.getByTestId("frame-template-result-dialog");
       await page.getByRole("button", { name: "登録する" }).click();
@@ -190,6 +197,8 @@ test.describe("額縁テンプレートを使ったポートフォリオ", () =>
         }
         // 写真枠1はキャンバスで回転させたため、傾けて表示される
         await expect(frame.getByTestId("frame-slot").first()).toHaveCSS("transform", /matrix/);
+        // 額縁の影を外したため、額縁に影は付かない（写真枠の影は写真枠ごとの設定のまま）
+        await expect(frame.getByRole("img", { name: /^組写真/ })).toHaveCSS("box-shadow", "none");
       });
 
       await test.step("公開ページにアクセシビリティ違反がない", async () => {
