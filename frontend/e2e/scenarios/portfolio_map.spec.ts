@@ -187,6 +187,45 @@ test.describe("地図型のポートフォリオ", () => {
     } finally {
       await visitorContext.close();
     }
+
+    await test.step("地図に表示できる唯一の写真の撮影場所を消すと、地図型のポートフォリオが下書きに戻った旨とリンクが表示される", async () => {
+      await page.goto(`/photo/${accountId}/photo_list`);
+      const detailLinks = page.locator('a[href*="/photo_detail?photoNo="]');
+      await expect(detailLinks).toHaveCount(3, { timeout: 10000 });
+      const hrefs = await detailLinks.evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
+      // 一覧の並び順に依存しないよう、詳細ページのタイトルで撮影場所を公開した写真を探す
+      let found = false;
+      for (const href of hrefs) {
+        await page.goto(href);
+        await expect(page.getByRole("button", { name: "編集" })).toBeVisible({ timeout: 10000 });
+        if ((await page.getByText("E2E公開の写真").count()) > 0) {
+          found = true;
+          break;
+        }
+      }
+      expect(found).toBe(true);
+
+      await page.getByRole("button", { name: "編集" }).click();
+      await expect(page).toHaveURL(/photo_setting\?accountNo=\d+&photoNo=\d+/, { timeout: 10000 });
+      await expect(page.getByTestId("japanese-title-input")).toHaveValue("E2E公開の写真", { timeout: 10000 });
+      await page.getByTestId("location-mode-none").check();
+      await page.getByTestId("submit-button").click();
+
+      const modal = page.getByTestId("success-modal");
+      await expect(modal).toContainText(
+        `地図に表示できる写真がなくなったため、地図型のポートフォリオ（${theme}）を下書きに戻しました。撮影場所を確認して公開してください。`,
+        { timeout: 10000 }
+      );
+      await modal.getByRole("link", { name: theme }).click();
+    });
+
+    await test.step("編集画面で下書きに戻ったことを確認でき、地図に表示できる写真がないため公開できない", async () => {
+      await expect(page).toHaveURL(new RegExp(`/portfolio_setting/edit\\?portfolioNo=${portfolioNo}$`), {
+        timeout: 10000,
+      });
+      await expect(page.getByTestId("portfolio-status")).toHaveText("下書き", { timeout: 10000 });
+      await expect(page.getByTestId("map-unmappable-count")).toContainText("3枚の写真は地図に表示されません");
+    });
   });
 
   test("地図に表示できる写真がない場合、公開できないこと", async ({ page }, testInfo) => {

@@ -597,7 +597,7 @@ export interface PhotoDetailResponse {
   isHiddenByAdmin?: boolean;
 }
 
-/** 写真の削除に伴い公開から下書きに戻したポートフォリオ */
+/** 写真の削除・更新に伴い公開から下書きに戻したポートフォリオ */
 export interface RevertedPortfolioItem {
   portfolioNo: number;
   theme: string;
@@ -610,7 +610,10 @@ export interface PhotoEditResult {
   message: string;
   photoNo: number;
   imageFilePath: string;
-  /** 写真削除時のみ設定。写真の削除に伴い公開から下書きに戻したポートフォリオの一覧 */
+  /**
+   * 写真削除・写真更新時のみ設定。写真の削除、または写真の更新（撮影場所の削除・位置情報の非公開化により
+   * 地図に表示できる写真がなくなった地図型）に伴い公開から下書きに戻したポートフォリオの一覧
+   */
   revertedPortfolioList?: RevertedPortfolioItem[];
 }
 

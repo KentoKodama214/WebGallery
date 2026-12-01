@@ -110,6 +110,7 @@ graph TD
     PORTFOLIO_PUBLIC_LIST -->|ポートフォリオ選択| PORTFOLIO_PUBLIC_DETAIL
     PORTFOLIO_PUBLIC_DETAIL -->|← {id} のポートフォリオ一覧| PORTFOLIO_PUBLIC_LIST
     PHOTO_SETTING -->|登録/更新成功| PHOTO_LIST
+    PHOTO_SETTING -->|更新成功・地図型のポートフォリオが下書きに戻った<br/>（成功モーダルのリンク）| PORTFOLIO_EDIT
     PHOTO_SETTING -->|← back| PHOTO_LIST
     ACCOUNT_SETTING -->|← back| PHOTO_LIST
     ACCOUNT_SETTING -->|PW変更| LOGIN
@@ -609,6 +610,7 @@ sequenceDiagram
 | 操作 | 遷移先 | 方式 |
 |------|--------|------|
 | 登録/更新成功 | `/photo/{photoAccountId}/photo_list` | AJAX → モーダル → フォーム送信 |
+| 更新成功（撮影場所を消す・位置情報を非公開にしたことで、公開中の地図型のポートフォリオに地図に表示できる写真がなくなり、下書きに戻った） | 同画面（成功モーダルに、下書きに戻した旨と撮影場所を確認して公開し直すよう促すメッセージ）→ リンクで `/{accountId}/portfolio_setting/edit?portfolioNo={no}` | AJAX → モーダル |
 | 登録/更新失敗 | 同画面（エラー表示） | 画面内表示 |
 | 「← back」リンク | `/photo/{photoAccountId}/photo_list` | リンク |
 | メニュー「Sign Out」 | `/login` | ログアウト |

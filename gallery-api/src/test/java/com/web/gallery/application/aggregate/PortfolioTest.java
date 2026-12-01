@@ -393,4 +393,40 @@ class PortfolioTest {
       assertFalse(portfolio.isRevertedToDraft());
     }
   }
+
+  @Nested
+  @Order(8)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class revertToDraft {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：公開中の場合、写真の構成は変えずに下書きに差し戻すこと")
+    void revertToDraft_published() {
+      Portfolio portfolio =
+          Portfolio.reconstruct(existingDetail(PortfolioStatusEnum.PUBLISHED, 1L, 2L));
+
+      portfolio.revertToDraft();
+
+      assertFalse(portfolio.isPublished());
+      assertEquals(PortfolioStatusEnum.DRAFT, portfolio.getDetail().getStatusKbn());
+      assertTrue(portfolio.isRevertedToDraft());
+      assertEquals(
+          List.of(new PhotoNo(1L), new PhotoNo(2L)),
+          portfolio.getDetail().getPortfolioPhotoModelList().stream()
+              .map(PortfolioPhotoModel::getPhotoNo)
+              .toList());
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("正常系：下書きの場合、何もせず差し戻しとは扱わないこと")
+    void revertToDraft_draft() {
+      Portfolio portfolio = Portfolio.reconstruct(existingDetail(PortfolioStatusEnum.DRAFT, 1L));
+
+      portfolio.revertToDraft();
+
+      assertEquals(PortfolioStatusEnum.DRAFT, portfolio.getDetail().getStatusKbn());
+      assertFalse(portfolio.isRevertedToDraft());
+    }
+  }
 }
