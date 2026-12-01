@@ -8,12 +8,17 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/KentoKodama214/WebGallery/portfolio-api/internal/domain"
 )
+
+// jst は撮影日時を返すタイムゾーン（日本時間）。撮影日時は撮影した場所の時刻として表示するため、
+// Java のバックエンド（Consts.JST）と同じく日本時間に揃えて返す。
+var jst = time.FixedZone("JST", 9*60*60)
 
 // PortfolioRepository は usecase.PortfolioRepository の PostgreSQL 実装。
 type PortfolioRepository struct {
@@ -97,10 +102,12 @@ func (r *PortfolioRepository) ListPublished(ctx context.Context, accountNo int64
 			cover.image_file_path,
 			cover.photo_japanese_title,
 			cover.photo_english_title,
-			cover.direction_kbn::text
+			cover.direction_kbn::text,
+			cover.photo_at,
+			cover.caption
 		FROM photo.portfolio_mst pm
 		LEFT JOIN LATERAL (
-			SELECT ph.photo_no, ph.image_file_path, ph.photo_japanese_title, ph.photo_english_title, ph.direction_kbn
+			SELECT ph.photo_no, ph.image_file_path, ph.photo_japanese_title, ph.photo_english_title, ph.direction_kbn, ph.photo_at, ph.caption
 			FROM photo.portfolio_photo pp
 			INNER JOIN photo.photo_mst ph
 				ON ph.account_no = pp.account_no AND ph.photo_no = pp.photo_no AND ph.is_deleted = false AND ph.is_hidden_by_admin = false
@@ -136,9 +143,11 @@ func (r *PortfolioRepository) ListPublished(ctx context.Context, accountNo int64
 			coverJa    *string
 			coverEn    *string
 			coverDir   *string
+			coverAt    *time.Time
+			coverCap   *string
 		)
 		if err := row.Scan(&s.PortfolioNo, &s.Theme, &s.Description, &template, &s.UpdatedAt,
-			&photoCount, &coverNo, &coverPath, &coverJa, &coverEn, &coverDir); err != nil {
+			&photoCount, &coverNo, &coverPath, &coverJa, &coverEn, &coverDir, &coverAt, &coverCap); err != nil {
 			return s, err
 		}
 		s.Template = domain.TemplateKbn(template)
@@ -150,6 +159,8 @@ func (r *PortfolioRepository) ListPublished(ctx context.Context, accountNo int64
 				JapaneseTitle: *coverJa,
 				EnglishTitle:  *coverEn,
 				Direction:     domain.Direction(*coverDir),
+				PhotoAt:       coverAt.In(jst),
+				Caption:       *coverCap,
 			}
 		}
 		return s, nil
@@ -241,6 +252,8 @@ func (r *PortfolioRepository) findPhotos(ctx context.Context, accountNo, portfol
 			ph.photo_english_title,
 			ph.direction_kbn::text,
 			ph.is_hidden_by_admin,
+			ph.photo_at,
+			ph.caption,
 			loc.latitude::float8,
 			loc.longitude::float8,
 			loc.display_name
@@ -266,7 +279,7 @@ func (r *PortfolioRepository) findPhotos(ctx context.Context, accountNo, portfol
 		)
 		if err := row.Scan(&pp.DisplayOrder, &settings, &pp.Photo.PhotoNo, &pp.Photo.ImageFilePath,
 			&pp.Photo.JapaneseTitle, &pp.Photo.EnglishTitle, &direction, &pp.HiddenByAdmin,
-			&latitude, &longitude, &locationName); err != nil {
+			&pp.Photo.PhotoAt, &pp.Photo.Caption, &latitude, &longitude, &locationName); err != nil {
 			return pp, err
 		}
 		pp.Settings = settingsOrEmpty(settings)
@@ -276,6 +289,7 @@ func (r *PortfolioRepository) findPhotos(ctx context.Context, accountNo, portfol
 			return pp, nil
 		}
 		pp.Photo.Direction = domain.Direction(direction)
+		pp.Photo.PhotoAt = pp.Photo.PhotoAt.In(jst)
 		if latitude != nil && longitude != nil && locationName != nil {
 			pp.Location = &domain.Location{Latitude: *latitude, Longitude: *longitude, Name: *locationName}
 		}

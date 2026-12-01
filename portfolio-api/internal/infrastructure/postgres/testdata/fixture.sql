@@ -13,8 +13,8 @@ insert into common.account values(900003, 900003, '2026-01-01 09:00:00 Asia/Toky
 insert into common.account values(900002, 900002, '2026-01-01 09:00:00 Asia/Tokyo', 900002, '2026-01-01 09:00:00 Asia/Tokyo', false, 'goitother1', 'Go Other', '$2a$10$password2', '1900-01-01', 'none', 'none', 'none', '', '2026-01-01 09:00:00 Asia/Tokyo', 0, false);
 
 insert into photo.photo_mst (account_no, photo_no, created_by, created_at, updated_by, updated_at, is_deleted, photo_at, location_no, image_file_path, image_file_name, photo_japanese_title, photo_english_title, caption, direction_kbn, focal_length, f_value, shutter_speed, iso, is_location_public, is_hidden_by_admin) values
-  (900001, 1, 900001, now(), 900001, now(), false, now(), 0, '900001/1-aaa.jpg', 'a.jpg', '金閣寺', 'Kinkakuji', '', 'horizontal', 24, 8.0, 1, 100, false, false),
-  (900001, 2, 900001, now(), 900001, now(), false, now(), 0, '900001/2-bbb.jpg', 'b.jpg', '茶畑', '', '', 'square', 24, 8.0, 1, 100, false, false),
+  (900001, 1, 900001, now(), 900001, now(), false, '2024-05-01 01:30:00+00', 0, '900001/1-aaa.jpg', 'a.jpg', '金閣寺', 'Kinkakuji', '朝の金閣寺', 'horizontal', 24, 8.0, 1, 100, false, false),
+  (900001, 2, 900001, now(), 900001, now(), false, '2023-11-20 15:00:00+09', 0, '900001/2-bbb.jpg', 'b.jpg', '茶畑', '', '', 'square', 24, 8.0, 1, 100, false, false),
   (900001, 3, 900001, now(), 900001, now(), true, now(), 0, '900001/3-ccc.jpg', 'c.jpg', '削除済み', '', '', 'vertical', 24, 8.0, 1, 100, false, false),
   (900001, 4, 900001, now(), 900001, now(), false, now(), 0, '900001/4-eee.jpg', 'e.jpg', '非公開', '', '', 'vertical', 24, 8.0, 1, 100, false, true),
   (900002, 1, 900002, now(), 900002, now(), false, now(), 0, '900002/1-ddd.jpg', 'd.jpg', '橋杭岩', '', '', 'horizontal', 24, 8.0, 1, 100, false, false),

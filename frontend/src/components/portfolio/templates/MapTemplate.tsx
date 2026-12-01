@@ -1,15 +1,87 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { MapLayout } from "@/lib/portfolio-api/types";
+import type { MapLayout, MapPhoto } from "@/lib/portfolio-api/types";
 import { PortfolioMap } from "@/components/map/PortfolioMap";
 import { PortfolioPhotoImage } from "../PortfolioPhotoImage";
+
+/** キャプションを省略せずに表示する最大文字数（超える場合は「続きを読む」で全文を表示する） */
+export const CAPTION_PREVIEW_LENGTH = 30;
+
+/**
+ * 撮影日時を表示用に整形する
+ *
+ * `photoAt` は「撮影された壁時計時刻」（日本時間）を表すため、閲覧者のタイムゾーンへ変換せず
+ * ISO 文字列の日時部分をそのまま整形する（写真詳細画面と同じ形式）。
+ *
+ * @param photoAt 撮影日時（ISO 8601）
+ * @returns 「YYYY/MM/DD HH:mm」形式の文字列（解釈できない場合は空文字）
+ */
+function formatPhotoAt(photoAt: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(photoAt);
+  if (!match) return "";
+  const [, year, month, day, hour, minute] = match;
+  return `${year}/${month}/${day} ${hour}:${minute}`;
+}
+
+/**
+ * 写真のキャプション
+ *
+ * {@link CAPTION_PREVIEW_LENGTH} 文字を超える場合は先頭だけを表示し、「続きを読む」を押すと全文を表示する。
+ * 文字数は絵文字等のサロゲートペアを1文字として数える。
+ */
+function MapPhotoCaption({ caption }: { caption: string }) {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const chars = Array.from(caption);
+  const isLong = chars.length > CAPTION_PREVIEW_LENGTH;
+  const text = isLong && !isExpanded ? `${chars.slice(0, CAPTION_PREVIEW_LENGTH).join("")}…` : caption;
+
+  return (
+    <p className="text-sm text-gray-800 whitespace-pre-wrap break-words" data-testid="map-photo-caption">
+      {text}
+      {isLong && !isExpanded && (
+        <>
+          {" "}
+          <button
+            type="button"
+            onClick={() => setIsExpanded(true)}
+            className="text-blue-700 underline hover:text-blue-900"
+          >
+            続きを読む
+          </button>
+        </>
+      )}
+    </p>
+  );
+}
+
+/**
+ * パネルに並べる写真1枚分（写真・タイトル・撮影日時・キャプション）
+ */
+function MapPhotoItem({ photo }: { photo: MapPhoto }) {
+  const photoAt = formatPhotoAt(photo.photoAt);
+  return (
+    <figure className="m-0 flex flex-col gap-1">
+      <PortfolioPhotoImage photo={photo} className="w-full h-auto object-contain rounded" />
+      <figcaption className="flex flex-col gap-1">
+        <span className="text-base text-gray-700">{photo.japaneseTitle || photo.englishTitle}</span>
+        {photoAt && (
+          <span className="text-xs text-gray-700">
+            撮影日時：<time dateTime={photo.photoAt}>{photoAt}</time>
+          </span>
+        )}
+        {photo.caption && <MapPhotoCaption caption={photo.caption} />}
+      </figcaption>
+    </figure>
+  );
+}
 
 /**
  * 地図型テンプレート
  *
  * 写真に登録された撮影場所をもとに日本地図上にピンを立て、ピンを選ぶと地図の右側から写真のパネルが
- * スライドして出てくる。パネルにはその場所で撮影した写真を縦に並べ、パネルの中をスクロールして見られる。
+ * スライドして出てくる。パネルにはその場所で撮影した写真を、撮影日時・キャプションとともに縦に並べ、
+ * パネルの中をスクロールして見られる。キャプションが長い場合は「続きを読む」で全文を表示する。
  * パネルは×ボタン（またはEscキー）で閉じる。同じ撮影地点の写真は1本のピンにまとまっている。
  */
 export function MapTemplate({ layout }: { layout: MapLayout }) {
@@ -101,10 +173,7 @@ export function MapTemplate({ layout }: { layout: MapLayout }) {
             className="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-4"
           >
             {shown?.photos.map((photo) => (
-              <figure key={photo.photoNo} className="m-0 flex flex-col gap-1">
-                <PortfolioPhotoImage photo={photo} className="w-full h-auto object-contain rounded" />
-                <figcaption className="text-sm text-gray-700">{photo.japaneseTitle || photo.englishTitle}</figcaption>
-              </figure>
+              <MapPhotoItem key={photo.photoNo} photo={photo} />
             ))}
           </div>
         </aside>

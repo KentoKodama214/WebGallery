@@ -17,6 +17,16 @@ interface LocationInput {
   isPublic: boolean;
 }
 
+/** 撮影日時・キャプションの設定 */
+interface PhotoDetailsInput {
+  /** 撮影日時（datetime-local の値。例：2024-03-15T10:30） */
+  photoAt: string;
+  caption: string;
+}
+
+/** 地図のパネルで省略して表示されるキャプション（30文字を超える） */
+const LONG_CAPTION = "金色に輝く舎利殿が池に映り込む、雪の朝にだけ見られる景色を撮影しました。";
+
 /**
  * 写真を1枚アップロードする（撮影場所を指定した場合は、新規ロケーションとして登録する）
  *
@@ -28,13 +38,15 @@ interface LocationInput {
  * @param fileName 送るファイル名（アカウント内で重複しないもの）
  * @param title 写真のタイトル
  * @param location 撮影場所（未指定の場合は撮影場所なし）
+ * @param details 撮影日時・キャプション（未指定の場合は入力しない）
  */
 async function uploadPhoto(
   page: Page,
   accountId: string,
   fileName: string,
   title: string,
-  location?: LocationInput
+  location?: LocationInput,
+  details?: PhotoDetailsInput
 ) {
   await page.goto(`/photo/${accountId}/photo_setting`);
   await expect(page.getByTestId("image-input")).toBeAttached();
@@ -50,6 +62,10 @@ async function uploadPhoto(
     await page.getByTestId("new-location-latitude-input").fill(location.latitude);
     await page.getByTestId("new-location-longitude-input").fill(location.longitude);
     await page.getByTestId("location-public-checkbox").setChecked(location.isPublic);
+  }
+  if (details) {
+    await page.getByTestId("photo-at-input").fill(details.photoAt);
+    await page.getByTestId("caption-input").fill(details.caption);
   }
   await page.getByTestId("submit-button").click();
   await expect(page.getByTestId("success-modal")).toBeVisible({ timeout: 10000 });
@@ -76,7 +92,7 @@ test.describe("地図型のポートフォリオ", () => {
         latitude: "35.0394",
         longitude: "135.7292",
         isPublic: true,
-      });
+      }, { photoAt: "2024-03-15T10:30", caption: LONG_CAPTION });
       await uploadPhoto(page, accountId, "e2e-map-2.png", "E2E非公開の写真", {
         name: "E2E大阪城",
         latitude: "34.6873",
@@ -173,9 +189,20 @@ test.describe("地図型のポートフォリオ", () => {
           })
           .toBe(true);
         await expect(panel.getByTestId("map-photo-list")).toHaveCSS("overflow-y", "auto");
+        // 撮影日時と、30文字を超えるキャプションは先頭30文字と「続きを読む」を表示する
+        await expect(panel.getByText("撮影日時：2024/03/15 10:30")).toBeVisible();
+        const caption = panel.getByTestId("map-photo-caption");
+        await expect(caption).toHaveText(`${Array.from(LONG_CAPTION).slice(0, 30).join("")}… 続きを読む`);
         if (testInfo.project.name === "chromium") {
           await expectNoAccessibilityViolations(visitor);
         }
+      });
+
+      await test.step("「続きを読む」を押すと、キャプションの全文が表示される", async () => {
+        const panel = visitor.getByTestId("map-photo-panel");
+        await panel.getByRole("button", { name: "続きを読む" }).click();
+        await expect(panel.getByTestId("map-photo-caption")).toHaveText(LONG_CAPTION);
+        await expect(panel.getByRole("button", { name: "続きを読む" })).toHaveCount(0);
       });
 
       await test.step("×ボタンを押すと、パネルが右へスライドして閉じる", async () => {

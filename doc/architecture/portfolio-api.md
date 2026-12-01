@@ -66,6 +66,7 @@ union PortfolioLayout = FeatureLayout | GridLayout | FrameLayout | AlbumLayout |
 - 地図型（`MapLayout`）は、写真の撮影場所（緯度・経度・表示名）から、撮影地点ごとのピン（`pins`）を組み立てます。
   撮影場所はビュー `photo.portfolio_photo_location` から読み、位置情報を公開している（`is_location_public = true`）、公開中の地図型の
   ポートフォリオに設定された写真のものだけを返します。撮影場所が未登録・位置情報が非公開・管理者により非公開にされた写真はピンに含めません。
+  ピンの写真には、パネルに表示する撮影日時（`photoAt`。Java のバックエンドと同じく日本時間に揃える）・キャプション（`caption`）も返します。
   同じ緯度・経度の写真は1本のピンにまとめ（`MapPin.photos` は表示順）、ピンは地点の先頭の写真の表示順に並べます。住所は返しません
 - `publishedPortfolios` は所有者が設定画面で並べた表示順（`portfolio_mst.display_order`）に返します。
   `keyword` を指定すると、テーマ・タグ名（日本語・英語）のいずれかに部分一致（大文字・小文字を区別しない）するものに絞り込みます
@@ -135,6 +136,7 @@ Next.js のデータキャッシュは stale-while-revalidate のため、再検
 
 `db/photo/portfolio_reader.sql` はDBの初期化時（ボリュームが空のとき）にだけ実行されます。
 このファイルの追加より前に作成したローカルのDBボリュームでは、`psql` で手動実行するか、ボリュームを作り直してください。
+読み取りを許可する列を増やした場合（地図型の撮影日時・キャプションの `photo_at`・`caption` 等）も、既存のボリュームには反映されないため、同様に手動で実行し直してください（権限の付与は毎回やり直すため、再実行できます）。
 
 Next.js（公開ページ）からの接続先は `PORTFOLIO_API_URL`（既定 `http://localhost:8081/graphql`）で設定します。
 

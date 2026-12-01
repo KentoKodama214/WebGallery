@@ -44,6 +44,10 @@ type Photo struct {
 	EnglishTitle string
 	// Direction は写真の向き（photo_mst.direction_kbn）。
 	Direction Direction
+	// PhotoAt は撮影日時（photo_mst.photo_at。日本時間）。
+	PhotoAt time.Time
+	// Caption は写真のキャプション（photo_mst.caption）。
+	Caption string
 }
 
 // PortfolioPhoto はポートフォリオに設定した写真と、写真単位のテンプレート設定。

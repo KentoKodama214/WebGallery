@@ -144,7 +144,15 @@ export interface MapPin {
   /** 撮影場所の表示名 */
   locationName: string;
   /** ピンを選んだときに見せる写真（表示順） */
-  photos: PublicPhoto[];
+  photos: MapPhoto[];
+}
+
+/** 地図型のピンを選んだときに見せる写真（撮影日時・キャプションも表示する） */
+export interface MapPhoto extends PublicPhoto {
+  /** 撮影日時（ISO 8601。日本時間のオフセット付き） */
+  photoAt: string;
+  /** キャプション（未設定の場合は空文字） */
+  caption: string;
 }
 
 /** 地図型のレイアウト（撮影場所が登録され、位置情報を公開している写真だけをピンとして持つ） */

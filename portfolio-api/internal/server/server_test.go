@@ -169,7 +169,7 @@ const portfolioQuery = `query($no: Int!) {
         pages { frame { width height slots { photo { photoNo } } texts { text fontFamily align } } }
       }
       ... on MapLayout {
-        pins { latitude longitude locationName photos { photoNo } }
+        pins { latitude longitude locationName photos { photoNo photoAt caption } }
       }
     }
   }
@@ -179,6 +179,10 @@ const portfolioQuery = `query($no: Int!) {
 // FeatureLayout・GridLayout・FrameLayout・AlbumLayout・MapLayout のいずれかの型（__typename）で返り、各型のフィールド・タグ・列挙値が正しく変換されることを検証する。
 func TestPublishedPortfolio_LayoutUnion(t *testing.T) {
 	gridPhoto := signedPhoto(1)
+	// 地図型の写真は撮影日時（日本時間）・キャプションも返す
+	mapPhoto := signedPhoto(1)
+	mapPhoto.PhotoAt = time.Date(2024, 5, 1, 10, 30, 0, 0, time.FixedZone("JST", 9*60*60))
+	mapPhoto.Caption = "朝の金閣寺"
 	query := &fakeQuery{published: map[int64]*usecase.PublishedPortfolio{
 		1: {
 			Portfolio: domain.Portfolio{PortfolioNo: 1, Theme: "日本の自然", Template: domain.TemplateFeature, UpdatedAt: updatedAt,
@@ -212,7 +216,7 @@ func TestPublishedPortfolio_LayoutUnion(t *testing.T) {
 		5: {
 			Portfolio: domain.Portfolio{PortfolioNo: 5, Theme: "撮影地めぐり", Template: domain.TemplateMap, UpdatedAt: updatedAt, Tags: []domain.Tag{}},
 			Layout: domain.MapLayout{Pins: []domain.MapPin{
-				{Latitude: 35.0394, Longitude: 135.7292, LocationName: "金閣寺", Photos: []domain.Photo{gridPhoto}},
+				{Latitude: 35.0394, Longitude: 135.7292, LocationName: "金閣寺", Photos: []domain.Photo{mapPhoto}},
 			}},
 		},
 	}}
@@ -234,7 +238,7 @@ func TestPublishedPortfolio_LayoutUnion(t *testing.T) {
 			`{"frame":{"width":210,"height":148,"slots":[{"photo":null}],"texts":[]}}]}}`,
 		5: `{"portfolioNo":5,"theme":"撮影地めぐり","template":"MAP","tags":[],` +
 			`"layout":{"__typename":"MapLayout","pins":[` +
-			`{"latitude":35.0394,"longitude":135.7292,"locationName":"金閣寺","photos":[{"photoNo":1}]}]}}`,
+			`{"latitude":35.0394,"longitude":135.7292,"locationName":"金閣寺","photos":[{"photoNo":1,"photoAt":"2024-05-01T10:30:00+09:00","caption":"朝の金閣寺"}]}]}}`,
 	} {
 		body, _ := json.Marshal(map[string]any{"query": portfolioQuery, "variables": map[string]any{"no": no}})
 		res, err := http.Post(server.URL+"/graphql", "application/json", bytes.NewReader(body))

@@ -121,9 +121,11 @@ type ComplexityRoot struct {
 	}
 
 	Photo struct {
+		Caption       func(childComplexity int) int
 		Direction     func(childComplexity int) int
 		EnglishTitle  func(childComplexity int) int
 		JapaneseTitle func(childComplexity int) int
+		PhotoAt       func(childComplexity int) int
 		PhotoNo       func(childComplexity int) int
 		URL           func(childComplexity int) int
 	}
@@ -492,6 +494,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.MapPin.Photos(childComplexity), true
 
+	case "Photo.caption":
+		if e.ComplexityRoot.Photo.Caption == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Photo.Caption(childComplexity), true
 	case "Photo.direction":
 		if e.ComplexityRoot.Photo.Direction == nil {
 			break
@@ -510,6 +518,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Photo.JapaneseTitle(childComplexity), true
+	case "Photo.photoAt":
+		if e.ComplexityRoot.Photo.PhotoAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Photo.PhotoAt(childComplexity), true
 	case "Photo.photoNo":
 		if e.ComplexityRoot.Photo.PhotoNo == nil {
 			break
@@ -892,6 +906,10 @@ func (ec *executionContext) childFields_Photo(ctx context.Context, field graphql
 		return ec.fieldContext_Photo_englishTitle(ctx, field)
 	case "direction":
 		return ec.fieldContext_Photo_direction(ctx, field)
+	case "photoAt":
+		return ec.fieldContext_Photo_photoAt(ctx, field)
+	case "caption":
+		return ec.fieldContext_Photo_caption(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Photo", field.Name)
 }
@@ -2565,6 +2583,52 @@ func (ec *executionContext) _Photo_direction(ctx context.Context, field graphql.
 }
 func (ec *executionContext) fieldContext_Photo_direction(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Photo", field, false, false, "PhotoDirection")
+}
+
+func (ec *executionContext) _Photo_photoAt(ctx context.Context, field graphql.CollectedField, obj *model.Photo) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Photo_photoAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PhotoAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNDateTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Photo_photoAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Photo", field, false, false, "DateTime")
+}
+
+func (ec *executionContext) _Photo_caption(ctx context.Context, field graphql.CollectedField, obj *model.Photo) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Photo_caption(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Caption, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Photo_caption(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Photo", field, false, false, "String")
 }
 
 func (ec *executionContext) _Portfolio_portfolioNo(ctx context.Context, field graphql.CollectedField, obj *model.Portfolio) (ret graphql.Marshaler) {
@@ -4942,6 +5006,16 @@ func (ec *executionContext) _Photo(ctx context.Context, sel ast.SelectionSet, ob
 			}
 		case "direction":
 			out.Values[i] = ec._Photo_direction(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "photoAt":
+			out.Values[i] = ec._Photo_photoAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "caption":
+			out.Values[i] = ec._Photo_caption(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

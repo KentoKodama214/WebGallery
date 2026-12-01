@@ -130,7 +130,9 @@ func TestListPublished(t *testing.T) {
 	if grid.Template != domain.TemplateGrid || grid.Theme != "光と影" || grid.Description != "説明1" || grid.PhotoCount != 2 {
 		t.Errorf("grid summary = %+v", grid)
 	}
-	wantCover := &domain.Photo{PhotoNo: 2, ImageFilePath: "900001/2-bbb.jpg", JapaneseTitle: "茶畑", Direction: domain.DirectionSquare}
+	// 撮影日時は日本時間で返す
+	wantCover := &domain.Photo{PhotoNo: 2, ImageFilePath: "900001/2-bbb.jpg", JapaneseTitle: "茶畑", Direction: domain.DirectionSquare,
+		PhotoAt: time.Date(2023, 11, 20, 15, 0, 0, 0, jst)}
 	if !reflect.DeepEqual(grid.CoverPhoto, wantCover) {
 		t.Errorf("cover = %+v, want %+v", grid.CoverPhoto, wantCover)
 	}
@@ -238,9 +240,12 @@ func TestFindPublished(t *testing.T) {
 	// グリッド型の枠を保つためフラグを立てて含め、写真番号以外（オブジェクトキー・タイトル等）は持たない
 	wantPhotos := []domain.PortfolioPhoto{
 		{DisplayOrder: 1, Settings: map[string]any{},
-			Photo: domain.Photo{PhotoNo: 2, ImageFilePath: "900001/2-bbb.jpg", JapaneseTitle: "茶畑", Direction: domain.DirectionSquare}},
+			Photo: domain.Photo{PhotoNo: 2, ImageFilePath: "900001/2-bbb.jpg", JapaneseTitle: "茶畑", Direction: domain.DirectionSquare,
+				PhotoAt: time.Date(2023, 11, 20, 15, 0, 0, 0, jst)}},
 		{DisplayOrder: 2, Settings: map[string]any{},
-			Photo: domain.Photo{PhotoNo: 1, ImageFilePath: "900001/1-aaa.jpg", JapaneseTitle: "金閣寺", EnglishTitle: "Kinkakuji", Direction: domain.DirectionHorizontal}},
+			// UTC で登録した撮影日時も日本時間に揃えて返す
+			Photo: domain.Photo{PhotoNo: 1, ImageFilePath: "900001/1-aaa.jpg", JapaneseTitle: "金閣寺", EnglishTitle: "Kinkakuji", Direction: domain.DirectionHorizontal,
+				PhotoAt: time.Date(2024, 5, 1, 10, 30, 0, 0, jst), Caption: "朝の金閣寺"}},
 		{DisplayOrder: 4, Settings: map[string]any{}, HiddenByAdmin: true,
 			Photo: domain.Photo{PhotoNo: 4}},
 	}

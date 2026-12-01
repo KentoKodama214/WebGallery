@@ -183,6 +183,10 @@ type Photo struct {
 	EnglishTitle string `json:"englishTitle"`
 	// 写真の向き
 	Direction PhotoDirection `json:"direction"`
+	// 撮影日時（日本時間）
+	PhotoAt time.Time `json:"photoAt"`
+	// キャプション（未設定の場合は空文字）
+	Caption string `json:"caption"`
 }
 
 // ポートフォリオ

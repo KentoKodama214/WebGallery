@@ -300,6 +300,8 @@ func toPhoto(p domain.Photo) (*model.Photo, error) {
 		JapaneseTitle: p.JapaneseTitle,
 		EnglishTitle:  p.EnglishTitle,
 		Direction:     direction,
+		PhotoAt:       p.PhotoAt,
+		Caption:       p.Caption,
 	}, nil
 }
 

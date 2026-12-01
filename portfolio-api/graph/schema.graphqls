@@ -56,6 +56,10 @@ type Photo {
   englishTitle: String!
   "写真の向き"
   direction: PhotoDirection!
+  "撮影日時（日本時間）"
+  photoAt: DateTime!
+  "キャプション（未設定の場合は空文字）"
+  caption: String!
 }
 
 "タグ"
