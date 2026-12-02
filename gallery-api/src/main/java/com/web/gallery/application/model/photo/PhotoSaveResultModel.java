@@ -19,4 +19,12 @@ public class PhotoSaveResultModel {
    * <p>新規登録以外（更新のみ）の場合はファイルの再保存を行わないためnull
    */
   private ImageFilePath imageFilePath;
+
+  /**
+   * 写真の更新に伴い公開から下書きに戻したポートフォリオの一覧
+   *
+   * <p>撮影場所の削除・位置情報の非公開化により、地図に表示できる写真がなくなった公開中の地図型のポートフォリオ。該当なしの場合は空
+   */
+  @NonNull @Builder.Default
+  private PortfolioModelList revertedPortfolioList = PortfolioModelList.empty();
 }

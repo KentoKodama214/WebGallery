@@ -12,6 +12,7 @@ import {
   savePhoto,
   type LocationItem,
   type PhotoDetailResponse,
+  type RevertedPortfolioItem,
 } from "@/lib/api/client";
 import { loginUrlWithRedirect, sanitizeImageUrl } from "@/lib/url";
 import {
@@ -134,6 +135,8 @@ export function PhotoSettingForm({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successMessage, setSuccessMessage] = useState("写真を保存しました");
+  // 写真の更新（撮影場所の削除・位置情報の非公開化）に伴い、公開から下書きに戻した地図型のポートフォリオ
+  const [revertedPortfolios, setRevertedPortfolios] = useState<RevertedPortfolioItem[]>([]);
   // 新規一括登録の成功時のみtrue。成功モーダルを閉じたら一覧へ戻る
   const [isBulkRegistSucceeded, setIsBulkRegistSucceeded] = useState(false);
   // 読み込んだ写真の所有者がログインユーザーでない場合（細工 URL 等）
@@ -608,10 +611,14 @@ export function PhotoSettingForm({
         const result = await savePhoto(photoAccountId, formData);
         setSavedPhotoNo(result.photoNo);
         setExistingImageFilePath(result.imageFilePath);
-        setSuccessMessage("写真を保存しました");
+        const reverted = result.revertedPortfolioList ?? [];
+        setRevertedPortfolios(reverted);
+        // 下書きに戻したポートフォリオがある場合は、撮影場所を確認して公開し直すよう促すサーバーのメッセージを表示する
+        setSuccessMessage(reverted.length > 0 ? result.message : "写真を保存しました");
         setIsBulkRegistSucceeded(false);
       } else {
         const result = await registPhotos(photoAccountId, formData);
+        setRevertedPortfolios([]);
         setSuccessMessage(`${result.registeredCount}枚の写真を保存しました`);
         setIsBulkRegistSucceeded(true);
       }
@@ -1276,6 +1283,20 @@ export function PhotoSettingForm({
             &times;
           </button>
           <p className="text-white">{successMessage}</p>
+          {revertedPortfolios.length > 0 && (
+            <ul className="mt-3 list-disc pl-5 text-left" data-testid="reverted-portfolio-list">
+              {revertedPortfolios.map((portfolio) => (
+                <li key={portfolio.portfolioNo}>
+                  <Link
+                    href={`/${photoAccountId}/portfolio_setting/edit?portfolioNo=${portfolio.portfolioNo}`}
+                    className="text-blue-300 underline"
+                  >
+                    {portfolio.theme}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </ModalDialog>
       )}
     </div>

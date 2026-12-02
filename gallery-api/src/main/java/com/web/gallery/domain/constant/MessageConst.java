@@ -25,6 +25,13 @@ public final class MessageConst {
   public static final String DELETE_PHOTO_WITH_REVERTED_PORTFOLIO =
       "写真削除が完了しました。この写真を使用していたポートフォリオ（%s）を下書きに戻しました。内容を確認して公開してください。";
 
+  /**
+   * 写真の更新（撮影場所の削除・位置情報の非公開化）に伴い、地図に表示できる写真がなくなった地図型のポートフォリオを下書きに戻した場合のメッセージ。 {@code
+   * %s}には下書きに戻したポートフォリオのテーマを「、」区切りで埋め込む
+   */
+  public static final String UPDATE_PHOTO_WITH_REVERTED_PORTFOLIO =
+      "写真を保存しました。地図に表示できる写真がなくなったため、地図型のポートフォリオ（%s）を下書きに戻しました。撮影場所を確認して公開してください。";
+
   // Warning
   public static final String USER_NOT_FOUND = "ユーザーが見つかりません。";
 

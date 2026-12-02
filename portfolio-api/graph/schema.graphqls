@@ -32,6 +32,8 @@ enum PortfolioTemplate {
   FRAME
   "アルバム型（額縁を1ページずつ当てはめたページを見開きで捲って見せる）"
   ALBUM
+  "地図型（写真に登録された撮影場所をもとに日本地図上にピンを立て、ピンを選ぶと写真を見せる）"
+  MAP
 }
 
 "写真の向き"
@@ -54,6 +56,10 @@ type Photo {
   englishTitle: String!
   "写真の向き"
   direction: PhotoDirection!
+  "撮影日時（日本時間）"
+  photoAt: DateTime!
+  "キャプション（未設定の場合は空文字）"
+  caption: String!
 }
 
 "タグ"
@@ -101,7 +107,7 @@ type Portfolio {
 
 テンプレートを追加する場合は、レイアウトの型を追加してこの union に加える
 """
-union PortfolioLayout = FeatureLayout | GridLayout | FrameLayout | AlbumLayout
+union PortfolioLayout = FeatureLayout | GridLayout | FrameLayout | AlbumLayout | MapLayout
 
 "フィーチャー型のレイアウト"
 type FeatureLayout {
@@ -263,4 +269,27 @@ type AlbumLayout {
 type AlbumPage {
   "ページに当てはめた額縁"
   frame: FrameLayout!
+}
+
+"""
+地図型のレイアウト
+
+撮影場所（緯度・経度）が登録され、位置情報を公開している写真だけをピンとして返す（撮影場所が未登録・位置情報が非公開の写真は返さない）。
+同じ緯度・経度の写真は1本のピンにまとめる
+"""
+type MapLayout {
+  "撮影地点ごとのピン（地点の先頭の写真の表示順）。表示できる写真がない場合は空"
+  pins: [MapPin!]!
+}
+
+"地図型のピン（同じ撮影地点の写真をまとめたもの）"
+type MapPin {
+  "緯度"
+  latitude: Float!
+  "経度"
+  longitude: Float!
+  "撮影場所の表示名"
+  locationName: String!
+  "ピンを選んだときに見せる写真（表示順）"
+  photos: [Photo!]!
 }

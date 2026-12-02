@@ -148,6 +148,29 @@ type GridRow struct {
 	Photos []*GridPhoto `json:"photos"`
 }
 
+// 地図型のレイアウト
+//
+// 撮影場所（緯度・経度）が登録され、位置情報を公開している写真だけをピンとして返す（撮影場所が未登録・位置情報が非公開の写真は返さない）。
+// 同じ緯度・経度の写真は1本のピンにまとめる
+type MapLayout struct {
+	// 撮影地点ごとのピン（地点の先頭の写真の表示順）。表示できる写真がない場合は空
+	Pins []*MapPin `json:"pins"`
+}
+
+func (MapLayout) IsPortfolioLayout() {}
+
+// 地図型のピン（同じ撮影地点の写真をまとめたもの）
+type MapPin struct {
+	// 緯度
+	Latitude float64 `json:"latitude"`
+	// 経度
+	Longitude float64 `json:"longitude"`
+	// 撮影場所の表示名
+	LocationName string `json:"locationName"`
+	// ピンを選んだときに見せる写真（表示順）
+	Photos []*Photo `json:"photos"`
+}
+
 // 写真
 type Photo struct {
 	// 写真番号
@@ -160,6 +183,10 @@ type Photo struct {
 	EnglishTitle string `json:"englishTitle"`
 	// 写真の向き
 	Direction PhotoDirection `json:"direction"`
+	// 撮影日時（日本時間）
+	PhotoAt time.Time `json:"photoAt"`
+	// キャプション（未設定の場合は空文字）
+	Caption string `json:"caption"`
 }
 
 // ポートフォリオ
@@ -473,6 +500,8 @@ const (
 	PortfolioTemplateFrame PortfolioTemplate = "FRAME"
 	// アルバム型（額縁を1ページずつ当てはめたページを見開きで捲って見せる）
 	PortfolioTemplateAlbum PortfolioTemplate = "ALBUM"
+	// 地図型（写真に登録された撮影場所をもとに日本地図上にピンを立て、ピンを選ぶと写真を見せる）
+	PortfolioTemplateMap PortfolioTemplate = "MAP"
 )
 
 var AllPortfolioTemplate = []PortfolioTemplate{
@@ -480,11 +509,12 @@ var AllPortfolioTemplate = []PortfolioTemplate{
 	PortfolioTemplateGrid,
 	PortfolioTemplateFrame,
 	PortfolioTemplateAlbum,
+	PortfolioTemplateMap,
 }
 
 func (e PortfolioTemplate) IsValid() bool {
 	switch e {
-	case PortfolioTemplateFeature, PortfolioTemplateGrid, PortfolioTemplateFrame, PortfolioTemplateAlbum:
+	case PortfolioTemplateFeature, PortfolioTemplateGrid, PortfolioTemplateFrame, PortfolioTemplateAlbum, PortfolioTemplateMap:
 		return true
 	}
 	return false

@@ -55,6 +55,8 @@ import {
   HIDDEN_BY_ADMIN_LABEL,
   HIDDEN_BY_ADMIN_PHOTO_ERROR,
   HIDDEN_BY_ADMIN_PUBLISH_ERROR,
+  MAP_NO_MAPPABLE_PHOTO_ERROR,
+  mapLocationWarning,
   PHOTO_SETTING_KEYS,
   type PhotoSettingValues,
   type SelectedPhoto,
@@ -191,6 +193,8 @@ function toFormState(detail: PortfolioDetail) {
         directionKbn: photo.directionKbn,
         settings: toPhotoSettingValues(photo.photoSettings),
         isHiddenByAdmin: photo.isHiddenByAdmin ?? false,
+        hasLocation: photo.hasLocation ?? false,
+        isLocationPublic: photo.isLocationPublic ?? false,
       })
     ),
     tags: detail.tagList.map(
@@ -380,6 +384,8 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
 
   const frameSlotCount = frameDefinition?.slots.length ?? 0;
   const albumSlotCount = countAlbumSlots(album);
+  /** 地図型で、地図に表示されない写真（撮影場所が未登録・位置情報が非公開）の枚数 */
+  const unmappablePhotoCount = photos.filter((photo) => mapLocationWarning(photo) !== null).length;
   const appliedFrameTemplateName =
     frameTemplateNo === null
       ? undefined
@@ -450,7 +456,8 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
   /**
    * 公開に必要な設定が不足している項目のエラーを返す（バックエンドの公開時の検証と同じ条件）
    *
-   * フィーチャー型は、すべての写真にテーマが必要。グリッド型の行の枚数の不一致は、枚数の表示で示す
+   * フィーチャー型は、すべての写真にテーマが必要。地図型は、地図に表示できる写真が1枚以上必要。
+   * グリッド型の行の枚数の不一致は、枚数の表示で示す
    *
    * @returns 項目ごとのエラー
    */
@@ -462,6 +469,9 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
         .forEach((photo) => {
           publishErrors[photoThemeErrorKey(photo.photoNo)] = "公開するにはテーマを入力してください";
         });
+    }
+    if (templateKbn === "map" && photos.length > 0 && unmappablePhotoCount === photos.length) {
+      publishErrors.photos = MAP_NO_MAPPABLE_PHOTO_ERROR;
     }
     return publishErrors;
   };
@@ -641,9 +651,12 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
   // 公開に必要な設定の不足（画面側の検証・バックエンドの400のどちらでも同じ文言）は、ボタンの下に表示する
   const isPublishSettingsError = submitError === PUBLISH_SETTINGS_ERROR;
 
-  // プレビューは、表示する内容（フィーチャー型は写真、グリッド型は行、額縁型は額縁、アルバム型はページ）があるときだけ開ける
+  // プレビューは、表示する内容（フィーチャー型は写真、グリッド型は行、額縁型は額縁、アルバム型はページ）があるときだけ開ける。
+  // 地図型は編集画面で撮影場所の緯度・経度を取得しないため、プレビューを持たない（公開ページで確認する）
   const canPreview =
-    templateKbn === "grid"
+    templateKbn === "map"
+      ? false
+      : templateKbn === "grid"
       ? gridRows.length > 0
       : templateKbn === "frame"
         ? frameDefinition !== null
@@ -687,6 +700,12 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
         >
           {describeAlbumSlotScope(album)}の写真枠 {albumSlotCount}枠 / 写真 {photos.length}枚
           {albumSlotCount !== photos.length && "（公開するには一致させてください）"}
+        </p>
+      )}
+      {templateKbn === "map" && unmappablePhotoCount > 0 && (
+        <p data-testid="map-unmappable-count" className="text-sm text-red-700">
+          {unmappablePhotoCount}枚の写真は地図に表示されません
+          {unmappablePhotoCount === photos.length && "（公開するには、地図に表示できる写真を1枚以上選択してください）"}
         </p>
       )}
       <div>
@@ -1105,6 +1124,14 @@ export function PortfolioEditForm({ accountId, initialPortfolioNo }: PortfolioEd
                             この写真は管理者により非公開にされたため、公開ページに表示されません。「×」で外してください。
                           </p>
                         </div>
+                      )}
+                      {templateKbn === "map" && mapLocationWarning(photo) !== null && (
+                        <p
+                          data-testid={`portfolio-photo-map-warning-${photo.photoNo}`}
+                          className="text-sm text-red-700"
+                        >
+                          {mapLocationWarning(photo)}
+                        </p>
                       )}
                       {templateKbn === "feature" && (
                         <>

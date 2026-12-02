@@ -26,6 +26,7 @@ import com.web.gallery.application.model.photo.PhotoListFilterLogModel;
 import com.web.gallery.application.model.photo.PhotoListGetModel;
 import com.web.gallery.application.model.photo.PhotoModel;
 import com.web.gallery.application.model.photo.PhotoModelList;
+import com.web.gallery.application.model.photo.PhotoNoList;
 import com.web.gallery.application.model.photo.PhotoPageModel;
 import com.web.gallery.application.model.photo.PhotoSaveResultModel;
 import com.web.gallery.application.model.photo.PhotoTagModel;
@@ -78,6 +79,7 @@ import com.web.gallery.domain.model.photo.IsHiddenByAdmin;
 import com.web.gallery.domain.model.photo.IsLocationPublic;
 import com.web.gallery.domain.model.photo.Iso;
 import com.web.gallery.domain.model.photo.LocationNo;
+import com.web.gallery.domain.model.photo.MappablePhotoCount;
 import com.web.gallery.domain.model.photo.MaxFileSizeMb;
 import com.web.gallery.domain.model.photo.ModerationReason;
 import com.web.gallery.domain.model.photo.PhotoAt;
@@ -98,6 +100,7 @@ import com.web.gallery.domain.service.ImageFileValidationPolicy;
 import com.web.gallery.domain.service.LocationInputPolicy;
 import com.web.gallery.domain.service.PhotoFileExtensionPolicy;
 import com.web.gallery.domain.service.PhotoQuotaPolicy;
+import com.web.gallery.domain.service.PortfolioTemplateSettingsPolicy;
 import com.web.gallery.infrastructure.persistence.repository.account.AccountRepositoryImpl;
 import com.web.gallery.infrastructure.persistence.repository.photo.FileRepositoryImpl;
 import com.web.gallery.infrastructure.persistence.repository.photo.PhotoAggregateRepositoryImpl;
@@ -185,6 +188,8 @@ public class PhotoServiceImplTest {
 
   @Mock private PortfolioAggregateRepositoryImpl portfolioAggregateRepositoryImpl;
 
+  @Mock private PortfolioTemplateSettingsPolicy portfolioTemplateSettingsPolicy;
+
   /**
    * 署名付きURL発行のスタブ。渡されたS3オブジェクトキーをそのまま返すことで、 URL差し替え後もキーベースのアサーションを維持できるようにする（実際のURL生成は {@code
    * FileRepositoryImplTest} で検証する）。
@@ -203,6 +208,11 @@ public class PhotoServiceImplTest {
         .thenReturn(true);
     // MaxFileSizeMbのコンパクトコンストラクタは0以下を許容しないため、未設定時のデフォルト値(0)を避ける
     lenient().doReturn(5).when(photoConfig).getMaxFileSizeMb();
+    // 写真の更新・削除時に参照する、写真を使用しているポートフォリオ（個別のテストで上書きしない限りなし）
+    lenient()
+        .doReturn(PortfolioDetailModelList.empty())
+        .when(portfolioMstRepositoryImpl)
+        .getPortfolioDetailListByPhoto(any(AccountNo.class), any(PhotoNo.class));
   }
 
   @Nested
@@ -1277,6 +1287,116 @@ public class PhotoServiceImplTest {
           .build();
     }
 
+    /**
+     * 写真を使用しているポートフォリオの詳細情報を生成する
+     *
+     * @param portfolioNo ポートフォリオ番号
+     * @param templateKbn テンプレート区分
+     * @param statusKbn 公開状態区分
+     * @param photoNos 表示順に並べた写真番号
+     * @return {@link PortfolioDetailModel}
+     */
+    private PortfolioDetailModel portfolioUsingPhotos(
+        Long portfolioNo,
+        PortfolioTemplateEnum templateKbn,
+        PortfolioStatusEnum statusKbn,
+        Long... photoNos) {
+      List<PortfolioPhotoModel> photos = new ArrayList<>();
+      for (int i = 0; i < photoNos.length; i++) {
+        photos.add(
+            PortfolioPhotoModel.builder()
+                .accountNo(new AccountNo(1L))
+                .portfolioNo(new PortfolioNo(portfolioNo))
+                .photoNo(new PhotoNo(photoNos[i]))
+                .displayOrder(new DisplayOrder(i + 1))
+                .photoSettings(TemplateSettings.empty())
+                .build());
+      }
+      return PortfolioDetailModel.builder()
+          .accountNo(new AccountNo(1L))
+          .portfolioNo(new PortfolioNo(portfolioNo))
+          .theme(new PortfolioTheme("テーマ" + portfolioNo))
+          .description(new PortfolioDescription(""))
+          .templateKbn(templateKbn)
+          .templateSettings(TemplateSettings.empty())
+          .statusKbn(statusKbn)
+          .portfolioPhotoModelList(PortfolioPhotoModelList.of(photos))
+          .portfolioTagModelList(PortfolioTagModelList.empty())
+          .build();
+    }
+
+    @Test
+    @Order(30)
+    @DisplayName("正常系：更新した写真を使用している公開中の地図型のポートフォリオのうち、地図に表示できる写真がなくなったものだけを下書きに戻して返すこと")
+    void savePhotos_updatePhoto_revertsUnmappableMapPortfolio() throws GalleryException {
+      doReturn(new PhotoNo(5L)).when(photoMstRepositoryImpl).getNewPhotoNo(new AccountNo(1L));
+      doReturn(
+              PhotoDetailModel.builder()
+                  .accountNo(new AccountNo(1L))
+                  .imageFilePath(new ImageFilePath("1/3-abc.jpg"))
+                  .build())
+          .when(photoDetailRepositoryImpl)
+          .getPhotoDetail(any(PhotoDetailSearchModel.class));
+      doReturn(
+              PortfolioDetailModelList.of(
+                  List.of(
+                      // 地図に表示できる写真がなくなる → 下書きに戻す
+                      portfolioUsingPhotos(
+                          1L, PortfolioTemplateEnum.MAP, PortfolioStatusEnum.PUBLISHED, 3L, 4L),
+                      // 地図に表示できる写真が残る → 公開のまま
+                      portfolioUsingPhotos(
+                          2L, PortfolioTemplateEnum.MAP, PortfolioStatusEnum.PUBLISHED, 3L, 5L),
+                      // 下書き → 対象外
+                      portfolioUsingPhotos(
+                          3L, PortfolioTemplateEnum.MAP, PortfolioStatusEnum.DRAFT, 3L),
+                      // 地図型以外 → 対象外
+                      portfolioUsingPhotos(
+                          4L, PortfolioTemplateEnum.FEATURE, PortfolioStatusEnum.PUBLISHED, 3L))))
+          .when(portfolioMstRepositoryImpl)
+          .getPortfolioDetailListByPhoto(new AccountNo(1L), new PhotoNo(3L));
+      doReturn(true)
+          .when(portfolioTemplateSettingsPolicy)
+          .requiresMappablePhotoCount(PortfolioTemplateEnum.MAP);
+      doReturn(false)
+          .when(portfolioTemplateSettingsPolicy)
+          .requiresMappablePhotoCount(PortfolioTemplateEnum.FEATURE);
+      doReturn(0)
+          .when(portfolioMstRepositoryImpl)
+          .countMappablePhotos(
+              new AccountNo(1L), PhotoNoList.of(List.of(new PhotoNo(3L), new PhotoNo(4L))));
+      doReturn(1)
+          .when(portfolioMstRepositoryImpl)
+          .countMappablePhotos(
+              new AccountNo(1L), PhotoNoList.of(List.of(new PhotoNo(3L), new PhotoNo(5L))));
+      doReturn(false)
+          .when(portfolioTemplateSettingsPolicy)
+          .isPublishableMappablePhotoCount(PortfolioTemplateEnum.MAP, new MappablePhotoCount(0));
+      doReturn(true)
+          .when(portfolioTemplateSettingsPolicy)
+          .isPublishableMappablePhotoCount(PortfolioTemplateEnum.MAP, new MappablePhotoCount(1));
+
+      PhotoSaveResultModel actual =
+          photoServiceImpl.savePhotos(PhotoDetailModelList.of(List.of(createUpdatePhoto())));
+
+      ArgumentCaptor<Portfolio> portfolioCaptor = ArgumentCaptor.forClass(Portfolio.class);
+      verify(portfolioAggregateRepositoryImpl).updateStatus(portfolioCaptor.capture());
+      assertEquals(new PortfolioNo(1L), portfolioCaptor.getValue().getPortfolioNo());
+      assertEquals(
+          PortfolioStatusEnum.DRAFT, portfolioCaptor.getValue().getDetail().getStatusKbn());
+      // 写真の構成は変えず、状態だけを下書きに戻す
+      verify(portfolioAggregateRepositoryImpl, never()).update(any(Portfolio.class));
+      verify(portfolioMstRepositoryImpl, times(2))
+          .countMappablePhotos(any(AccountNo.class), any(PhotoNoList.class));
+
+      PortfolioModelList reverted = actual.getRevertedPortfolioList();
+      assertEquals(1, reverted.size());
+      assertEquals(new PortfolioNo(1L), reverted.get(0).getPortfolioNo());
+      assertEquals(new PortfolioTheme("テーマ1"), reverted.get(0).getTheme());
+      assertEquals(PortfolioTemplateEnum.MAP, reverted.get(0).getTemplateKbn());
+      assertEquals(PortfolioStatusEnum.DRAFT, reverted.get(0).getStatusKbn());
+      assertEquals(new PhotoCount(2), reverted.get(0).getPhotoCount());
+    }
+
     @Test
     @Order(1)
     @DisplayName("正常系：photoDetailModelListがnullの場合、終了")
@@ -1345,6 +1465,10 @@ public class PhotoServiceImplTest {
 
       PhotoSaveResultModel actual =
           photoServiceImpl.savePhotos(PhotoDetailModelList.of(photoDetailModelList));
+      // 新規登録の写真はどのポートフォリオにも使われていないため、ポートフォリオを調べない
+      assertTrue(actual.getRevertedPortfolioList().isEmpty());
+      verify(portfolioMstRepositoryImpl, never())
+          .getPortfolioDetailListByPhoto(any(AccountNo.class), any(PhotoNo.class));
 
       assertEquals(new PhotoNo(5L), actual.getPhotoNo());
       assertOpaqueObjectKey(actual.getImageFilePath(), 1L, 6L, "jpg");
@@ -1430,6 +1554,9 @@ public class PhotoServiceImplTest {
 
       assertEquals(new PhotoNo(3L), actual.getPhotoNo());
       assertNull(actual.getImageFilePath());
+      // 写真を使用している公開中の地図型のポートフォリオがないため、下書きに戻したものはない
+      assertTrue(actual.getRevertedPortfolioList().isEmpty());
+      verify(portfolioAggregateRepositoryImpl, never()).updateStatus(any(Portfolio.class));
       verify(accountRepositoryImpl).lockForUpdate(new AccountNo(1L));
       verify(accountRepositoryImpl, never()).getByAccountNo(any(AccountNo.class));
       verify(photoMstRepositoryImpl, never()).count(any(AccountNo.class));

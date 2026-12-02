@@ -91,6 +91,64 @@ class PhotoEditResponseTest {
 
       assertEquals("", actual.getImageFilePath());
     }
+
+    @Test
+    @Order(4)
+    @DisplayName("正常系：下書きに戻したポートフォリオがない場合、通常の保存完了メッセージと空リストが設定されること")
+    void of_noReverted() {
+      PhotoSaveResultModel resultModel =
+          PhotoSaveResultModel.builder().photoNo(new PhotoNo(1L)).build();
+
+      PhotoEditResponse actual = PhotoEditResponse.of(resultModel, new PhotoSaveRequest());
+
+      assertEquals("写真登録が完了しました。", actual.getMessage());
+      assertTrue(actual.getRevertedPortfolioList().isEmpty());
+      assertEquals(1L, actual.getPhotoNo());
+    }
+
+    @Test
+    @Order(5)
+    @DisplayName("正常系：写真の更新に伴い下書きに戻した地図型のポートフォリオがある場合、テーマを「、」区切りで含む確認を促すメッセージと対象が設定されること")
+    void of_withReverted() {
+      PhotoSaveResultModel resultModel =
+          PhotoSaveResultModel.builder()
+              .photoNo(new PhotoNo(1L))
+              .revertedPortfolioList(
+                  PortfolioModelList.of(
+                      List.of(
+                          PortfolioModel.builder()
+                              .accountNo(new AccountNo(1L))
+                              .portfolioNo(new PortfolioNo(2L))
+                              .theme(new PortfolioTheme("撮影地めぐり"))
+                              .templateKbn(PortfolioTemplateEnum.MAP)
+                              .statusKbn(PortfolioStatusEnum.DRAFT)
+                              .photoCount(new PhotoCount(1))
+                              .build(),
+                          PortfolioModel.builder()
+                              .accountNo(new AccountNo(1L))
+                              .portfolioNo(new PortfolioNo(4L))
+                              .theme(new PortfolioTheme("旅の地図"))
+                              .templateKbn(PortfolioTemplateEnum.MAP)
+                              .statusKbn(PortfolioStatusEnum.DRAFT)
+                              .photoCount(new PhotoCount(1))
+                              .build())))
+              .build();
+      PhotoSaveRequest request = new PhotoSaveRequest();
+      request.setImageFilePath("request/path.jpg");
+
+      PhotoEditResponse actual = PhotoEditResponse.of(resultModel, request);
+
+      assertTrue(actual.getIsSuccess());
+      assertEquals(
+          "写真を保存しました。地図に表示できる写真がなくなったため、地図型のポートフォリオ（撮影地めぐり、旅の地図）を下書きに戻しました。撮影場所を確認して公開してください。",
+          actual.getMessage());
+      assertEquals(1L, actual.getPhotoNo());
+      assertEquals("request/path.jpg", actual.getImageFilePath());
+      assertEquals(2, actual.getRevertedPortfolioList().size());
+      assertEquals(2L, actual.getRevertedPortfolioList().get(0).getPortfolioNo());
+      assertEquals("撮影地めぐり", actual.getRevertedPortfolioList().get(0).getTheme());
+      assertEquals(4L, actual.getRevertedPortfolioList().get(1).getPortfolioNo());
+    }
   }
 
   @Nested

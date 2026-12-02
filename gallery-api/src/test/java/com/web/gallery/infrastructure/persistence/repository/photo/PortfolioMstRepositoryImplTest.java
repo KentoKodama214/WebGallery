@@ -27,8 +27,10 @@ import com.web.gallery.domain.enumeration.PortfolioTemplateEnum;
 import com.web.gallery.domain.exception.PortfolioNotFoundException;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.photo.DisplayOrder;
+import com.web.gallery.domain.model.photo.HasLocation;
 import com.web.gallery.domain.model.photo.ImageFilePath;
 import com.web.gallery.domain.model.photo.IsHiddenByAdmin;
+import com.web.gallery.domain.model.photo.IsLocationPublic;
 import com.web.gallery.domain.model.photo.PhotoCount;
 import com.web.gallery.domain.model.photo.PhotoJapaneseTitle;
 import com.web.gallery.domain.model.photo.PhotoNo;
@@ -128,6 +130,8 @@ class PortfolioMstRepositoryImplTest {
     dto.setImageFilePath("1/" + photoNo + "-abc.jpg");
     dto.setDirectionKbn(DirectionEnum.SQUARE);
     dto.setIsHiddenByAdmin(false);
+    dto.setHasLocation(true);
+    dto.setIsLocationPublic(false);
     return dto;
   }
 
@@ -210,6 +214,8 @@ class PortfolioMstRepositoryImplTest {
       dto.setPhotoJapaneseTitle("写真" + photoNo);
       dto.setImageFilePath("1/" + photoNo + "-aaa.jpg");
       dto.setDirectionKbn(DirectionEnum.VERTICAL);
+      dto.setHasLocation(false);
+      dto.setIsLocationPublic(true);
       return dto;
     }
 
@@ -238,6 +244,8 @@ class PortfolioMstRepositoryImplTest {
       assertEquals(new ImageFilePath("1/5-aaa.jpg"), first.getImageFilePath());
       assertEquals(DirectionEnum.VERTICAL, first.getDirectionKbn());
       assertEquals(TemplateSettings.empty(), first.getPhotoSettings());
+      assertEquals(new HasLocation(false), first.getHasLocation());
+      assertEquals(new IsLocationPublic(true), first.getIsLocationPublic());
     }
 
     @Test
@@ -445,6 +453,8 @@ class PortfolioMstRepositoryImplTest {
       assertEquals(new ImageFilePath("1/5-abc.jpg"), photo.getImageFilePath());
       assertEquals(DirectionEnum.SQUARE, photo.getDirectionKbn());
       assertEquals(new IsHiddenByAdmin(false), photo.getIsHiddenByAdmin());
+      assertEquals(new HasLocation(true), photo.getHasLocation());
+      assertEquals(new IsLocationPublic(false), photo.getIsLocationPublic());
       // DB上の写真設定がnullの場合は項目なしとして扱う
       assertEquals(
           TemplateSettings.empty(), actual.getPortfolioPhotoModelList().get(1).getPhotoSettings());
@@ -575,6 +585,35 @@ class PortfolioMstRepositoryImplTest {
       assertEquals(
           PortfolioNoList.from(List.of(3L, 1L, 2L)),
           portfolioMstRepositoryImpl.getPortfolioNoListForUpdate(new AccountNo(1L)));
+    }
+  }
+
+  @Nested
+  @Order(9)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class countMappablePhotos {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：写真番号の一覧をLongのリストに変換して件数を問い合わせること")
+    void countMappablePhotos_success() {
+      doReturn(1).when(portfolioPhotoMapper).countMappablePhotos(1L, List.of(3L, 5L));
+
+      Integer actual =
+          portfolioMstRepositoryImpl.countMappablePhotos(
+              new AccountNo(1L), PhotoNoList.from(List.of(3L, 5L)));
+
+      assertEquals(1, actual);
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("正常系：写真番号の一覧が空の場合、問い合わせずに0を返すこと（空のIN句によるSQL構文エラーを避ける）")
+    void countMappablePhotos_empty() {
+      Integer actual =
+          portfolioMstRepositoryImpl.countMappablePhotos(new AccountNo(1L), PhotoNoList.empty());
+
+      assertEquals(0, actual);
+      verify(portfolioPhotoMapper, never()).countMappablePhotos(anyLong(), anyList());
     }
   }
 }

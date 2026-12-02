@@ -597,7 +597,7 @@ export interface PhotoDetailResponse {
   isHiddenByAdmin?: boolean;
 }
 
-/** 写真の削除に伴い公開から下書きに戻したポートフォリオ */
+/** 写真の削除・更新に伴い公開から下書きに戻したポートフォリオ */
 export interface RevertedPortfolioItem {
   portfolioNo: number;
   theme: string;
@@ -610,7 +610,10 @@ export interface PhotoEditResult {
   message: string;
   photoNo: number;
   imageFilePath: string;
-  /** 写真削除時のみ設定。写真の削除に伴い公開から下書きに戻したポートフォリオの一覧 */
+  /**
+   * 写真削除・写真更新時のみ設定。写真の削除、または写真の更新（撮影場所の削除・位置情報の非公開化により
+   * 地図に表示できる写真がなくなった地図型）に伴い公開から下書きに戻したポートフォリオの一覧
+   */
   revertedPortfolioList?: RevertedPortfolioItem[];
 }
 
@@ -1261,7 +1264,7 @@ export async function replyToInquiry(
 }
 
 /** ポートフォリオのテンプレート区分 */
-export type PortfolioTemplateKbn = "feature" | "grid" | "frame" | "album";
+export type PortfolioTemplateKbn = "feature" | "grid" | "frame" | "album" | "map";
 
 /** ポートフォリオの公開状態区分 */
 export type PortfolioStatusKbn = "draft" | "published";
@@ -1287,6 +1290,10 @@ export interface PortfolioPhotoItem {
   directionKbn: string;
   /** 管理者により非公開にされているか（trueの写真は公開ページに表示されず、外さないと保存できない） */
   isHiddenByAdmin?: boolean;
+  /** 撮影場所（緯度・経度）が登録されているか（falseの写真は地図型の地図に表示されない） */
+  hasLocation?: boolean;
+  /** 位置情報を公開しているか（falseの写真は地図型の地図に表示されない） */
+  isLocationPublic?: boolean;
 }
 
 /** ポートフォリオ詳細のタグ */
@@ -1413,6 +1420,10 @@ export interface PortfolioPhotoCandidate {
   imageFilePath: string;
   /** 向き区分（vertical / horizontal / square / none） */
   directionKbn: string;
+  /** 撮影場所（緯度・経度）が登録されているか（falseの写真は地図型の地図に表示されない） */
+  hasLocation?: boolean;
+  /** 位置情報を公開しているか（falseの写真は地図型の地図に表示されない） */
+  isLocationPublic?: boolean;
 }
 
 /**

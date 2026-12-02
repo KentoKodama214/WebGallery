@@ -42,7 +42,7 @@ type Query {
   publishedPortfolio(accountId: ID!, portfolioNo: Int!): Portfolio
 }
 
-union PortfolioLayout = FeatureLayout | GridLayout | FrameLayout | AlbumLayout
+union PortfolioLayout = FeatureLayout | GridLayout | FrameLayout | AlbumLayout | MapLayout
 ```
 
 - 公開状態（`published`）のポートフォリオだけを返します（ポートフォリオは削除すると物理削除される）。下書き・存在しないポートフォリオは
@@ -63,6 +63,11 @@ union PortfolioLayout = FeatureLayout | GridLayout | FrameLayout | AlbumLayout
   `template_settings.backCover`（裏表紙に適用した額縁）がある場合は `backCover` に裏表紙の額縁を返し、写真は最後のページの続きから当てはめます
   （メッセージ枠は保存した文面）。裏表紙が未設定の場合、`backCover` は `null` です。
   ページのサイズは未設定・範囲外の場合は既定値（A4縦）・範囲内の値にし、上限（100ページ）を超えるページは返しません
+- 地図型（`MapLayout`）は、写真の撮影場所（緯度・経度・表示名）から、撮影地点ごとのピン（`pins`）を組み立てます。
+  撮影場所はビュー `photo.portfolio_photo_location` から読み、位置情報を公開している（`is_location_public = true`）、公開中の地図型の
+  ポートフォリオに設定された写真のものだけを返します。撮影場所が未登録・位置情報が非公開・管理者により非公開にされた写真はピンに含めません。
+  ピンの写真には、パネルに表示する撮影日時（`photoAt`。Java のバックエンドと同じく日本時間に揃える）・キャプション（`caption`）も返します。
+  同じ緯度・経度の写真は1本のピンにまとめ（`MapPin.photos` は表示順）、ピンは地点の先頭の写真の表示順に並べます。住所は返しません
 - `publishedPortfolios` は所有者が設定画面で並べた表示順（`portfolio_mst.display_order`）に返します。
   `keyword` を指定すると、テーマ・タグ名（日本語・英語）のいずれかに部分一致（大文字・小文字を区別しない）するものに絞り込みます
 - `publishedPortfolios` は表示順で `offset` 件目から最大 `limit` 件（`portfolios`）と、続きがあるかどうか（`hasNext`）を返します。
@@ -90,7 +95,7 @@ union PortfolioLayout = FeatureLayout | GridLayout | FrameLayout | AlbumLayout
 | 対策 | 内容 |
 |---|---|
 | 公開範囲 | 公開中のポートフォリオだけを返す（クエリの WHERE 句で常に `status_kbn = 'published'`。写真は `photo_mst.is_deleted = false` のものだけを結合する） |
-| DB 権限 | 読み取り専用ロール `portfolio_reader`。`common.account` は `account_no`・`account_id` の列だけ、`photo.photo_mst` は表示に必要な列だけ SELECT を許可し、パスワード・撮影場所等は読めない |
+| DB 権限 | 読み取り専用ロール `portfolio_reader`。`common.account` は `account_no`・`account_id` の列だけ、`photo.photo_mst` は表示に必要な列だけ SELECT を許可し、パスワード・撮影場所等は読めない。地図型の撮影場所は、所有者の権限で実行されるビュー `photo.portfolio_photo_location`（位置情報を公開している、公開中の地図型のポートフォリオに設定された写真の緯度・経度・表示名だけ）からのみ読める |
 | クエリの複雑度 | `PORTFOLIO_API_MAX_QUERY_COMPLEXITY`（既定 300）を超えるクエリは実行しない |
 | クエリの深さ | `PORTFOLIO_API_MAX_QUERY_DEPTH`（既定 8）を超えるクエリは実行しない（フラグメントは展開して数える） |
 | イントロスペクション | ローカル環境（`PORTFOLIO_API_ENV=local`）以外では無効 |
@@ -131,6 +136,7 @@ Next.js のデータキャッシュは stale-while-revalidate のため、再検
 
 `db/photo/portfolio_reader.sql` はDBの初期化時（ボリュームが空のとき）にだけ実行されます。
 このファイルの追加より前に作成したローカルのDBボリュームでは、`psql` で手動実行するか、ボリュームを作り直してください。
+読み取りを許可する列を増やした場合（地図型の撮影日時・キャプションの `photo_at`・`caption` 等）も、既存のボリュームには反映されないため、同様に手動で実行し直してください（権限の付与は毎回やり直すため、再実行できます）。
 
 Next.js（公開ページ）からの接続先は `PORTFOLIO_API_URL`（既定 `http://localhost:8081/graphql`）で設定します。
 

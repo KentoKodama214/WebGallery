@@ -139,6 +139,30 @@ const albumDetail = {
 };
 
 /**
+ * 地図型・下書きのポートフォリオ詳細
+ *
+ * 金閣寺は撮影場所を登録・公開済み、茶畑は撮影場所が未登録、富士山は撮影場所を登録済みで位置情報が非公開
+ */
+const mapDetail = {
+  ...gridDetail,
+  statusKbn: "draft" as const,
+  templateKbn: "map" as const,
+  templateSettings: {},
+  photoList: [
+    { ...gridDetail.photoList[0], hasLocation: true, isLocationPublic: true },
+    { ...gridDetail.photoList[1], hasLocation: false, isLocationPublic: true },
+    {
+      ...gridDetail.photoList[0],
+      photoNo: 9,
+      displayOrder: 3,
+      photoJapaneseTitle: "富士山",
+      hasLocation: true,
+      isLocationPublic: false,
+    },
+  ],
+};
+
+/**
  * 要素が、文書内でこの順に並んでいるかを判定する
  *
  * @param elements 要素（期待する表示順）
@@ -1253,6 +1277,79 @@ describe("PortfolioEditForm", () => {
       await waitFor(() =>
         expect(within(dialog).getByTestId("album-page-indicator")).toHaveTextContent("2ページ目 / 全2ページ")
       );
+    });
+  });
+
+  describe("地図型", () => {
+    it("地図に表示されない写真に、緯度・経度の未登録・位置情報の非公開の理由を赤字で表示し、枚数を表示すること", async () => {
+      mockGetPortfolioDetail.mockResolvedValue(mapDetail);
+
+      render(<PortfolioEditForm accountId="user1" initialPortfolioNo={3} />);
+      await screen.findByDisplayValue("日本の自然");
+
+      // 撮影場所を登録・公開済みの写真には警告を表示しない
+      expect(screen.queryByTestId("portfolio-photo-map-warning-5")).not.toBeInTheDocument();
+      const noLocation = screen.getByTestId("portfolio-photo-map-warning-8");
+      expect(noLocation).toHaveTextContent("緯度・経度が登録されていないため、地図に表示されません");
+      expect(noLocation).toHaveClass("text-red-700");
+      const locationPrivate = screen.getByTestId("portfolio-photo-map-warning-9");
+      expect(locationPrivate).toHaveTextContent("位置情報を非公開にしているため、地図に表示されません");
+      expect(locationPrivate).toHaveClass("text-red-700");
+      // 警告は、その写真の一覧の項目の中に表示する
+      const items = screen.getAllByTestId("portfolio-photo-item");
+      expect(within(items[1]).getByTestId("portfolio-photo-map-warning-8")).toBeInTheDocument();
+      expect(within(items[2]).getByTestId("portfolio-photo-map-warning-9")).toBeInTheDocument();
+
+      const count = screen.getByTestId("map-unmappable-count");
+      expect(count).toHaveTextContent("2枚の写真は地図に表示されません");
+      expect(count).toHaveClass("text-red-700");
+      // 編集画面は撮影場所の緯度・経度を持たないため、プレビューは表示しない
+      expect(screen.queryByRole("button", { name: "プレビューを表示" })).not.toBeInTheDocument();
+    });
+
+    it("地図型以外のテンプレートでは、地図に表示されない旨の警告を表示しないこと", async () => {
+      mockGetPortfolioDetail.mockResolvedValue({ ...mapDetail, templateKbn: "grid" as const, templateSettings: { rows: [] } });
+
+      render(<PortfolioEditForm accountId="user1" initialPortfolioNo={3} />);
+      await screen.findByDisplayValue("日本の自然");
+
+      expect(screen.queryByTestId("portfolio-photo-map-warning-8")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("map-unmappable-count")).not.toBeInTheDocument();
+    });
+
+    it("地図に表示できる写真が1枚もない場合、公開時にエラーを表示し、公開しないこと", async () => {
+      mockGetPortfolioDetail.mockResolvedValue({
+        ...mapDetail,
+        photoList: mapDetail.photoList.slice(1),
+      });
+
+      render(<PortfolioEditForm accountId="user1" initialPortfolioNo={3} />);
+      await screen.findByDisplayValue("日本の自然");
+      expect(screen.getByTestId("map-unmappable-count")).toHaveTextContent(
+        "2枚の写真は地図に表示されません（公開するには、地図に表示できる写真を1枚以上選択してください）"
+      );
+      fireEvent.click(screen.getByRole("button", { name: "公開する" }));
+
+      expect(
+        screen.getByText(
+          "地図に表示できる写真（緯度・経度が登録され、位置情報を公開している写真）がないため公開できません"
+        )
+      ).toBeInTheDocument();
+      expect(mockUpdatePortfolioStatus).not.toHaveBeenCalled();
+      expect(screen.getByTestId("portfolio-status")).toHaveTextContent("下書き");
+    });
+
+    it("地図に表示できる写真が1枚以上ある場合、地図に表示されない写真があっても公開できること", async () => {
+      mockGetPortfolioDetail.mockResolvedValue(mapDetail);
+      mockUpdatePortfolioStatus.mockResolvedValue({ isSuccess: true, message: "ポートフォリオを公開しました。" });
+
+      render(<PortfolioEditForm accountId="user1" initialPortfolioNo={3} />);
+      await screen.findByDisplayValue("日本の自然");
+      fireEvent.click(screen.getByRole("button", { name: "公開する" }));
+
+      await waitFor(() => {
+        expect(mockUpdatePortfolioStatus).toHaveBeenCalledWith("user1", 3, "published");
+      });
     });
   });
 });

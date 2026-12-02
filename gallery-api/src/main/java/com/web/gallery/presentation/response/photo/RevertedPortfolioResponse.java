@@ -5,8 +5,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Data;
 
-/** 写真の削除に伴い公開から下書きに戻したポートフォリオのレスポンスパラメータを保持するクラス */
-@Schema(description = "写真削除に伴い下書きに戻したポートフォリオ")
+/** 写真の削除・更新に伴い公開から下書きに戻したポートフォリオのレスポンスパラメータを保持するクラス */
+@Schema(description = "写真の削除・更新に伴い下書きに戻したポートフォリオ")
 @Data
 @Builder
 public class RevertedPortfolioResponse {

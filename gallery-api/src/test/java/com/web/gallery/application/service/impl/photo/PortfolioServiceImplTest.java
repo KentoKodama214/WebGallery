@@ -36,6 +36,7 @@ import com.web.gallery.domain.exception.PortfolioNotFoundException;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.photo.DisplayOrder;
 import com.web.gallery.domain.model.photo.ImageFilePath;
+import com.web.gallery.domain.model.photo.MappablePhotoCount;
 import com.web.gallery.domain.model.photo.PhotoCount;
 import com.web.gallery.domain.model.photo.PhotoJapaneseTitle;
 import com.web.gallery.domain.model.photo.PhotoNo;
@@ -125,6 +126,28 @@ class PortfolioServiceImplTest {
         .build();
   }
 
+  /**
+   * 地図型のポートフォリオ詳細情報を生成する（写真単位の設定は空）
+   *
+   * @param statusKbn 公開状態区分
+   * @param photoNos 写真番号（表示順）
+   * @return {@link PortfolioDetailModel}
+   */
+  private static PortfolioDetailModel mapDetail(PortfolioStatusEnum statusKbn, Long... photoNos) {
+    List<PortfolioPhotoModel> photos =
+        Arrays.stream(photoNos)
+            .map(photoNo ->
+                PortfolioPhotoModel.builder()
+                    .photoNo(new PhotoNo(photoNo))
+                    .photoSettings(TemplateSettings.empty())
+                    .build())
+            .toList();
+    return detail(PORTFOLIO_NO, statusKbn).toBuilder()
+        .templateKbn(PortfolioTemplateEnum.MAP)
+        .portfolioPhotoModelList(PortfolioPhotoModelList.of(photos))
+        .build();
+  }
+
   /** 設定の構造・公開可否の判定を、既定ですべて妥当とする */
   @BeforeEach
   void setUpPolicyStub() {
@@ -159,6 +182,11 @@ class PortfolioServiceImplTest {
         .doReturn(true)
         .when(portfolioTemplateSettingsPolicy)
         .isPublishablePhotoSettings(any(PortfolioTemplateEnum.class), any(TemplateSettings.class));
+    lenient()
+        .doReturn(true)
+        .when(portfolioTemplateSettingsPolicy)
+        .isPublishableMappablePhotoCount(
+            any(PortfolioTemplateEnum.class), any(MappablePhotoCount.class));
   }
 
   @Nested
@@ -627,6 +655,70 @@ class PortfolioServiceImplTest {
           PortfolioNotFoundException.class,
           () -> portfolioServiceImpl.publishPortfolio(ACCOUNT_NO, PORTFOLIO_NO));
       verify(portfolioAggregateRepositoryImpl, never()).updateStatus(any(Portfolio.class));
+    }
+
+    @Test
+    @Order(5)
+    @DisplayName("正常系：地図型の場合、地図に表示できる写真の枚数を数えて公開可否を判定し、公開状態を公開に更新すること")
+    void publishPortfolio_mapMappable() throws GalleryException {
+      doReturn(mapDetail(PortfolioStatusEnum.DRAFT, 3L, 5L))
+          .when(portfolioMstRepositoryImpl)
+          .getPortfolioDetail(ACCOUNT_NO, PORTFOLIO_NO);
+      doReturn(true)
+          .when(portfolioTemplateSettingsPolicy)
+          .requiresMappablePhotoCount(PortfolioTemplateEnum.MAP);
+      doReturn(1).when(portfolioMstRepositoryImpl).countMappablePhotos(eq(ACCOUNT_NO), any());
+
+      portfolioServiceImpl.publishPortfolio(ACCOUNT_NO, PORTFOLIO_NO);
+
+      ArgumentCaptor<PhotoNoList> photoNoListCaptor = ArgumentCaptor.forClass(PhotoNoList.class);
+      verify(portfolioMstRepositoryImpl)
+          .countMappablePhotos(eq(ACCOUNT_NO), photoNoListCaptor.capture());
+      assertEquals(
+          List.of(new PhotoNo(3L), new PhotoNo(5L)),
+          photoNoListCaptor.getValue().stream().toList());
+      verify(portfolioTemplateSettingsPolicy)
+          .isPublishableMappablePhotoCount(PortfolioTemplateEnum.MAP, new MappablePhotoCount(1));
+      verify(portfolioAggregateRepositoryImpl).updateStatus(any(Portfolio.class));
+    }
+
+    @Test
+    @Order(6)
+    @DisplayName(
+        "異常系：地図型で地図に表示できる写真がない場合、PORTFOLIO_NOT_PUBLISHABLEのBadRequestExceptionをthrowし、更新しないこと")
+    void publishPortfolio_mapNoMappablePhoto() throws GalleryException {
+      doReturn(mapDetail(PortfolioStatusEnum.DRAFT, 3L))
+          .when(portfolioMstRepositoryImpl)
+          .getPortfolioDetail(ACCOUNT_NO, PORTFOLIO_NO);
+      doReturn(true)
+          .when(portfolioTemplateSettingsPolicy)
+          .requiresMappablePhotoCount(PortfolioTemplateEnum.MAP);
+      doReturn(0).when(portfolioMstRepositoryImpl).countMappablePhotos(eq(ACCOUNT_NO), any());
+      doReturn(false)
+          .when(portfolioTemplateSettingsPolicy)
+          .isPublishableMappablePhotoCount(PortfolioTemplateEnum.MAP, new MappablePhotoCount(0));
+
+      BadRequestException exception =
+          assertThrows(
+              BadRequestException.class,
+              () -> portfolioServiceImpl.publishPortfolio(ACCOUNT_NO, PORTFOLIO_NO));
+
+      assertEquals(ErrorEnum.PORTFOLIO_NOT_PUBLISHABLE.getErrorCode(), exception.getErrorCode());
+      verify(portfolioAggregateRepositoryImpl, never()).updateStatus(any(Portfolio.class));
+    }
+
+    @Test
+    @Order(7)
+    @DisplayName("正常系：地図型以外の場合、地図に表示できる写真の枚数を数えないこと")
+    void publishPortfolio_notMap() throws GalleryException {
+      doReturn(detail(PORTFOLIO_NO, PortfolioStatusEnum.DRAFT, 3L))
+          .when(portfolioMstRepositoryImpl)
+          .getPortfolioDetail(ACCOUNT_NO, PORTFOLIO_NO);
+
+      portfolioServiceImpl.publishPortfolio(ACCOUNT_NO, PORTFOLIO_NO);
+
+      verify(portfolioMstRepositoryImpl, never()).countMappablePhotos(any(), any());
+      verify(portfolioAggregateRepositoryImpl).updateStatus(any(Portfolio.class));
     }
   }
 

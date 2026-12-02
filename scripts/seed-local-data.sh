@@ -9,7 +9,7 @@
 # その上で、画面の全パターンを手動でのデータ追加なしに確認できるよう、以下を新規作成する
 #   - アカウント25件（権限4種、ロック状態・退会済み、一覧のページング用のダミー）
 #   - localuser01・04・05 の写真（縦・横・正方形、位置情報の公開/非公開、タグ0〜20件、論理削除済み等）とロケーション・タグ・お気に入り
-#   - localuser01・04・05 のポートフォリオ（フィーチャー型/グリッド型/額縁型 × 公開/下書き、アルバム型（公開）、公開不可の状態、上限値の文字列・タグ、一覧のページング等）
+#   - localuser01・04・05 のポートフォリオ（フィーチャー型/グリッド型/額縁型 × 公開/下書き、アルバム型（公開）、地図型（公開）、公開不可の状態、上限値の文字列・タグ、一覧のページング等）
 #   - localuser01 の額縁テンプレート（サイズ・写真枠の数と傾き・メッセージ枠の有無が異なる3種類）
 #   - localuser01・04・05 のお問い合わせと管理者（localuser03）の返信（未対応/回答済み（既読・未読）/取り下げ、複数返信、上限値の文字列等）
 #   - ダミー画像（ImageMagickで生成）をMinIOへアップロード
@@ -149,7 +149,7 @@ ROWS
 # --- 写真定義 ---------------------------------------------------------------------
 # 所有者キー|写真番号|向き|撮影日時|ロケーション番号|位置情報公開|タイトル（日本語）|タイトル（英語）|キャプション|焦点距離|F値|シャッタースピード|ISO|タグ|お気に入りしたアカウント|削除フラグ
 # タグは「日本語名:英語名」を","区切りで複数指定（英語名は空でもよい）。お気に入りはアカウントキーの","区切り
-# localuser01 は表示対象25枚（1ページ20件のため2ページ目が出る）＋論理削除済み1枚
+# localuser01 は表示対象26枚（1ページ20件のため2ページ目が出る）＋論理削除済み1枚
 TAGS_MAX=$(for n in $(seq -w 1 20); do printf 'タグ%s:tag%s,' "$n" "$n"; done)
 TAGS_MAX=${TAGS_MAX%,}
 LONG_TITLE_JA=$(repeat_str "長" 100)
@@ -182,6 +182,7 @@ u1|23|square|2024-11-23 11:00:00+09|7|true|紅葉のトンネル|Tunnel of Autum
 u1|24|horizontal|2025-08-08 10:10:00+09|5|true|シュノーケリング日和|Perfect Day for Snorkeling|透き通る海と白い砂浜|16|8.00|0.00100|100|海:sea,夏:summer||false
 u1|25|vertical|2020-02-14 19:00:00+09|2|false|雪あかりの小径|Snow Lantern Path|雪灯りが続く冬の小径|35|2.00|0.03333|1600|雪:snow,夜景:night-view,冬:winter|u1|false
 u1|26|horizontal|2022-10-10 12:00:00+09|9|true|削除済みの写真|Deleted Photo|論理削除済みのため一覧に表示されない写真|24|8.00|0.00400|100|建築:architecture||true
+u1|27|horizontal|2025-06-01 10:00:00+09|0|false|撮影場所を登録していない写真|Photo Without Location|撮影場所が未登録のため地図型のポートフォリオの地図に表示されない写真|35|8.00|0.00400|100|||false
 u5|1|horizontal|2023-01-01 06:40:00+09|1|true|初日の出と灯台|First Sunrise and Lighthouse|水平線から昇る初日の出|70|8.00|0.00200|100|海:sea,日の出:sunrise|u1,u2,u4|false
 u5|2|horizontal|2022-08-20 17:00:00+09|2|false|風紋の砂丘|Sand Ripples|風が描いた砂丘の模様|50|11.00|0.00400|100|砂丘:dunes|u1|false
 u5|3|vertical|2024-10-05 13:30:00+09|3|true|エメラルドの火口湖|Emerald Crater Lake|山頂に広がるエメラルドグリーンの湖|24|8.00|0.00250|100|山:mountain,湖:lake||false
@@ -268,6 +269,8 @@ echo "ダミー画像と投入用SQLを生成します"
   #        photo_settings は {}。写真は表示順に写真枠へ当てはめ、写真枠の数＝写真の枚数で公開可能
   # album: template_settings に片面のページのサイズ（pageSize）とページの一覧（pages。各ページは frame と同じ frameTemplateNo/frame/messages）、
   #        photo_settings は {}。写真は表示順に先頭のページの写真枠から当てはめ、全ページの写真枠の合計＝写真の枚数で公開可能
+  # map: template_settings・photo_settings ともに {}。撮影場所が登録され位置情報を公開している写真が1枚以上あれば公開可能
+  #      （それ以外の写真は地図に表示されず、編集画面に警告が出る）
   cat <<'SQL'
 -- localuser01 P1: フィーチャー型・公開中（写真7は P3 と共有し、削除時に両方が下書きへ戻ることを確認する）
 INSERT INTO photo.portfolio_mst (account_no, portfolio_no, created_by, created_at, updated_by, updated_at, theme, description, template_kbn, template_settings, settings_version, status_kbn, display_order)
@@ -449,6 +452,18 @@ FROM generate_series(1, 22) AS n;
 INSERT INTO photo.portfolio_tag_mst (account_no, portfolio_no, tag_no, created_by, created_at, tag_japanese_name, tag_english_name) VALUES
   (:u1_account_no, 10, 1, :u1_account_no, now(), 'アルバム', 'album');
 
+-- P11: 地図型・公開中（作成数上限の10件を超えるが、上限の判定は「件数 >= 上限」のため上限到達の状態は変わらない）
+--      北海道〜沖縄の撮影地にピンが立つ。写真3・11は同じ撮影場所（千本桜堤）のため1本のピンに2枚まとまる。
+--      写真6・8は位置情報が非公開、写真27は撮影場所が未登録のため地図に表示されず、編集画面に警告が出る
+INSERT INTO photo.portfolio_mst (account_no, portfolio_no, created_by, created_at, updated_by, updated_at, theme, description, template_kbn, template_settings, settings_version, status_kbn, display_order)
+VALUES (:u1_account_no, 11, :u1_account_no, now() - interval '1 day', :u1_account_no, now() - interval '30 minutes', '日本の撮影地めぐり', '地図のピンを選ぶと、その場所で撮影した写真を見られます。', 'map', '{}', 1, 'published', 11);
+INSERT INTO photo.portfolio_photo (account_no, portfolio_no, photo_no, created_by, created_at, display_order, photo_settings)
+SELECT :u1_account_no, 11, p.photo_no, :u1_account_no, now(), p.display_order, '{}'
+FROM unnest(ARRAY[1, 21, 3, 11, 12, 14, 17, 5, 7, 6, 8, 27]) WITH ORDINALITY AS p(photo_no, display_order);
+INSERT INTO photo.portfolio_tag_mst (account_no, portfolio_no, tag_no, created_by, created_at, tag_japanese_name, tag_english_name) VALUES
+  (:u1_account_no, 11, 1, :u1_account_no, now(), '地図', 'map'),
+  (:u1_account_no, 11, 2, :u1_account_no, now(), '旅', 'travel');
+
 -- localuser04（mini-user）: ポートフォリオの作成数上限（ローカルは3件）に達した状態
 INSERT INTO photo.portfolio_mst (account_no, portfolio_no, created_by, created_at, updated_by, updated_at, theme, description, template_kbn, template_settings, settings_version, status_kbn, display_order) VALUES
   (:u4_account_no, 1, :u4_account_no, now() - interval '9 days', :u4_account_no, now() - interval '9 days', 'ミニの散歩', '近所の散歩道で撮った写真です。', 'feature', '{}', 1, 'published', 1),
@@ -585,7 +600,7 @@ cat <<MSG
 投入が完了しました。
 
 ログイン情報（パスワードは全アカウント共通で ${PASSWORD_PLAIN}）:
-  localuser01 normal-user    写真25枚（＋論理削除済み1枚）・ポートフォリオ9件（うち額縁型3件）・額縁テンプレート3件・お問い合わせ22件
+  localuser01 normal-user    写真26枚（＋論理削除済み1枚）・ポートフォリオ11件（うち額縁型3件・地図型1件）・額縁テンプレート3件・お問い合わせ22件
   localuser02 mini-user      データなし（空の一覧表示の確認用）
   localuser03 administrator  お問い合わせへの返信者（返信が残るため退会不可）
   localuser04 mini-user      写真10枚・ポートフォリオ3件（いずれも作成数上限に到達）・お問い合わせ3件

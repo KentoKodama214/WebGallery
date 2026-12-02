@@ -9,7 +9,7 @@
 export type PhotoDirection = "VERTICAL" | "HORIZONTAL" | "SQUARE" | "NONE";
 
 /** ポートフォリオのテンプレート */
-export type PortfolioTemplate = "FEATURE" | "GRID" | "FRAME" | "ALBUM";
+export type PortfolioTemplate = "FEATURE" | "GRID" | "FRAME" | "ALBUM" | "MAP";
 
 /** グリッド型の行パターン */
 export type GridRowPattern = "TWO_EQUAL" | "THREE_EQUAL" | "WIDE_NARROW" | "NARROW_WIDE";
@@ -135,8 +135,35 @@ export interface AlbumLayout {
   backCover: { frame: AlbumPageFrame } | null;
 }
 
+/** 地図型のピン（同じ撮影地点の写真をまとめたもの） */
+export interface MapPin {
+  /** 緯度 */
+  latitude: number;
+  /** 経度 */
+  longitude: number;
+  /** 撮影場所の表示名 */
+  locationName: string;
+  /** ピンを選んだときに見せる写真（表示順） */
+  photos: MapPhoto[];
+}
+
+/** 地図型のピンを選んだときに見せる写真（撮影日時・キャプションも表示する） */
+export interface MapPhoto extends PublicPhoto {
+  /** 撮影日時（ISO 8601。日本時間のオフセット付き） */
+  photoAt: string;
+  /** キャプション（未設定の場合は空文字） */
+  caption: string;
+}
+
+/** 地図型のレイアウト（撮影場所が登録され、位置情報を公開している写真だけをピンとして持つ） */
+export interface MapLayout {
+  __typename: "MapLayout";
+  /** 撮影地点ごとのピン（地点の先頭の写真の表示順）。表示できる写真がない場合は空 */
+  pins: MapPin[];
+}
+
 /** テンプレートごとのレイアウト（`__typename` で判別する） */
-export type PortfolioLayout = FeatureLayout | GridLayout | FrameLayout | AlbumLayout;
+export type PortfolioLayout = FeatureLayout | GridLayout | FrameLayout | AlbumLayout | MapLayout;
 
 /** 公開中のポートフォリオ */
 export interface PublicPortfolio {

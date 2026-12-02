@@ -128,6 +128,16 @@ public class Portfolio {
             .portfolioPhotoModelList(renumberPhotos(remaining, accountNo, portfolioNo))
             .build();
 
+    revertToDraft();
+  }
+
+  /**
+   * 公開中の場合は下書きへ差し戻す
+   *
+   * <p>写真の削除・変更により、公開ページを意図どおりに表示できなくなった場合に用いる（ユーザーが内容を確認してから公開し直す）。 差し戻した場合は{@link
+   * #isRevertedToDraft}がtrueになる。下書きの場合は何もしない
+   */
+  public void revertToDraft() {
     if (isPublished()) {
       unpublish();
       this.revertedToDraft = true;
@@ -144,7 +154,7 @@ public class Portfolio {
   }
 
   /**
-   * 写真削除に伴い公開から下書きへ差し戻したかどうかを取得する
+   * 写真の削除・変更に伴い公開から下書きへ差し戻したかどうかを取得する
    *
    * @return 差し戻した場合はtrue
    */

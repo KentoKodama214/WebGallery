@@ -28,7 +28,10 @@ public enum PortfolioTemplateEnum {
   FRAME("frame", "額縁"),
   /** アルバム型（額縁テンプレートを1ページずつ当てはめたページを、見開きで捲って見せる） */
   @JsonProperty("album")
-  ALBUM("album", "アルバム");
+  ALBUM("album", "アルバム"),
+  /** 地図型（写真に登録された緯度・経度をもとに日本地図上にピンを立て、ピンを選ぶと写真を見せる） */
+  @JsonProperty("map")
+  MAP("map", "地図");
 
   /** DBに保持する値 */
   private final String dbValue;
