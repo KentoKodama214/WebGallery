@@ -50,7 +50,7 @@
 | 40 | is_favorite | お気に入り写真のみ絞り込みフラグ | boolean | - | 写真一覧の検索条件として「お気に入りのみ」が指定されたか | photo_list_filter_log |
 | 41 | is_hidden | 非公開フラグ | boolean | - | 管理者による操作の種別。trueなら写真を非公開にした操作、falseなら非公開を解除した操作 | photo_moderation_log |
 | 42 | is_hidden_by_admin | 管理者非公開フラグ | boolean | false | trueなら管理者により非公開にされており、写真一覧・写真詳細・公開ポートフォリオで所有者本人以外には表示しない。解除できるのは管理者のみ | photo_mst |
-| 43 | is_location_public | 位置情報公開フラグ | boolean | false | trueなら撮影場所（緯度経度・住所・表示名）を写真所有者以外にも公開する。falseの場合、写真詳細APIは所有者以外へこれらを返さない | photo_mst |
+| 43 | is_location_public | 位置情報公開フラグ | boolean | false | trueなら撮影場所（緯度経度・住所・表示名）を写真所有者以外にも公開する。falseの場合、写真詳細APIは所有者以外へこれらを返さず、地図型のポートフォリオの地図にも表示しない | photo_mst |
 | 44 | is_read_by_user | ユーザー既読フラグ | boolean | true | 管理者の返信をユーザーが確認済みかどうか。返信投稿時にfalseへ更新される | inquiry_mst |
 | 45 | is_revoked | 無効化フラグ | boolean | false | リフレッシュトークンの無効化フラグ。ログアウト時やトークンローテーション時にtrueに設定 | refresh_token |
 | 46 | is_uv_initialized | ユーザー検証済みフラグ | boolean | false | 登録時にユーザー検証（生体認証・PIN）が行われたか | passkey_credential |
@@ -83,7 +83,7 @@
 | 73 | photo_list_filter_log_no | 写真一覧絞り込みログNo | bigserial | (自動採番) | 写真一覧絞り込みログのPK（自動採番） | photo_list_filter_log |
 | 74 | photo_moderation_log_no | 写真モデレーションログNo | bigserial | (自動採番) | 写真モデレーションログのPK（自動採番） | photo_moderation_log |
 | 75 | photo_no | 写真番号 | bigint | - | アカウント単位の写真連番。account_noとの複合UNIQUEを構成。portfolio_photoではポートフォリオに設定した写真（photo_mst(account_no, photo_no)へのFK）。写真削除時の参照用に(account_no, photo_no)のインデックスあり | photo_mst, photo_tag_mst, photo_view_log, photo_moderation_log, portfolio_photo |
-| 76 | photo_settings | 写真設定 | jsonb | '{}' | テンプレート固有の写真単位の設定（JSON）。feature: theme/subTheme/description、grid・frame・album: なし（空） | portfolio_photo |
+| 76 | photo_settings | 写真設定 | jsonb | '{}' | テンプレート固有の写真単位の設定（JSON）。feature: theme/subTheme/description、grid・frame・album・map: なし（空） | portfolio_photo |
 | 77 | photo_view_log_no | 写真閲覧ログNo | bigserial | (自動採番) | 写真詳細閲覧ログのPK（自動採番） | photo_view_log |
 | 78 | portfolio_no | ポートフォリオ番号 | bigint | - | アカウント単位のポートフォリオ連番（登録済みの最大値+1で採番。ポートフォリオは物理削除するため、最大の番号を削除した後は同じ番号が再び使われる）。portfolio_mstではaccount_noとの複合UNIQUEを構成し、portfolio_photo・portfolio_tag_mstでは(account_no, portfolio_no)でportfolio_mstへのFK | portfolio_mst, portfolio_photo, portfolio_tag_mst |
 | 79 | purpose_kbn | 用途区分 | common.webauthn_challenge_purpose_enum | - | registration（パスキー追加登録）/authentication（パスキー認証）/signup（アカウント新規登録）/reauthentication（重要操作前の本人確認）/recovery（リカバリーコードによる復旧） | webauthn_challenge |
@@ -105,9 +105,9 @@
 | 95 | tag_japanese_name | タグ名（日本語） | varchar(20) | - | 写真に付与するタグの日本語名（必須入力） | photo_tag_mst, portfolio_tag_mst |
 | 96 | tag_list | タグリスト | varchar(500) | '' | 写真一覧の検索条件として指定されたタグの生文字列 | photo_list_filter_log |
 | 97 | tag_no | タグ番号 | bigint | - | 写真単位のタグ連番。account_no, photo_noとの複合UNIQUEを構成。portfolio_tag_mstではポートフォリオ単位のタグ連番で、account_no, portfolio_noとの複合UNIQUEを構成 | photo_tag_mst, portfolio_tag_mst |
-| 98 | template_kbn | テンプレート区分 | photo.portfolio_template_enum | - | feature（フィーチャー型）/grid（グリッド型）/frame（額縁型）/album（アルバム型） | portfolio_mst |
+| 98 | template_kbn | テンプレート区分 | photo.portfolio_template_enum | - | feature（フィーチャー型）/grid（グリッド型）/frame（額縁型）/album（アルバム型）/map（地図型） | portfolio_mst |
 | 99 | template_name | テンプレート名 | varchar(50) | - | 額縁テンプレートの名前。空文字不可 | frame_template_mst |
-| 100 | template_settings | テンプレート設定 | jsonb | '{}' | テンプレート固有のポートフォリオ単位の設定（JSON）。feature: なし、grid: rows（各行のpatternにTWO_EQUAL（2枚均等）/THREE_EQUAL（3枚均等）/WIDE_NARROW（横長1枚+縦長1枚。縦長が右）/NARROW_WIDE（縦長1枚+横長1枚。縦長が左））、frame: frameTemplateNo（コピー元の額縁テンプレート番号）/frame（額縁定義のコピー。frame_template_mst.frame_definitionと同じ構造）/messages（メッセージ枠ごとの文面）、album: pageSize（全ページ共通のページのサイズ。width/height（mm））/pages（ページの一覧。最大100ページで、見開きの片面を1ページと数える。各ページはframeと同じくframeTemplateNo/frame/messagesを持つ）/cover（任意。表紙に適用した額縁。ページと同じ構造で、1つ目・2つ目のメッセージ枠には表示時にテーマ・説明文を入れるため、その文面は空で保存する。未設定の場合は写真なしの既定の表紙を表示する）/backCover（任意。裏表紙に適用した額縁。ページと同じ構造で、文面は入力したものを表示する。未設定の場合は写真なしの既定の裏表紙を表示する）。写真は表示順に表紙・先頭のページ・裏表紙の写真枠の順に当てはめ、表紙・ページ・裏表紙の写真枠の合計＝写真の枚数で公開可能 | portfolio_mst |
+| 100 | template_settings | テンプレート設定 | jsonb | '{}' | テンプレート固有のポートフォリオ単位の設定（JSON）。feature: なし、grid: rows（各行のpatternにTWO_EQUAL（2枚均等）/THREE_EQUAL（3枚均等）/WIDE_NARROW（横長1枚+縦長1枚。縦長が右）/NARROW_WIDE（縦長1枚+横長1枚。縦長が左））、frame: frameTemplateNo（コピー元の額縁テンプレート番号）/frame（額縁定義のコピー。frame_template_mst.frame_definitionと同じ構造）/messages（メッセージ枠ごとの文面）、album: pageSize（全ページ共通のページのサイズ。width/height（mm））/pages（ページの一覧。最大100ページで、見開きの片面を1ページと数える。各ページはframeと同じくframeTemplateNo/frame/messagesを持つ）/cover（任意。表紙に適用した額縁。ページと同じ構造で、1つ目・2つ目のメッセージ枠には表示時にテーマ・説明文を入れるため、その文面は空で保存する。未設定の場合は写真なしの既定の表紙を表示する）/backCover（任意。裏表紙に適用した額縁。ページと同じ構造で、文面は入力したものを表示する。未設定の場合は写真なしの既定の裏表紙を表示する）。写真は表示順に表紙・先頭のページ・裏表紙の写真枠の順に当てはめ、表紙・ページ・裏表紙の写真枠の合計＝写真の枚数で公開可能、map: なし（空）。地図型は、撮影場所（緯度・経度）が登録され位置情報を公開している写真が1枚以上ある場合に公開可能 | portfolio_mst |
 | 101 | theme | テーマ | varchar(100) | - | ポートフォリオのテーマ。空文字不可 | portfolio_mst |
 | 102 | token_hash | トークンハッシュ | varchar(256) | - | リフレッシュトークンをSHA-256でハッシュ化した値。検索用インデックスあり | refresh_token |
 | 103 | token_id | トークンID | bigserial | (自動採番) | リフレッシュトークンのPK（自動採番） | refresh_token |
@@ -127,5 +127,5 @@
 | 5 | common.webauthn_challenge_purpose_enum | registration, authentication, signup, reauthentication, recovery | WebAuthnチャレンジの用途区分 | webauthn_challenge.purpose_kbn |
 | 6 | photo.direction_enum | vertical, horizontal, square, none | 写真の向き | photo_mst.direction_kbn, photo_list_filter_log.direction_kbn |
 | 7 | photo.sort_photo_enum | photo_at, favorite, season | 写真一覧の並び順 | photo_list_filter_log.sort_by |
-| 8 | photo.portfolio_template_enum | feature, grid, frame | ポートフォリオのテンプレート | portfolio_mst.template_kbn |
+| 8 | photo.portfolio_template_enum | feature, grid, frame, album, map | ポートフォリオのテンプレート | portfolio_mst.template_kbn |
 | 9 | photo.portfolio_status_enum | draft, published | ポートフォリオの公開状態 | portfolio_mst.status_kbn |

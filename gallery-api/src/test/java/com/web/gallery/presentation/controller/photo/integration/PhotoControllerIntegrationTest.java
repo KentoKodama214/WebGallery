@@ -691,6 +691,125 @@ public class PhotoControllerIntegrationTest {
           .andExpect(jsonPath("$.isSuccess").value(false))
           .andExpect(jsonPath("$.message").value(ErrorEnum.INVALID_INPUT.getErrorMessage()));
     }
+
+    /**
+     * 写真1（ロケーション1・位置情報公開）を、撮影場所・位置情報の公開設定を指定して更新する
+     *
+     * @param locationNo ロケーション番号（null の場合は撮影場所なし）
+     * @param isLocationPublic 位置情報を公開するか
+     * @return 実行結果
+     */
+    private org.springframework.test.web.servlet.ResultActions updatePhoto1Location(
+        String locationNo, String isLocationPublic) throws Exception {
+      AccountModel sessionAccount =
+          AccountModel.builder()
+              .accountNo(new AccountNo(1L))
+              .accountId(new AccountId("aaaaaaaa"))
+              .accountName(new AccountName("AAAAAAAA"))
+              .authorityKbn(AuthorityEnum.ADMINISTRATOR)
+              .build();
+      AccountPrincipal accountPrincipal = new AccountPrincipal(sessionAccount, 0);
+      Authentication authentication =
+          new UsernamePasswordAuthenticationToken(
+              accountPrincipal, null, accountPrincipal.getAuthorities());
+
+      var request =
+          multipart(HttpMethod.PUT, "/api/v1/accounts/aaaaaaaa/photos")
+              .contentType(MediaType.MULTIPART_FORM_DATA)
+              .param("photoNo", "1")
+              .param("imageFilePath", "https://www.xxx.com/aaaaaaaa/DSC11.jpg")
+              .param("directionKbn", "HORIZONTAL")
+              .param("photoJapaneseTitle", "タイトル11")
+              .param("isLocationPublic", isLocationPublic)
+              .with(SecurityMockMvcRequestPostProcessors.authentication(authentication))
+              .with(csrf());
+      if (locationNo != null) {
+        request = request.param("locationNo", locationNo);
+      }
+      return mockMvc.perform(request);
+    }
+
+    /**
+     * ポートフォリオの公開状態区分を取得する
+     *
+     * @param portfolioNo ポートフォリオ番号
+     * @return 公開状態区分
+     */
+    private String portfolioStatus(int portfolioNo) {
+      return jdbcTemplate.queryForObject(
+          "SELECT status_kbn::text FROM photo.portfolio_mst WHERE account_no = 1 AND portfolio_no = ?",
+          String.class,
+          portfolioNo);
+    }
+
+    @Test
+    @Order(7)
+    @Sql("/sql/common/cleanup.sql")
+    @Sql("/sql/controller/PhotoControllerIntegrationTest.sql")
+    @Sql("/sql/controller/PhotoControllerUpdatePhotoWithMapPortfolioIntegrationTest.sql")
+    @DisplayName(
+        "正常系：撮影場所を消すと、地図に表示できる写真がなくなった公開中の地図型のポートフォリオだけを下書きに戻し、撮影場所を確認して公開し直すよう促すメッセージと対象を返す")
+    void savePhoto_removeLocation_revertsUnmappableMapPortfolio() throws Exception {
+      updatePhoto1Location(null, "true")
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.isSuccess").value(true))
+          .andExpect(
+              jsonPath("$.message")
+                  .value(
+                      "写真を保存しました。地図に表示できる写真がなくなったため、地図型のポートフォリオ（撮影地めぐり）を下書きに戻しました。撮影場所を確認して公開してください。"))
+          .andExpect(jsonPath("$.revertedPortfolioList.length()").value(1))
+          .andExpect(jsonPath("$.revertedPortfolioList[0].portfolioNo").value(1))
+          .andExpect(jsonPath("$.revertedPortfolioList[0].theme").value("撮影地めぐり"));
+
+      assertEquals(
+          0L,
+          jdbcTemplate.queryForObject(
+              "SELECT location_no FROM photo.photo_mst WHERE account_no = 1 AND photo_no = 1",
+              Long.class));
+      assertEquals("draft", portfolioStatus(1));
+      // 写真の構成は変えず、状態だけを下書きに戻す
+      assertEquals(
+          2,
+          jdbcTemplate.queryForObject(
+              "SELECT COUNT(*) FROM photo.portfolio_photo WHERE account_no = 1 AND portfolio_no = 1",
+              Integer.class));
+      assertEquals("published", portfolioStatus(2));
+      assertEquals("published", portfolioStatus(3));
+      assertEquals("draft", portfolioStatus(4));
+    }
+
+    @Test
+    @Order(8)
+    @Sql("/sql/common/cleanup.sql")
+    @Sql("/sql/controller/PhotoControllerIntegrationTest.sql")
+    @Sql("/sql/controller/PhotoControllerUpdatePhotoWithMapPortfolioIntegrationTest.sql")
+    @DisplayName("正常系：位置情報を非公開にすると、地図に表示できる写真がなくなった公開中の地図型のポートフォリオを下書きに戻す")
+    void savePhoto_makeLocationPrivate_revertsUnmappableMapPortfolio() throws Exception {
+      updatePhoto1Location("1", "false")
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.revertedPortfolioList.length()").value(1))
+          .andExpect(jsonPath("$.revertedPortfolioList[0].portfolioNo").value(1));
+
+      assertEquals("draft", portfolioStatus(1));
+      assertEquals("published", portfolioStatus(2));
+      assertEquals("published", portfolioStatus(3));
+    }
+
+    @Test
+    @Order(9)
+    @Sql("/sql/common/cleanup.sql")
+    @Sql("/sql/controller/PhotoControllerIntegrationTest.sql")
+    @Sql("/sql/controller/PhotoControllerUpdatePhotoWithMapPortfolioIntegrationTest.sql")
+    @DisplayName("正常系：撮影場所を公開したまま更新した場合、地図型のポートフォリオは公開のままとし、通常の保存完了メッセージを返す")
+    void savePhoto_keepLocation_doesNotRevert() throws Exception {
+      updatePhoto1Location("1", "true")
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.message").value("写真登録が完了しました。"))
+          .andExpect(jsonPath("$.revertedPortfolioList.length()").value(0));
+
+      assertEquals("published", portfolioStatus(1));
+      assertEquals("published", portfolioStatus(2));
+    }
   }
 
   @Nested

@@ -17,7 +17,7 @@ import org.springframework.http.HttpStatus;
 /** 写真登録・編集のレスポンスパラメータを保持するクラス */
 @Schema(description = "写真編集レスポンス")
 @Data
-@Builder
+@Builder(toBuilder = true)
 public class PhotoEditResponse {
   /** HTTPステータス */
   @Schema(description = "HTTPステータスコード", example = "200")
@@ -39,8 +39,8 @@ public class PhotoEditResponse {
   @Schema(description = "画像ファイルパス")
   private String imageFilePath;
 
-  /** 写真の削除に伴い公開から下書きに戻したポートフォリオの一覧（写真削除時のみ設定） */
-  @Schema(description = "写真の削除に伴い公開から下書きに戻したポートフォリオの一覧（写真削除時のみ設定。該当なしの場合は空）")
+  /** 写真の削除・更新に伴い公開から下書きに戻したポートフォリオの一覧（写真削除・写真更新時のみ設定） */
+  @Schema(description = "写真の削除・更新に伴い公開から下書きに戻したポートフォリオの一覧（写真削除・写真更新時のみ設定。該当なしの場合は空）")
   private List<RevertedPortfolioResponse> revertedPortfolioList;
 
   /**
@@ -66,6 +66,8 @@ public class PhotoEditResponse {
    *
    * <p>新規登録でファイルアップロードされた場合は実際に保存されたファイルパス（パストラバーサル対策済み）を、 それ以外の場合はリクエストの画像ファイルパスを設定する
    *
+   * <p>写真の更新に伴い公開から下書きに戻した地図型のポートフォリオがある場合は、撮影場所を確認して公開し直すよう促すメッセージにする
+   *
    * @param photoSaveResultModel {@link PhotoSaveResultModel}
    * @param photoSaveRequest {@link PhotoSaveRequest}
    * @return {@link PhotoEditResponse}
@@ -77,8 +79,30 @@ public class PhotoEditResponse {
             ? photoSaveResultModel.getImageFilePath().value()
             : Optional.ofNullable(photoSaveRequest.getImageFilePath()).orElse(Consts.STRING_EMPTY);
 
-    return of(
-        MessageConst.REGIST_PHOTO, photoSaveResultModel.getPhotoNo().value(), savedImageFilePath);
+    PortfolioModelList revertedPortfolioModelList = photoSaveResultModel.getRevertedPortfolioList();
+    String message =
+        revertedPortfolioModelList.isEmpty()
+            ? MessageConst.REGIST_PHOTO
+            : String.format(
+                MessageConst.UPDATE_PHOTO_WITH_REVERTED_PORTFOLIO,
+                joinThemes(revertedPortfolioModelList));
+
+    return of(message, photoSaveResultModel.getPhotoNo().value(), savedImageFilePath).toBuilder()
+        .revertedPortfolioList(
+            revertedPortfolioModelList.stream().map(RevertedPortfolioResponse::from).toList())
+        .build();
+  }
+
+  /**
+   * 下書きに戻したポートフォリオのテーマを「、」区切りでつなげる
+   *
+   * @param revertedPortfolioModelList 下書きに戻したポートフォリオの一覧
+   * @return テーマを「、」区切りでつなげた文字列
+   */
+  private static String joinThemes(PortfolioModelList revertedPortfolioModelList) {
+    return revertedPortfolioModelList.stream()
+        .map(model -> model.getTheme().value())
+        .collect(Collectors.joining("、"));
   }
 
   /**
@@ -95,9 +119,7 @@ public class PhotoEditResponse {
             ? MessageConst.DELETE_PHOTO
             : String.format(
                 MessageConst.DELETE_PHOTO_WITH_REVERTED_PORTFOLIO,
-                revertedPortfolioModelList.stream()
-                    .map(model -> model.getTheme().value())
-                    .collect(Collectors.joining("、")));
+                joinThemes(revertedPortfolioModelList));
 
     return PhotoEditResponse.builder()
         .httpStatus(HttpStatus.OK.value())

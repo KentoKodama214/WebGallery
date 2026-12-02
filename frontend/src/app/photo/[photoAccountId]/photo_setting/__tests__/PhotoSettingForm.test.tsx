@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import "@testing-library/jest-dom";
 import { PhotoSettingForm } from "../PhotoSettingForm";
 import {
@@ -1458,6 +1458,59 @@ describe("PhotoSettingForm", () => {
 
     expect(mockPush).not.toHaveBeenCalled();
     expect(screen.queryByTestId("success-modal")).not.toBeInTheDocument();
+  });
+
+  it("写真の更新に伴い地図型のポートフォリオが下書きに戻った場合、成功モーダルにサーバーのメッセージと、そのポートフォリオの編集画面へのリンクを表示すること", async () => {
+    mockGetPhotoDetail.mockResolvedValue(samplePhoto);
+    const message =
+      "写真を保存しました。地図に表示できる写真がなくなったため、地図型のポートフォリオ（撮影地めぐり）を下書きに戻しました。撮影場所を確認して公開してください。";
+    mockSavePhoto.mockResolvedValue({
+      isSuccess: true,
+      message,
+      photoNo: 10,
+      imageFilePath: "",
+      revertedPortfolioList: [{ portfolioNo: 3, theme: "撮影地めぐり" }],
+    });
+
+    render(
+      <PhotoSettingForm photoAccountId="user1" accountNo={1} photoNo={10} />
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("submit-button")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("submit-button"));
+
+    const modal = await screen.findByTestId("success-modal");
+    expect(within(modal).getByText(message)).toBeInTheDocument();
+    expect(within(modal).getByRole("link", { name: "撮影地めぐり" })).toHaveAttribute(
+      "href",
+      "/user1/portfolio_setting/edit?portfolioNo=3"
+    );
+  });
+
+  it("写真の更新で下書きに戻ったポートフォリオがない場合、通常の保存完了メッセージだけを表示すること", async () => {
+    mockGetPhotoDetail.mockResolvedValue(samplePhoto);
+    mockSavePhoto.mockResolvedValue({
+      isSuccess: true,
+      message: "写真登録が完了しました。",
+      photoNo: 10,
+      imageFilePath: "",
+      revertedPortfolioList: [],
+    });
+
+    render(
+      <PhotoSettingForm photoAccountId="user1" accountNo={1} photoNo={10} />
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("submit-button")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTestId("submit-button"));
+
+    const modal = await screen.findByTestId("success-modal");
+    expect(within(modal).getByText("写真を保存しました")).toBeInTheDocument();
+    expect(within(modal).queryByTestId("reverted-portfolio-list")).not.toBeInTheDocument();
   });
 
   it("初期データ取得に失敗した場合はエラーメッセージが表示されること", async () => {

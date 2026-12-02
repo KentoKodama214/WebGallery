@@ -31,6 +31,14 @@ public class PortfolioPhotoSearchItemResponse {
   @Schema(description = "向き区分（縦/横/正方形）")
   private DirectionEnum directionKbn;
 
+  /** 撮影場所登録有無 */
+  @Schema(description = "撮影場所（緯度・経度）が登録されているか（falseの写真は地図型の地図に表示されない）")
+  private Boolean hasLocation;
+
+  /** 位置情報公開フラグ */
+  @Schema(description = "位置情報を公開しているか（falseの写真は地図型の地図に表示されない）")
+  private Boolean isLocationPublic;
+
   /**
    * PortfolioPhotoModelからPortfolioPhotoSearchItemResponseを生成する
    *
@@ -43,6 +51,9 @@ public class PortfolioPhotoSearchItemResponse {
         .photoJapaneseTitle(model.getPhotoJapaneseTitle().value())
         .imageFilePath(model.getImageFilePath().value())
         .directionKbn(model.getDirectionKbn())
+        .hasLocation(model.getHasLocation() != null && model.getHasLocation().value())
+        .isLocationPublic(
+            model.getIsLocationPublic() != null && model.getIsLocationPublic().value())
         .build();
   }
 }

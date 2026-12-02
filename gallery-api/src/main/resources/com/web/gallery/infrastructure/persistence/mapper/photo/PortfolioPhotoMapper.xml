@@ -12,6 +12,8 @@
 		<result property="imageFilePath" column="image_file_path"/>
 		<result property="directionKbn" column="direction_kbn" typeHandler="com.web.gallery.infrastructure.persistence.type_handler.DirectionEnumTypeHandler"/>
 		<result property="isHiddenByAdmin" column="is_hidden_by_admin"/>
+		<result property="hasLocation" column="has_location"/>
+		<result property="isLocationPublic" column="is_location_public"/>
 	</resultMap>
 
 	<insert id="insertBulk" parameterType="java.util.List">
@@ -62,7 +64,19 @@
 			pm.image_file_path,
 			pm.direction_kbn,
 			<!-- 管理者により非公開にされた写真は、編集画面で外すよう案内するために取得する（除外はしない） -->
-			pm.is_hidden_by_admin
+			pm.is_hidden_by_admin,
+			<!-- 地図型で地図に表示できない写真（撮影場所が未登録・位置情報が非公開）を編集画面で案内するために取得する -->
+			EXISTS (
+				SELECT
+					1
+				FROM
+					common.location_mst lm
+				WHERE
+					lm.account_no = pm.account_no
+					AND lm.location_no = pm.location_no
+					AND lm.is_deleted = false
+			) AS has_location,
+			pm.is_location_public
 		FROM
 			photo.portfolio_photo pp
 		INNER JOIN photo.photo_mst pm ON pm.account_no = pp.account_no AND pm.photo_no = pp.photo_no
@@ -81,7 +95,19 @@
 			ph.photo_no,
 			ph.photo_japanese_title,
 			ph.image_file_path,
-			ph.direction_kbn
+			ph.direction_kbn,
+			<!-- 地図型で地図に表示できない写真（撮影場所が未登録・位置情報が非公開）を編集画面で案内するために取得する -->
+			EXISTS (
+				SELECT
+					1
+				FROM
+					common.location_mst lm
+				WHERE
+					lm.account_no = ph.account_no
+					AND lm.location_no = ph.location_no
+					AND lm.is_deleted = false
+			) AS has_location,
+			ph.is_location_public
 		FROM
 			photo.photo_mst ph
 		WHERE
@@ -142,5 +168,31 @@
 			<foreach collection="photoNoList" item="photoNo" open="(" separator="," close=")">
 				#{photoNo}
 			</foreach>
+	</select>
+
+	<select id="countMappablePhotos" resultType="Integer">
+		SELECT
+			COUNT(*)
+		FROM
+			photo.photo_mst ph
+		WHERE
+			ph.account_no = #{accountNo}
+			AND ph.is_deleted = false
+			AND ph.is_hidden_by_admin = false
+			AND ph.is_location_public = true
+			AND ph.photo_no IN
+			<foreach collection="photoNoList" item="photoNo" open="(" separator="," close=")">
+				#{photoNo}
+			</foreach>
+			AND EXISTS (
+				SELECT
+					1
+				FROM
+					common.location_mst lm
+				WHERE
+					lm.account_no = ph.account_no
+					AND lm.location_no = ph.location_no
+					AND lm.is_deleted = false
+			)
 	</select>
 </mapper>

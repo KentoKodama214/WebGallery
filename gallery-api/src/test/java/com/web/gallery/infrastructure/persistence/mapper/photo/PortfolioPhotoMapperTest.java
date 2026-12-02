@@ -205,6 +205,24 @@ public class PortfolioPhotoMapperTest {
     }
 
     @Test
+    @Order(6)
+    @DisplayName("正常系：撮影場所の登録有無（論理削除済みの撮影場所は未登録とみなす）と位置情報公開フラグを取得すること")
+    void selectList_location() {
+      // 写真2は未削除のロケーション1、写真1は論理削除済みのロケーション2を撮影場所に持つ
+      jdbcTemplate.update(
+          "UPDATE photo.photo_mst SET is_location_public = true WHERE account_no = 1 AND photo_no = 2");
+
+      List<PortfolioPhotoDto> actual =
+          portfolioPhotoMapper.selectList(PortfolioPhotoCondition.byAccountAndPortfolio(1L, 1L));
+
+      assertEquals(List.of(2L, 1L), actual.stream().map(PortfolioPhotoDto::getPhotoNo).toList());
+      assertTrue(actual.get(0).getHasLocation());
+      assertTrue(actual.get(0).getIsLocationPublic());
+      assertFalse(actual.get(1).getHasLocation());
+      assertFalse(actual.get(1).getIsLocationPublic());
+    }
+
+    @Test
     @Order(5)
     @DisplayName("正常系：該当する写真がない場合、0件となること")
     void selectList_none() {
@@ -355,6 +373,97 @@ public class PortfolioPhotoMapperTest {
           "UPDATE photo.photo_mst SET is_hidden_by_admin = true WHERE account_no = 1 AND photo_no = 2");
 
       assertEquals(List.of(1L), photoNos(null));
+    }
+
+    @Test
+    @Order(9)
+    @DisplayName("正常系：撮影場所の登録有無（論理削除済みの撮影場所は未登録とみなす）と位置情報公開フラグを取得すること")
+    void selectAvailablePhotos_location() {
+      jdbcTemplate.update(
+          "UPDATE photo.photo_mst SET is_location_public = true WHERE account_no = 1 AND photo_no = 1");
+
+      List<PortfolioPhotoDto> actual = portfolioPhotoMapper.selectAvailablePhotos(1L, null, 10, 0);
+
+      assertEquals(List.of(2L, 1L), actual.stream().map(PortfolioPhotoDto::getPhotoNo).toList());
+      assertTrue(actual.get(0).getHasLocation());
+      assertFalse(actual.get(0).getIsLocationPublic());
+      assertFalse(actual.get(1).getHasLocation());
+      assertTrue(actual.get(1).getIsLocationPublic());
+    }
+  }
+
+  @Nested
+  @Order(6)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  @Sql("/sql/common/cleanup.sql")
+  @Sql("/sql/mapper/PortfolioPhotoMapperTest.sql")
+  class countMappablePhotos {
+    /** 写真の位置情報公開フラグを公開にする */
+    private void makeLocationPublic(long accountNo, long photoNo) {
+      jdbcTemplate.update(
+          "UPDATE photo.photo_mst SET is_location_public = true WHERE account_no = ? AND photo_no = ?",
+          accountNo,
+          photoNo);
+    }
+
+    @Test
+    @Order(1)
+    @DisplayName("正常系：撮影場所が登録され、位置情報を公開している写真を数えること")
+    void countMappablePhotos_public() {
+      makeLocationPublic(1L, 2L);
+
+      assertEquals(1, portfolioPhotoMapper.countMappablePhotos(1L, List.of(1L, 2L)));
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("正常系：位置情報を非公開にしている写真は数えないこと")
+    void countMappablePhotos_private() {
+      assertEquals(0, portfolioPhotoMapper.countMappablePhotos(1L, List.of(2L)));
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("正常系：撮影場所が論理削除済みの写真は、位置情報を公開していても数えないこと")
+    void countMappablePhotos_deletedLocation() {
+      makeLocationPublic(1L, 1L);
+
+      assertEquals(0, portfolioPhotoMapper.countMappablePhotos(1L, List.of(1L)));
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("正常系：撮影場所が未登録の写真は、位置情報を公開していても数えないこと")
+    void countMappablePhotos_noLocation() {
+      jdbcTemplate.update(
+          "UPDATE photo.photo_mst SET location_no = 0 WHERE account_no = 1 AND photo_no = 2");
+      makeLocationPublic(1L, 2L);
+
+      assertEquals(0, portfolioPhotoMapper.countMappablePhotos(1L, List.of(2L)));
+    }
+
+    @Test
+    @Order(5)
+    @DisplayName("正常系：他アカウントの写真番号は、所有者のアカウント番号でなければ数えないこと")
+    void countMappablePhotos_otherAccount() {
+      makeLocationPublic(2L, 1L);
+
+      assertEquals(0, portfolioPhotoMapper.countMappablePhotos(3L, List.of(1L)));
+      assertEquals(1, portfolioPhotoMapper.countMappablePhotos(2L, List.of(1L)));
+    }
+
+    @Test
+    @Order(6)
+    @DisplayName("正常系：管理者により非公開にされた写真・論理削除済みの写真は数えないこと")
+    void countMappablePhotos_excludesHiddenAndDeleted() {
+      makeLocationPublic(1L, 2L);
+      jdbcTemplate.update(
+          "UPDATE photo.photo_mst SET is_hidden_by_admin = true WHERE account_no = 1 AND photo_no = 2");
+      jdbcTemplate.update(
+          "UPDATE photo.photo_mst SET location_no = 1, is_location_public = true"
+              + " WHERE account_no = 1 AND photo_no = 3");
+
+      assertEquals(0, portfolioPhotoMapper.countMappablePhotos(1L, List.of(2L, 3L)));
     }
   }
 }

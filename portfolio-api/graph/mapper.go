@@ -75,10 +75,10 @@ func toPortfolio(p usecase.PublishedPortfolio) (*model.Portfolio, error) {
 // toLayout はテンプレートごとのレイアウトを GraphQL のユニオン型（PortfolioLayout）へ変換する。
 //
 // 引数:
-//   - layout: domain.FeatureLayout・domain.GridLayout・domain.FrameLayout・domain.AlbumLayout のいずれか
+//   - layout: domain.FeatureLayout・domain.GridLayout・domain.FrameLayout・domain.AlbumLayout・domain.MapLayout のいずれか
 //
 // 戻り値:
-//   - model.FeatureLayout・model.GridLayout・model.FrameLayout・model.AlbumLayout のいずれか
+//   - model.FeatureLayout・model.GridLayout・model.FrameLayout・model.AlbumLayout・model.MapLayout のいずれか
 //   - 未知のレイアウトの型・行パターン・写真の向き・フォント・揃えの場合はエラー
 func toLayout(layout domain.Layout) (model.PortfolioLayout, error) {
 	switch l := layout.(type) {
@@ -109,6 +109,8 @@ func toLayout(layout domain.Layout) (model.PortfolioLayout, error) {
 		return toFrameLayout(l)
 	case domain.AlbumLayout:
 		return toAlbumLayout(l)
+	case domain.MapLayout:
+		return toMapLayout(l)
 	default:
 		return nil, fmt.Errorf("unknown layout type: %T", layout)
 	}
@@ -298,6 +300,8 @@ func toPhoto(p domain.Photo) (*model.Photo, error) {
 		JapaneseTitle: p.JapaneseTitle,
 		EnglishTitle:  p.EnglishTitle,
 		Direction:     direction,
+		PhotoAt:       p.PhotoAt,
+		Caption:       p.Caption,
 	}, nil
 }
 
@@ -307,7 +311,7 @@ func toPhoto(p domain.Photo) (*model.Photo, error) {
 //   - template: テンプレート区分（DB の値）
 //
 // 戻り値:
-//   - GraphQL のテンプレート（FEATURE・GRID・FRAME・ALBUM）
+//   - GraphQL のテンプレート（FEATURE・GRID・FRAME・ALBUM・MAP）
 //   - テンプレートが未知の場合はエラー
 func toTemplate(template domain.TemplateKbn) (model.PortfolioTemplate, error) {
 	switch template {
@@ -319,9 +323,38 @@ func toTemplate(template domain.TemplateKbn) (model.PortfolioTemplate, error) {
 		return model.PortfolioTemplateFrame, nil
 	case domain.TemplateAlbum:
 		return model.PortfolioTemplateAlbum, nil
+	case domain.TemplateMap:
+		return model.PortfolioTemplateMap, nil
 	default:
 		return "", fmt.Errorf("unknown portfolio template: %q", template)
 	}
+}
+
+// toMapLayout は地図型のレイアウトを GraphQL のモデルへ変換する。
+//
+// 引数:
+//   - layout: 地図型のレイアウト
+//
+// 戻り値:
+//   - GraphQL の地図型のレイアウト
+//   - 写真の向きが未知の場合はエラー
+func toMapLayout(layout domain.MapLayout) (model.MapLayout, error) {
+	pins, err := mapSlice(layout.Pins, func(pin domain.MapPin) (*model.MapPin, error) {
+		photos, err := mapSlice(pin.Photos, toPhoto)
+		if err != nil {
+			return nil, err
+		}
+		return &model.MapPin{
+			Latitude:     pin.Latitude,
+			Longitude:    pin.Longitude,
+			LocationName: pin.LocationName,
+			Photos:       photos,
+		}, nil
+	})
+	if err != nil {
+		return model.MapLayout{}, err
+	}
+	return model.MapLayout{Pins: pins}, nil
 }
 
 // toTags はタグの一覧を GraphQL のモデルへ変換する。

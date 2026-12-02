@@ -151,7 +151,7 @@ func toJSON(v any) string {
 	return string(b)
 }
 
-// portfolioQuery は publishedPortfolio をレイアウト（FeatureLayout・GridLayout・FrameLayout・AlbumLayout のすべて）まで取得するクエリ。変数 no にポートフォリオ番号を渡す。
+// portfolioQuery は publishedPortfolio をレイアウト（FeatureLayout・GridLayout・FrameLayout・AlbumLayout・MapLayout のすべて）まで取得するクエリ。変数 no にポートフォリオ番号を渡す。
 const portfolioQuery = `query($no: Int!) {
   publishedPortfolio(accountId: "owner123", portfolioNo: $no) {
     portfolioNo theme template tags { japaneseName englishName }
@@ -168,14 +168,21 @@ const portfolioQuery = `query($no: Int!) {
         pageWidth pageHeight
         pages { frame { width height slots { photo { photoNo } } texts { text fontFamily align } } }
       }
+      ... on MapLayout {
+        pins { latitude longitude locationName photos { photoNo photoAt caption } }
+      }
     }
   }
 }`
 
 // TestPublishedPortfolio_LayoutUnion は、publishedPortfolio のレイアウトが、テンプレートに応じて
-// FeatureLayout・GridLayout・FrameLayout・AlbumLayout のいずれかの型（__typename）で返り、各型のフィールド・タグ・列挙値が正しく変換されることを検証する。
+// FeatureLayout・GridLayout・FrameLayout・AlbumLayout・MapLayout のいずれかの型（__typename）で返り、各型のフィールド・タグ・列挙値が正しく変換されることを検証する。
 func TestPublishedPortfolio_LayoutUnion(t *testing.T) {
 	gridPhoto := signedPhoto(1)
+	// 地図型の写真は撮影日時（日本時間）・キャプションも返す
+	mapPhoto := signedPhoto(1)
+	mapPhoto.PhotoAt = time.Date(2024, 5, 1, 10, 30, 0, 0, time.FixedZone("JST", 9*60*60))
+	mapPhoto.Caption = "朝の金閣寺"
 	query := &fakeQuery{published: map[int64]*usecase.PublishedPortfolio{
 		1: {
 			Portfolio: domain.Portfolio{PortfolioNo: 1, Theme: "日本の自然", Template: domain.TemplateFeature, UpdatedAt: updatedAt,
@@ -206,6 +213,12 @@ func TestPublishedPortfolio_LayoutUnion(t *testing.T) {
 				{Frame: domain.FrameLayout{Width: 210, Height: 148, Slots: []domain.FrameSlot{{}}, Texts: []domain.FrameText{}}},
 			}},
 		},
+		5: {
+			Portfolio: domain.Portfolio{PortfolioNo: 5, Theme: "撮影地めぐり", Template: domain.TemplateMap, UpdatedAt: updatedAt, Tags: []domain.Tag{}},
+			Layout: domain.MapLayout{Pins: []domain.MapPin{
+				{Latitude: 35.0394, Longitude: 135.7292, LocationName: "金閣寺", Photos: []domain.Photo{mapPhoto}},
+			}},
+		},
 	}}
 	server := newTestServer(t, query, Options{})
 
@@ -223,6 +236,9 @@ func TestPublishedPortfolio_LayoutUnion(t *testing.T) {
 			`"layout":{"__typename":"AlbumLayout","pageWidth":148,"pageHeight":210,"pages":[` +
 			`{"frame":{"width":148,"height":210,"slots":[{"photo":{"photoNo":1}}],"texts":[{"text":"1ページ目","fontFamily":"HANDWRITING","align":"LEFT"}]}},` +
 			`{"frame":{"width":210,"height":148,"slots":[{"photo":null}],"texts":[]}}]}}`,
+		5: `{"portfolioNo":5,"theme":"撮影地めぐり","template":"MAP","tags":[],` +
+			`"layout":{"__typename":"MapLayout","pins":[` +
+			`{"latitude":35.0394,"longitude":135.7292,"locationName":"金閣寺","photos":[{"photoNo":1,"photoAt":"2024-05-01T10:30:00+09:00","caption":"朝の金閣寺"}]}]}}`,
 	} {
 		body, _ := json.Marshal(map[string]any{"query": portfolioQuery, "variables": map[string]any{"no": no}})
 		res, err := http.Post(server.URL+"/graphql", "application/json", bytes.NewReader(body))

@@ -57,6 +57,7 @@ export const PUBLISHED_PORTFOLIO_QUERY = `query PublishedPortfolio($accountId: I
           }
         }
       }
+      ... on MapLayout { pins { latitude longitude locationName photos { ${PHOTO_FIELDS} photoAt caption } } }
     }
   }
 }`;

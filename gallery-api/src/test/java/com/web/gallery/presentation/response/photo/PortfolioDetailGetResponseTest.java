@@ -12,8 +12,10 @@ import com.web.gallery.domain.enumeration.PortfolioStatusEnum;
 import com.web.gallery.domain.enumeration.PortfolioTemplateEnum;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.photo.DisplayOrder;
+import com.web.gallery.domain.model.photo.HasLocation;
 import com.web.gallery.domain.model.photo.ImageFilePath;
 import com.web.gallery.domain.model.photo.IsHiddenByAdmin;
+import com.web.gallery.domain.model.photo.IsLocationPublic;
 import com.web.gallery.domain.model.photo.PhotoJapaneseTitle;
 import com.web.gallery.domain.model.photo.PhotoNo;
 import com.web.gallery.domain.model.photo.PortfolioDescription;
@@ -74,6 +76,8 @@ class PortfolioDetailGetResponseTest {
                               .imageFilePath(new ImageFilePath("https://signed/1/3.jpg"))
                               .directionKbn(DirectionEnum.HORIZONTAL)
                               .isHiddenByAdmin(new IsHiddenByAdmin(true))
+                              .hasLocation(new HasLocation(true))
+                              .isLocationPublic(new IsLocationPublic(false))
                               .build())))
               .portfolioTagModelList(
                   PortfolioTagModelList.of(
@@ -106,6 +110,8 @@ class PortfolioDetailGetResponseTest {
       assertEquals("https://signed/1/3.jpg", photo.getImageFilePath());
       assertEquals(DirectionEnum.HORIZONTAL, photo.getDirectionKbn());
       assertTrue(photo.getIsHiddenByAdmin());
+      assertTrue(photo.getHasLocation());
+      assertFalse(photo.getIsLocationPublic());
 
       assertEquals(1, actual.getTagList().size());
       PortfolioTagItemResponse tag = actual.getTagList().get(0);

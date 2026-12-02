@@ -14,6 +14,34 @@ export interface SelectedPhoto {
   settings: PhotoSettingValues;
   /** 管理者により非公開にされた写真か（写真選択ダイアログでは選べないため、保存済みの写真でのみtrueになりうる） */
   isHiddenByAdmin?: boolean;
+  /** 撮影場所（緯度・経度）が登録されているか（地図型で地図に表示できるかの判定に使う） */
+  hasLocation?: boolean;
+  /** 位置情報を公開しているか（地図型で地図に表示できるかの判定に使う） */
+  isLocationPublic?: boolean;
+}
+
+/** 地図型で、撮影場所（緯度・経度）が登録されていない写真の警告 */
+export const MAP_NO_LOCATION_WARNING = "緯度・経度が登録されていないため、地図に表示されません";
+
+/** 地図型で、位置情報を非公開にしている写真の警告 */
+export const MAP_LOCATION_PRIVATE_WARNING = "位置情報を非公開にしているため、地図に表示されません";
+
+/** 地図型で、地図に表示できる写真が1枚もない場合の、公開時のエラー */
+export const MAP_NO_MAPPABLE_PHOTO_ERROR =
+  "地図に表示できる写真（緯度・経度が登録され、位置情報を公開している写真）がないため公開できません";
+
+/**
+ * 地図型で、写真が地図に表示されない理由の警告を返す
+ *
+ * @param photo 編集中のポートフォリオに設定した写真
+ * @returns 地図に表示されない場合は警告の文言、表示される場合は null
+ */
+export function mapLocationWarning(
+  photo: Pick<SelectedPhoto, "hasLocation" | "isLocationPublic">
+): string | null {
+  if (!photo.hasLocation) return MAP_NO_LOCATION_WARNING;
+  if (!photo.isLocationPublic) return MAP_LOCATION_PRIVATE_WARNING;
+  return null;
 }
 
 /** 管理者により非公開にされた写真であることの表示名 */
@@ -47,10 +75,11 @@ export const EMPTY_PHOTO_SETTINGS: PhotoSettingValues = {
 /** テンプレートごとに送信する写真単位の設定項目（バックエンドは未知の項目を受け付けない） */
 export const PHOTO_SETTING_KEYS: Record<PortfolioTemplateKbn, (keyof PhotoSettingValues)[]> = {
   feature: ["theme", "subTheme", "description"],
-  // グリッド型・額縁型・アルバム型は写真単位の設定を持たない
+  // グリッド型・額縁型・アルバム型・地図型は写真単位の設定を持たない
   grid: [],
   frame: [],
   album: [],
+  map: [],
 };
 
 /** グリッド型の行パターンごとの1行あたりの写真枚数（テンプレート一覧APIの取得前・取得失敗時にも使う） */

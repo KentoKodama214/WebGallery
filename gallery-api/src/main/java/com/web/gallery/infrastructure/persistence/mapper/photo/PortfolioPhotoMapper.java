@@ -44,7 +44,7 @@ public interface PortfolioPhotoMapper {
    *     検索語のLIKEパターン。タイトル（日本語・英語）・撮影場所の名前（管理名・表示名）・撮影場所の住所・タグ名（日本語・英語）のいずれかに一致する写真を抽出する（未指定はnull）
    * @param limit 取得件数
    * @param offset 取得開始位置
-   * @return {@link PortfolioPhotoDto}のリスト（写真番号・タイトル・画像ファイルパス・向きのみ）
+   * @return {@link PortfolioPhotoDto}のリスト（写真番号・タイトル・画像ファイルパス・向き・撮影場所登録有無・位置情報公開フラグのみ）
    */
   public List<PortfolioPhotoDto> selectAvailablePhotos(
       @Param("accountNo") Long accountNo,
@@ -60,5 +60,15 @@ public interface PortfolioPhotoMapper {
    * @return 件数
    */
   public Integer countAvailablePhotos(
+      @Param("accountNo") Long accountNo, @Param("photoNoList") List<Long> photoNoList);
+
+  /**
+   * 指定した写真番号のうち、アカウントが所有する未削除の写真で、撮影場所マスタに未削除の撮影場所が登録され、位置情報を公開している写真の件数を取得する
+   *
+   * @param accountNo アカウント番号
+   * @param photoNoList 写真番号のリスト（1件以上）
+   * @return 件数
+   */
+  public Integer countMappablePhotos(
       @Param("accountNo") Long accountNo, @Param("photoNoList") List<Long> photoNoList);
 }

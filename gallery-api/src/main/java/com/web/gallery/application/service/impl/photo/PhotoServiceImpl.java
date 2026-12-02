@@ -21,6 +21,7 @@ import com.web.gallery.application.model.photo.PhotoListFilterLogModel;
 import com.web.gallery.application.model.photo.PhotoListGetModel;
 import com.web.gallery.application.model.photo.PhotoModel;
 import com.web.gallery.application.model.photo.PhotoModelList;
+import com.web.gallery.application.model.photo.PhotoNoList;
 import com.web.gallery.application.model.photo.PhotoPageModel;
 import com.web.gallery.application.model.photo.PhotoSaveResultModel;
 import com.web.gallery.application.model.photo.PhotoViewLogModel;
@@ -29,6 +30,7 @@ import com.web.gallery.application.model.photo.PortfolioDetailModel;
 import com.web.gallery.application.model.photo.PortfolioDetailModelList;
 import com.web.gallery.application.model.photo.PortfolioModel;
 import com.web.gallery.application.model.photo.PortfolioModelList;
+import com.web.gallery.application.model.photo.PortfolioPhotoModel;
 import com.web.gallery.application.repository.account.AccountRepository;
 import com.web.gallery.application.repository.photo.FileRepository;
 import com.web.gallery.application.repository.photo.PhotoAggregateRepository;
@@ -41,6 +43,7 @@ import com.web.gallery.application.repository.photo.PortfolioMstRepository;
 import com.web.gallery.application.service.photo.PhotoService;
 import com.web.gallery.domain.constant.Consts;
 import com.web.gallery.domain.enumeration.ErrorEnum;
+import com.web.gallery.domain.enumeration.PortfolioTemplateEnum;
 import com.web.gallery.domain.enumeration.SortPhotoEnum;
 import com.web.gallery.domain.event.PhotoDeletedEvent;
 import com.web.gallery.domain.event.PhotoRegisteredEvent;
@@ -51,6 +54,7 @@ import com.web.gallery.domain.model.common.GeoLocation;
 import com.web.gallery.domain.model.common.IpGeoLocation;
 import com.web.gallery.domain.model.photo.ImageFile;
 import com.web.gallery.domain.model.photo.ImageFilePath;
+import com.web.gallery.domain.model.photo.MappablePhotoCount;
 import com.web.gallery.domain.model.photo.MaxFileSizeMb;
 import com.web.gallery.domain.model.photo.PhotoCount;
 import com.web.gallery.domain.model.photo.PhotoNo;
@@ -60,6 +64,7 @@ import com.web.gallery.domain.service.ImageFileValidationPolicy;
 import com.web.gallery.domain.service.LocationInputPolicy;
 import com.web.gallery.domain.service.PhotoFileExtensionPolicy;
 import com.web.gallery.domain.service.PhotoQuotaPolicy;
+import com.web.gallery.domain.service.PortfolioTemplateSettingsPolicy;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
@@ -101,6 +106,7 @@ public class PhotoServiceImpl implements PhotoService {
   private final ApplicationEventPublisher applicationEventPublisher;
   private final PortfolioMstRepository portfolioMstRepository;
   private final PortfolioAggregateRepository portfolioAggregateRepository;
+  private final PortfolioTemplateSettingsPolicy portfolioTemplateSettingsPolicy;
 
   /**
    * 写真一覧を、ページング情報に従い取得する
@@ -348,6 +354,8 @@ public class PhotoServiceImpl implements PhotoService {
     // ファイルI/OはDBトランザクションの対象外のため、途中の登録失敗でDBがロールバックされても
     // 書き込み済みのファイルは自動的には戻らない。登録済みファイルを記録しておき、失敗時に補償削除する
     List<ImageFilePath> registeredImageFilePaths = new ArrayList<>();
+    // 写真の更新に伴い下書きに戻したポートフォリオ（画面でユーザーに通知するため戻り値で返す）
+    Map<PortfolioNo, PortfolioModel> revertedPortfolios = new LinkedHashMap<>();
 
     // 新規登録分については、1件も登録処理（ファイルアップロード・DB登録）を始める前に、
     // リクエスト全体の枚数で登録枚数の上限超過を判定する
@@ -373,7 +381,7 @@ public class PhotoServiceImpl implements PhotoService {
           ++photoNo;
         } else {
           savedPhotoNo = photoDetailModel.getPhotoNo();
-          updatePhoto(photoDetailModel);
+          updatePhoto(photoDetailModel, revertedPortfolios);
         }
       }
     } catch (GalleryException e) {
@@ -393,6 +401,7 @@ public class PhotoServiceImpl implements PhotoService {
     return PhotoSaveResultModel.builder()
         .photoNo(savedPhotoNo)
         .imageFilePath(savedImageUrl)
+        .revertedPortfolioList(PortfolioModelList.of(List.copyOf(revertedPortfolios.values())))
         .build();
   }
 
@@ -545,10 +554,15 @@ public class PhotoServiceImpl implements PhotoService {
    *
    * <p>画像ファイルパスはリクエスト値を信用せず、DB上の既存値をそのまま引き継ぐ（クライアント入力によるファイルパス汚染を防ぐため）
    *
+   * <p>撮影場所の削除・位置情報の非公開化により地図に表示できる写真がなくなった、公開中の地図型のポートフォリオは下書きに戻す
+   *
    * @param photoDetailModel {@link PhotoDetailModel}
+   * @param revertedPortfolios 下書きに戻したポートフォリオ（ポートフォリオ番号をキーとする）
    * @throws GalleryException 更新に失敗した場合
    */
-  private void updatePhoto(PhotoDetailModel photoDetailModel) throws GalleryException {
+  private void updatePhoto(
+      PhotoDetailModel photoDetailModel, Map<PortfolioNo, PortfolioModel> revertedPortfolios)
+      throws GalleryException {
     PhotoDetailModel existing =
         photoDetailRepository.getPhotoDetail(
             PhotoDetailSearchModel.builder()
@@ -561,8 +575,51 @@ public class PhotoServiceImpl implements PhotoService {
         Photo.forUpdate(
             photoDetailModel.toBuilder().imageFilePath(existing.getImageFilePath()).build());
     photoAggregateRepository.update(photo);
+    revertUnmappableMapPortfolios(photo.getAccountNo(), photo.getPhotoNo(), revertedPortfolios);
     applicationEventPublisher.publishEvent(
         new PhotoUpdatedEvent(photo.getAccountNo(), photo.getPhotoNo()));
+  }
+
+  /**
+   * 更新した写真を使用している公開中の地図型のポートフォリオのうち、地図に表示できる写真がなくなったものを下書きに戻す
+   *
+   * <p>写真の撮影場所の削除・位置情報の非公開化により、公開ページの地図にピンを1本も立てられなくなるため、公開時と同じ条件
+   * （地図に表示できる写真が1枚以上）で判定し直す。地図に表示できる写真が1枚でも残っていれば公開のままとする。
+   * 地図型以外・下書きのポートフォリオは撮影場所に左右されないため対象外。下書きに戻したものは{@code revertedPortfolios}に追加する
+   *
+   * @param accountNo 写真所有者のアカウント番号
+   * @param photoNo 更新した写真の写真番号
+   * @param revertedPortfolios 下書きに戻したポートフォリオ（ポートフォリオ番号をキーとする）
+   * @throws GalleryException ポートフォリオの更新に失敗した場合
+   */
+  private void revertUnmappableMapPortfolios(
+      AccountNo accountNo, PhotoNo photoNo, Map<PortfolioNo, PortfolioModel> revertedPortfolios)
+      throws GalleryException {
+    PortfolioDetailModelList portfolios =
+        portfolioMstRepository.getPortfolioDetailListByPhoto(accountNo, photoNo);
+    for (PortfolioDetailModel detail : portfolios) {
+      Portfolio portfolio = Portfolio.reconstruct(detail);
+      PortfolioTemplateEnum templateKbn = detail.getTemplateKbn();
+      if (!portfolio.isPublished()
+          || !portfolioTemplateSettingsPolicy.requiresMappablePhotoCount(templateKbn)) {
+        continue;
+      }
+      List<PhotoNo> photoNos =
+          detail.getPortfolioPhotoModelList().stream()
+              .map(PortfolioPhotoModel::getPhotoNo)
+              .toList();
+      MappablePhotoCount mappablePhotoCount =
+          new MappablePhotoCount(
+              portfolioMstRepository.countMappablePhotos(accountNo, PhotoNoList.of(photoNos)));
+      if (portfolioTemplateSettingsPolicy.isPublishableMappablePhotoCount(
+          templateKbn, mappablePhotoCount)) {
+        continue;
+      }
+
+      portfolio.revertToDraft();
+      portfolioAggregateRepository.updateStatus(portfolio);
+      revertedPortfolios.put(portfolio.getPortfolioNo(), toRevertedPortfolioModel(portfolio));
+    }
   }
 
   /**
@@ -636,21 +693,29 @@ public class PhotoServiceImpl implements PhotoService {
       portfolioAggregateRepository.update(portfolio);
 
       if (portfolio.isRevertedToDraft()) {
-        PortfolioDetailModel reverted = portfolio.getDetail();
-        revertedPortfolios.put(
-            portfolio.getPortfolioNo(),
-            PortfolioModel.builder()
-                .accountNo(portfolio.getAccountNo())
-                .portfolioNo(portfolio.getPortfolioNo())
-                .theme(reverted.getTheme())
-                .templateKbn(reverted.getTemplateKbn())
-                .statusKbn(reverted.getStatusKbn())
-                .photoCount(portfolio.getPhotoCount())
-                .createdAt(reverted.getCreatedAt())
-                .updatedAt(reverted.getUpdatedAt())
-                .build());
+        revertedPortfolios.put(portfolio.getPortfolioNo(), toRevertedPortfolioModel(portfolio));
       }
     }
+  }
+
+  /**
+   * 下書きに戻したポートフォリオを、画面への通知用の{@link PortfolioModel}に変換する
+   *
+   * @param portfolio 下書きに戻した{@link Portfolio}
+   * @return {@link PortfolioModel}
+   */
+  private PortfolioModel toRevertedPortfolioModel(Portfolio portfolio) {
+    PortfolioDetailModel reverted = portfolio.getDetail();
+    return PortfolioModel.builder()
+        .accountNo(portfolio.getAccountNo())
+        .portfolioNo(portfolio.getPortfolioNo())
+        .theme(reverted.getTheme())
+        .templateKbn(reverted.getTemplateKbn())
+        .statusKbn(reverted.getStatusKbn())
+        .photoCount(portfolio.getPhotoCount())
+        .createdAt(reverted.getCreatedAt())
+        .updatedAt(reverted.getUpdatedAt())
+        .build();
   }
 
   /**
