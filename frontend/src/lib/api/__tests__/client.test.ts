@@ -338,6 +338,39 @@ describe("api/client", () => {
       expect(String(fetchMock.mock.calls.at(-1)![0])).not.toContain("keyword");
     });
 
+    it("recordPortfolioView は閲覧記録APIへ referer を JSON で POST し、ログイン中はアクセストークンを付ける", async () => {
+      fetchMock.mockResolvedValueOnce(makeResponse(null, { status: 204 }));
+
+      await client.recordPortfolioView("owner1", 2, "https://example.com/");
+
+      const [url, init] = fetchMock.mock.calls.at(-1)!;
+      expect(String(url)).toMatch(/\/api\/v1\/accounts\/owner1\/portfolios\/2\/views$/);
+      expect(init?.method).toBe("POST");
+      expect(JSON.parse(init?.body as string)).toEqual({ referer: "https://example.com/" });
+      expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer token-1");
+    });
+
+    it("recordPortfolioView は上限を超える referer を切り詰め、空の referer は送らない", async () => {
+      fetchMock.mockResolvedValueOnce(makeResponse(null, { status: 204 }));
+      await client.recordPortfolioView("owner1", 2, `https://example.com/?q=${"a".repeat(4000)}`);
+      expect(JSON.parse(fetchMock.mock.calls.at(-1)![1]?.body as string).referer).toHaveLength(
+        REFERER_MAX_LENGTH
+      );
+
+      fetchMock.mockResolvedValueOnce(makeResponse(null, { status: 204 }));
+      await client.recordPortfolioView("owner1", 2, "");
+      expect(JSON.parse(fetchMock.mock.calls.at(-1)![1]?.body as string)).toEqual({});
+    });
+
+    it("recordPortfolioView は失敗時に ApiError を投げる", async () => {
+      fetchMock.mockResolvedValueOnce(makeResponse({ message: "x" }, { status: 500 }));
+
+      await expect(client.recordPortfolioView("owner1", 2)).rejects.toMatchObject({
+        name: "ApiError",
+        status: 500,
+      });
+    });
+
     it("savePortfolio はポートフォリオ番号の未指定時に POST、指定時に PUT で JSON を送る", async () => {
       const data = {
         theme: "日本の自然",

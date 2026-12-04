@@ -93,6 +93,12 @@ insert into photo.portfolio_photo values(DEFAULT, 2, 1, 1, 2, '2000-01-02 09:00:
 insert into photo.portfolio_tag_mst values(DEFAULT, 1, 1, 1, 1, '2000-01-01 09:00:00 Asia/Tokyo', '自然', 'nature');
 insert into photo.portfolio_tag_mst values(DEFAULT, 2, 1, 1, 2, '2000-01-02 09:00:00 Asia/Tokyo', '風景', 'landscape');
 
+-- photo.portfolio_view_log (photo.portfolio_mst を外部キーで参照する)
+-- account_no=1のポートフォリオをaccount_no=2が閲覧したログ（削除対象）、account_no=2のポートフォリオをaccount_no=1が閲覧したログ（匿名化対象）
+insert into photo.portfolio_view_log (portfolio_view_log_no, portfolio_account_no, portfolio_no, account_no, referer, ip_address, country, region, created_by, created_at) values (1, 1, 1, 2, 'https://example.com/', '198.51.100.2', 'JP', 'Tokyo', 1, '2024-01-01 00:00:00 Asia/Tokyo');
+insert into photo.portfolio_view_log (portfolio_view_log_no, portfolio_account_no, portfolio_no, account_no, referer, ip_address, country, region, created_by, created_at) values (2, 2, 1, 1, 'https://example.com/other', '198.51.100.9', 'JP', 'Osaka', 2, '2024-01-02 00:00:00 Asia/Tokyo');
+ALTER SEQUENCE photo.portfolio_view_log_portfolio_view_log_no_seq RESTART 3;
+
 -- photo.frame_template_mst (common.account を外部キーで参照する。account_no=1の額縁テンプレート2件、account_no=2の額縁テンプレート1件)
 insert into photo.frame_template_mst values(DEFAULT, 1, 1, 1, '2000-01-01 09:00:00 Asia/Tokyo', 1, '2000-01-01 09:00:00 Asia/Tokyo', '額縁11', '{}');
 insert into photo.frame_template_mst values(DEFAULT, 1, 2, 1, '2000-01-01 09:00:00 Asia/Tokyo', 1, '2000-01-01 09:00:00 Asia/Tokyo', '額縁12', '{}');

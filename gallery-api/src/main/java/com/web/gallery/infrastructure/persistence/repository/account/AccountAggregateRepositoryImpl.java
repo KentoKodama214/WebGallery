@@ -19,6 +19,7 @@ import com.web.gallery.infrastructure.persistence.entity.photo.PhotoViewLogCondi
 import com.web.gallery.infrastructure.persistence.entity.photo.PortfolioMstCondition;
 import com.web.gallery.infrastructure.persistence.entity.photo.PortfolioPhotoCondition;
 import com.web.gallery.infrastructure.persistence.entity.photo.PortfolioTagMstCondition;
+import com.web.gallery.infrastructure.persistence.entity.photo.PortfolioViewLogCondition;
 import com.web.gallery.infrastructure.persistence.mapper.account.AccountAuthorityMapper;
 import com.web.gallery.infrastructure.persistence.mapper.account.AccountMapper;
 import com.web.gallery.infrastructure.persistence.mapper.account.LoginHistoryMapper;
@@ -36,6 +37,7 @@ import com.web.gallery.infrastructure.persistence.mapper.photo.PhotoViewLogMappe
 import com.web.gallery.infrastructure.persistence.mapper.photo.PortfolioMstMapper;
 import com.web.gallery.infrastructure.persistence.mapper.photo.PortfolioPhotoMapper;
 import com.web.gallery.infrastructure.persistence.mapper.photo.PortfolioTagMstMapper;
+import com.web.gallery.infrastructure.persistence.mapper.photo.PortfolioViewLogMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
@@ -70,6 +72,7 @@ public class AccountAggregateRepositoryImpl implements AccountAggregateRepositor
   private final LoginHistoryMapper loginHistoryMapper;
   private final PhotoListFilterLogMapper photoListFilterLogMapper;
   private final PhotoViewLogMapper photoViewLogMapper;
+  private final PortfolioViewLogMapper portfolioViewLogMapper;
   private final PhotoModerationLogMapper photoModerationLogMapper;
   private final LocationMstMapper locationMstMapper;
   private final InquiryMstMapper inquiryMstMapper;
@@ -97,11 +100,12 @@ public class AccountAggregateRepositoryImpl implements AccountAggregateRepositor
     // 写真タグを削除
     photoTagMstMapper.delete(PhotoTagMstCondition.byAccountNo(accountNo));
 
-    // ポートフォリオ写真・ポートフォリオタグ・ポートフォリオを削除（ポートフォリオ写真は写真マスタを、
-    // ポートフォリオ写真・タグはポートフォリオを外部キー（ON DELETE RESTRICT）で参照するため、
+    // ポートフォリオ写真・ポートフォリオタグ・ポートフォリオ閲覧ログ・ポートフォリオを削除（ポートフォリオ写真は
+    // 写真マスタを、ポートフォリオ写真・タグ・閲覧ログはポートフォリオを外部キー（ON DELETE RESTRICT）で参照するため、
     // 写真マスタ・アカウントの物理削除に先立って子テーブルから順に実施）
     portfolioPhotoMapper.delete(PortfolioPhotoCondition.byAccountNo(accountNo));
     portfolioTagMstMapper.delete(PortfolioTagMstCondition.byAccountNo(accountNo));
+    portfolioViewLogMapper.delete(PortfolioViewLogCondition.byPortfolioAccountNo(accountNo));
     portfolioMstMapper.delete(PortfolioMstCondition.byAccountNo(accountNo));
 
     // 額縁テンプレートを削除（アカウントを外部キーで参照するため、アカウントの物理削除に先立って実施）
@@ -132,11 +136,12 @@ public class AccountAggregateRepositoryImpl implements AccountAggregateRepositor
     loginHistoryMapper.delete(LoginHistoryCondition.byAccountNo(accountNo));
     photoListFilterLogMapper.delete(PhotoListFilterLogCondition.byPhotoAccountNo(accountNo));
 
-    // 他人のギャラリーを閲覧した際に「閲覧者」として残したログを匿名化する。閲覧者のアカウント番号は
-    // 外部キーを持たない（未ログインを0で表すセンチネル値）ため放置しても削除は成功してしまい、
-    // 退会後もIPアドレス等が他人の写真のログとして残り続ける
+    // 他人のギャラリー・ポートフォリオを閲覧した際に「閲覧者」として残したログを匿名化する。閲覧者の
+    // アカウント番号は外部キーを持たない（未ログインを0で表すセンチネル値）ため放置しても削除は成功してしまい、
+    // 退会後もIPアドレス等が他人の写真・ポートフォリオのログとして残り続ける
     photoViewLogMapper.anonymizeViewer(accountNo);
     photoListFilterLogMapper.anonymizeViewer(accountNo);
+    portfolioViewLogMapper.anonymizeViewer(accountNo);
 
     // ロケーションマスタを削除（common.account への外部キーがON DELETE RESTRICTのため、
     // 残したままだとアカウント本体の物理削除が外部キー違反になる）

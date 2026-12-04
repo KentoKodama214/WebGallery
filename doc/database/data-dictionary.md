@@ -8,7 +8,7 @@
 |----|--------|--------|----------|-------------|----------|-------------|
 | 1 | account_id | アカウントID | varchar(20) | - | 8〜20文字の英数字。ログイン時に使用する一意の識別子 | account |
 | 2 | account_name | アカウント名 | varchar(50) | - | ユーザーの表示名 | account |
-| 3 | account_no | アカウント番号 | bigserial / bigint | (自動採番) / - | アカウントを一意に特定するための番号。accountテーブルではPK（自動採番）、他テーブルでは概ねFK。account_authorityではPK兼FK（accountと1対1）。ただしphoto_list_filter_log・photo_view_logのaccount_noは閲覧者のアカウント番号を表し、未ログインの場合は0（センチネル値のためFKなし） | account, account_authority, location_mst, refresh_token, photo_mst, photo_tag_mst, photo_favorite, login_history, photo_list_filter_log, photo_view_log, inquiry_mst, portfolio_mst, portfolio_photo, portfolio_tag_mst, frame_template_mst |
+| 3 | account_no | アカウント番号 | bigserial / bigint | (自動採番) / - | アカウントを一意に特定するための番号。accountテーブルではPK（自動採番）、他テーブルでは概ねFK。account_authorityではPK兼FK（accountと1対1）。ただしphoto_list_filter_log・photo_view_log・portfolio_view_logのaccount_noは閲覧者のアカウント番号を表し、未ログインの場合は0（センチネル値のためFKなし） | account, account_authority, location_mst, refresh_token, photo_mst, photo_tag_mst, photo_favorite, login_history, photo_list_filter_log, photo_view_log, portfolio_view_log, inquiry_mst, portfolio_mst, portfolio_photo, portfolio_tag_mst, frame_template_mst |
 | 4 | address | 住所 | text | '' | 撮影場所の住所 | location_mst |
 | 5 | admin_account_no | 管理者アカウント番号 | bigint | - | 返信した管理者のアカウント番号。common.account(account_no)へのFK。退会可否判定（管理者返信の存在確認）用インデックスあり。photo_moderation_logでは非公開・解除を操作した管理者のアカウント番号（管理者の退会を妨げないようFKなし） | inquiry_reply_mst, photo_moderation_log |
 | 6 | authority_kbn | 権限区分 | common.authority_enum | - | mini-user/normal-user/special-user/administratorの4段階。写真アップロード上限に影響 | account_authority |
@@ -16,9 +16,9 @@
 | 8 | birthplace_prefecture_kbn_code | 出身地都道府県区分コード | varchar(20) | 'none' | kbn_mstの都道府県区分コードを参照。未設定時は'none' | account |
 | 9 | body | 本文 | text | - | お問い合わせの本文、または返信の本文。空文字不可 | inquiry_mst, inquiry_reply_mst |
 | 10 | caption | キャプション | text | '""' | 写真の説明文 | photo_mst |
-| 11 | country | 国 | varchar(2) | '' | IPアドレスから解決したISO 3166-1 alpha-2コード。未解決時は空文字 | login_history, photo_list_filter_log, photo_view_log |
-| 12 | created_at | 作成日時 | timestamp with time zone | - / NOW() | レコード作成日時（タイムゾーン付き） | account, account_authority, kbn_mst, location_mst, refresh_token, photo_mst, photo_tag_mst, photo_favorite, login_history, photo_list_filter_log, photo_view_log, photo_moderation_log, inquiry_mst, inquiry_reply_mst, portfolio_mst, portfolio_photo, portfolio_tag_mst, frame_template_mst |
-| 13 | created_by | 作成者 | bigint（kbn_mstのみint） | - | レコードを作成したアカウント番号。システム側が作成した場合は'0'を入れる | account, account_authority, kbn_mst, location_mst, photo_mst, photo_tag_mst, photo_favorite, login_history, photo_list_filter_log, photo_view_log, photo_moderation_log, inquiry_mst, inquiry_reply_mst, portfolio_mst, portfolio_photo, portfolio_tag_mst, frame_template_mst |
+| 11 | country | 国 | varchar(2) | '' | IPアドレスから解決したISO 3166-1 alpha-2コード。未解決時は空文字 | login_history, photo_list_filter_log, photo_view_log, portfolio_view_log |
+| 12 | created_at | 作成日時 | timestamp with time zone | - / NOW() | レコード作成日時（タイムゾーン付き） | account, account_authority, kbn_mst, location_mst, refresh_token, photo_mst, photo_tag_mst, photo_favorite, login_history, photo_list_filter_log, photo_view_log, photo_moderation_log, inquiry_mst, inquiry_reply_mst, portfolio_mst, portfolio_photo, portfolio_tag_mst, portfolio_view_log, frame_template_mst |
+| 13 | created_by | 作成者 | bigint（kbn_mstのみint） | - | レコードを作成したアカウント番号。システム側が作成した場合は'0'を入れる | account, account_authority, kbn_mst, location_mst, photo_mst, photo_tag_mst, photo_favorite, login_history, photo_list_filter_log, photo_view_log, photo_moderation_log, inquiry_mst, inquiry_reply_mst, portfolio_mst, portfolio_photo, portfolio_tag_mst, portfolio_view_log, frame_template_mst |
 | 14 | description | 説明文 | text | '' | ポートフォリオの説明文 | portfolio_mst |
 | 15 | direction_kbn | 写真の向き | photo.direction_enum | 'none' | vertical（縦）/horizontal（横）/square（正方形）/none（未設定） | photo_mst, photo_list_filter_log |
 | 16 | display_name | 表示名 | text | - | 撮影場所の表示用名称。写真詳細等での表示に使用し、重複可（一意制約はmanagement_name側） | location_mst |
@@ -37,7 +37,7 @@
 | 29 | image_file_path | 画像ファイルパス | text | - | S3オブジェクトキー（サーバ生成の不透明値 `{アカウント番号}/{写真番号}-{ランダム}.{拡張子}`）。閲覧時はこのキーから署名付きURLを発行する | photo_mst |
 | 30 | inquiry_id | お問い合わせID | bigint | - | inquiry_mst(id)へのFK | inquiry_reply_mst |
 | 31 | inquiry_no | お問い合わせ番号 | bigint | - | アカウント単位のお問い合わせ連番。account_noとの複合UNIQUEを構成 | inquiry_mst |
-| 32 | ip_address | 送信元IPアドレス | varchar(45) | - | アクセス元のIPアドレス（IPv6を考慮した最大長） | login_history, photo_list_filter_log, photo_view_log |
+| 32 | ip_address | 送信元IPアドレス | varchar(45) | - | アクセス元のIPアドレス（IPv6を考慮した最大長） | login_history, photo_list_filter_log, photo_view_log, portfolio_view_log |
 | 33 | is_admin_locked | 管理者ロックフラグ | boolean | false | 管理者が強制ロックした場合にtrue。ログイン失敗回数による自動ロック解除の対象外 | account |
 | 34 | is_deleted | 削除フラグ | boolean | false | 論理削除フラグ。trueの場合は削除済み | account, location_mst, photo_mst |
 | 35 | is_favorite | お気に入り写真のみ絞り込みフラグ | boolean | - | 写真一覧の検索条件として「お気に入りのみ」が指定されたか | photo_list_filter_log |
@@ -73,31 +73,33 @@
 | 65 | photo_no | 写真番号 | bigint | - | アカウント単位の写真連番。account_noとの複合UNIQUEを構成。portfolio_photoではポートフォリオに設定した写真（photo_mst(account_no, photo_no)へのFK）。写真削除時の参照用に(account_no, photo_no)のインデックスあり | photo_mst, photo_tag_mst, photo_view_log, photo_moderation_log, portfolio_photo |
 | 66 | photo_settings | 写真設定 | jsonb | '{}' | テンプレート固有の写真単位の設定（JSON）。feature: theme/subTheme/description、grid・frame・album・map: なし（空） | portfolio_photo |
 | 67 | photo_view_log_no | 写真閲覧ログNo | bigserial | (自動採番) | 写真詳細閲覧ログのPK（自動採番） | photo_view_log |
-| 68 | portfolio_no | ポートフォリオ番号 | bigint | - | アカウント単位のポートフォリオ連番（登録済みの最大値+1で採番。ポートフォリオは物理削除するため、最大の番号を削除した後は同じ番号が再び使われる）。portfolio_mstではaccount_noとの複合UNIQUEを構成し、portfolio_photo・portfolio_tag_mstでは(account_no, portfolio_no)でportfolio_mstへのFK | portfolio_mst, portfolio_photo, portfolio_tag_mst |
-| 69 | reason | 理由 | varchar(500) | - | 管理者が写真を非公開・解除した理由。空文字不可。管理者のみが参照し、写真所有者には表示しない | photo_moderation_log |
-| 70 | referer | リファラ | varchar(2048) | '' | 遷移元URL（Refererヘッダー）。取得できない場合は空文字 | photo_list_filter_log, photo_view_log |
-| 71 | region | 地域 | varchar(100) | '' | IPアドレスから解決した都道府県等のサブディビジョン名。未解決時は空文字 | login_history, photo_list_filter_log, photo_view_log |
-| 72 | reply_no | 返信番号 | bigint | - | お問い合わせ単位の返信連番。inquiry_idとの複合UNIQUEを構成 | inquiry_reply_mst |
-| 73 | resident_prefecture_kbn_code | 居住地都道府県区分コード | varchar(20) | 'none' | kbn_mstの都道府県区分コードを参照。未設定時は'none' | account |
-| 74 | settings_version | 設定バージョン | int | 1 | template_settings・photo_settingsのJSON構造のバージョン | portfolio_mst |
-| 75 | sex_kbn | 性別区分 | common.sex_enum | 'none' | man（男性）/woman（女性）/none（未設定） | account |
-| 76 | shutter_speed | シャッタースピード | decimal(10,5) | - | EXIF情報から取得したシャッタースピード（秒単位） | photo_mst |
-| 77 | sort_by | 並び順 | photo.sort_photo_enum | - | photo_at（撮影日順）/favorite（お気に入り数順）/season（季節順） | photo_list_filter_log |
-| 78 | sort_order | 表示順 | int | - | 画面表示時のソート順序 | kbn_mst |
-| 79 | status_kbn | ステータス区分 / 公開状態区分 | common.inquiry_status_enum / photo.portfolio_status_enum | 'unreplied' / 'draft' | inquiry_mstではunreplied（未対応）/replied（回答済み）/withdrawn（取り下げ）。portfolio_mstではdraft（下書き）/published（公開）。公開ページは公開のポートフォリオのみ表示し、写真削除時は公開から下書きへ自動で戻す。(account_no, status_kbn)のインデックスあり | inquiry_mst, portfolio_mst |
-| 80 | subject | 件名 | varchar(100) | - | お問い合わせの件名。空文字不可 | inquiry_mst |
-| 81 | tag_english_name | タグ名（英語） | varchar(20) | '""' | 写真に付与するタグの英語名（任意入力） | photo_tag_mst, portfolio_tag_mst |
-| 82 | tag_japanese_name | タグ名（日本語） | varchar(20) | - | 写真に付与するタグの日本語名（必須入力） | photo_tag_mst, portfolio_tag_mst |
-| 83 | tag_list | タグリスト | varchar(500) | '' | 写真一覧の検索条件として指定されたタグの生文字列 | photo_list_filter_log |
-| 84 | tag_no | タグ番号 | bigint | - | 写真単位のタグ連番。account_no, photo_noとの複合UNIQUEを構成。portfolio_tag_mstではポートフォリオ単位のタグ連番で、account_no, portfolio_noとの複合UNIQUEを構成 | photo_tag_mst, portfolio_tag_mst |
-| 85 | template_kbn | テンプレート区分 | photo.portfolio_template_enum | - | feature（フィーチャー型）/grid（グリッド型）/frame（額縁型）/album（アルバム型）/map（地図型） | portfolio_mst |
-| 86 | template_name | テンプレート名 | varchar(50) | - | 額縁テンプレートの名前。空文字不可 | frame_template_mst |
-| 87 | template_settings | テンプレート設定 | jsonb | '{}' | テンプレート固有のポートフォリオ単位の設定（JSON）。feature: なし、grid: rows（各行のpatternにTWO_EQUAL（2枚均等）/THREE_EQUAL（3枚均等）/WIDE_NARROW（横長1枚+縦長1枚。縦長が右）/NARROW_WIDE（縦長1枚+横長1枚。縦長が左））、frame: frameTemplateNo（コピー元の額縁テンプレート番号）/frame（額縁定義のコピー。frame_template_mst.frame_definitionと同じ構造）/messages（メッセージ枠ごとの文面）、album: pageSize（全ページ共通のページのサイズ。width/height（mm））/pages（ページの一覧。最大100ページで、見開きの片面を1ページと数える。各ページはframeと同じくframeTemplateNo/frame/messagesを持つ）/cover（任意。表紙に適用した額縁。ページと同じ構造で、1つ目・2つ目のメッセージ枠には表示時にテーマ・説明文を入れるため、その文面は空で保存する。未設定の場合は写真なしの既定の表紙を表示する）/backCover（任意。裏表紙に適用した額縁。ページと同じ構造で、文面は入力したものを表示する。未設定の場合は写真なしの既定の裏表紙を表示する）。写真は表示順に表紙・先頭のページ・裏表紙の写真枠の順に当てはめ、表紙・ページ・裏表紙の写真枠の合計＝写真の枚数で公開可能、map: なし（空）。地図型は、撮影場所（緯度・経度）が登録され位置情報を公開している写真が1枚以上ある場合に公開可能 | portfolio_mst |
-| 88 | theme | テーマ | varchar(100) | - | ポートフォリオのテーマ。空文字不可 | portfolio_mst |
-| 89 | token_hash | トークンハッシュ | varchar(256) | - | リフレッシュトークンをSHA-256でハッシュ化した値。検索用インデックスあり | refresh_token |
-| 90 | token_id | トークンID | bigserial | (自動採番) | リフレッシュトークンのPK（自動採番） | refresh_token |
-| 91 | updated_at | 更新日時 | timestamp with time zone | - / NOW() | レコード最終更新日時（タイムゾーン付き） | account, account_authority, location_mst, refresh_token, photo_mst, inquiry_mst, portfolio_mst, frame_template_mst |
-| 92 | updated_by | 更新者 | bigint | - | レコードを最後に更新したアカウント番号。refresh_tokenでは自身のアカウント番号（本人のトークンのみ無効化操作が発生するため） | account, account_authority, location_mst, refresh_token, photo_mst, inquiry_mst, portfolio_mst, frame_template_mst |
+| 68 | portfolio_account_no | ポートフォリオアカウント番号 | bigint | - | 閲覧対象ポートフォリオの所有者アカウント番号。portfolio_noとの組でportfolio_mst(account_no, portfolio_no)へのFK | portfolio_view_log |
+| 69 | portfolio_no | ポートフォリオ番号 | bigint | - | アカウント単位のポートフォリオ連番（登録済みの最大値+1で採番。ポートフォリオは物理削除するため、最大の番号を削除した後は同じ番号が再び使われる）。portfolio_mstではaccount_noとの複合UNIQUEを構成し、portfolio_photo・portfolio_tag_mstでは(account_no, portfolio_no)でportfolio_mstへのFK | portfolio_mst, portfolio_photo, portfolio_tag_mst, portfolio_view_log |
+| 70 | portfolio_view_log_no | ポートフォリオ閲覧ログNo | bigserial | (自動採番) | ポートフォリオ閲覧ログのPK（自動採番） | portfolio_view_log |
+| 71 | reason | 理由 | varchar(500) | - | 管理者が写真を非公開・解除した理由。空文字不可。管理者のみが参照し、写真所有者には表示しない | photo_moderation_log |
+| 72 | referer | リファラ | varchar(2048) | '' | 遷移元URL（Refererヘッダー）。取得できない場合は空文字 | photo_list_filter_log, photo_view_log, portfolio_view_log |
+| 73 | region | 地域 | varchar(100) | '' | IPアドレスから解決した都道府県等のサブディビジョン名。未解決時は空文字 | login_history, photo_list_filter_log, photo_view_log, portfolio_view_log |
+| 74 | reply_no | 返信番号 | bigint | - | お問い合わせ単位の返信連番。inquiry_idとの複合UNIQUEを構成 | inquiry_reply_mst |
+| 75 | resident_prefecture_kbn_code | 居住地都道府県区分コード | varchar(20) | 'none' | kbn_mstの都道府県区分コードを参照。未設定時は'none' | account |
+| 76 | settings_version | 設定バージョン | int | 1 | template_settings・photo_settingsのJSON構造のバージョン | portfolio_mst |
+| 77 | sex_kbn | 性別区分 | common.sex_enum | 'none' | man（男性）/woman（女性）/none（未設定） | account |
+| 78 | shutter_speed | シャッタースピード | decimal(10,5) | - | EXIF情報から取得したシャッタースピード（秒単位） | photo_mst |
+| 79 | sort_by | 並び順 | photo.sort_photo_enum | - | photo_at（撮影日順）/favorite（お気に入り数順）/season（季節順） | photo_list_filter_log |
+| 80 | sort_order | 表示順 | int | - | 画面表示時のソート順序 | kbn_mst |
+| 81 | status_kbn | ステータス区分 / 公開状態区分 | common.inquiry_status_enum / photo.portfolio_status_enum | 'unreplied' / 'draft' | inquiry_mstではunreplied（未対応）/replied（回答済み）/withdrawn（取り下げ）。portfolio_mstではdraft（下書き）/published（公開）。公開ページは公開のポートフォリオのみ表示し、写真削除時は公開から下書きへ自動で戻す。(account_no, status_kbn)のインデックスあり | inquiry_mst, portfolio_mst |
+| 82 | subject | 件名 | varchar(100) | - | お問い合わせの件名。空文字不可 | inquiry_mst |
+| 83 | tag_english_name | タグ名（英語） | varchar(20) | '""' | 写真に付与するタグの英語名（任意入力） | photo_tag_mst, portfolio_tag_mst |
+| 84 | tag_japanese_name | タグ名（日本語） | varchar(20) | - | 写真に付与するタグの日本語名（必須入力） | photo_tag_mst, portfolio_tag_mst |
+| 85 | tag_list | タグリスト | varchar(500) | '' | 写真一覧の検索条件として指定されたタグの生文字列 | photo_list_filter_log |
+| 86 | tag_no | タグ番号 | bigint | - | 写真単位のタグ連番。account_no, photo_noとの複合UNIQUEを構成。portfolio_tag_mstではポートフォリオ単位のタグ連番で、account_no, portfolio_noとの複合UNIQUEを構成 | photo_tag_mst, portfolio_tag_mst |
+| 87 | template_kbn | テンプレート区分 | photo.portfolio_template_enum | - | feature（フィーチャー型）/grid（グリッド型）/frame（額縁型）/album（アルバム型）/map（地図型） | portfolio_mst |
+| 88 | template_name | テンプレート名 | varchar(50) | - | 額縁テンプレートの名前。空文字不可 | frame_template_mst |
+| 89 | template_settings | テンプレート設定 | jsonb | '{}' | テンプレート固有のポートフォリオ単位の設定（JSON）。feature: なし、grid: rows（各行のpatternにTWO_EQUAL（2枚均等）/THREE_EQUAL（3枚均等）/WIDE_NARROW（横長1枚+縦長1枚。縦長が右）/NARROW_WIDE（縦長1枚+横長1枚。縦長が左））、frame: frameTemplateNo（コピー元の額縁テンプレート番号）/frame（額縁定義のコピー。frame_template_mst.frame_definitionと同じ構造）/messages（メッセージ枠ごとの文面）、album: pageSize（全ページ共通のページのサイズ。width/height（mm））/pages（ページの一覧。最大100ページで、見開きの片面を1ページと数える。各ページはframeと同じくframeTemplateNo/frame/messagesを持つ）/cover（任意。表紙に適用した額縁。ページと同じ構造で、1つ目・2つ目のメッセージ枠には表示時にテーマ・説明文を入れるため、その文面は空で保存する。未設定の場合は写真なしの既定の表紙を表示する）/backCover（任意。裏表紙に適用した額縁。ページと同じ構造で、文面は入力したものを表示する。未設定の場合は写真なしの既定の裏表紙を表示する）。写真は表示順に表紙・先頭のページ・裏表紙の写真枠の順に当てはめ、表紙・ページ・裏表紙の写真枠の合計＝写真の枚数で公開可能、map: なし（空）。地図型は、撮影場所（緯度・経度）が登録され位置情報を公開している写真が1枚以上ある場合に公開可能 | portfolio_mst |
+| 90 | theme | テーマ | varchar(100) | - | ポートフォリオのテーマ。空文字不可 | portfolio_mst |
+| 91 | token_hash | トークンハッシュ | varchar(256) | - | リフレッシュトークンをSHA-256でハッシュ化した値。検索用インデックスあり | refresh_token |
+| 92 | token_id | トークンID | bigserial | (自動採番) | リフレッシュトークンのPK（自動採番） | refresh_token |
+| 93 | updated_at | 更新日時 | timestamp with time zone | - / NOW() | レコード最終更新日時（タイムゾーン付き） | account, account_authority, location_mst, refresh_token, photo_mst, inquiry_mst, portfolio_mst, frame_template_mst |
+| 94 | updated_by | 更新者 | bigint | - | レコードを最後に更新したアカウント番号。refresh_tokenでは自身のアカウント番号（本人のトークンのみ無効化操作が発生するため） | account, account_authority, location_mst, refresh_token, photo_mst, inquiry_mst, portfolio_mst, frame_template_mst |
 
 ## カスタム型辞書
 

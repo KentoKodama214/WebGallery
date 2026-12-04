@@ -276,6 +276,7 @@ jobs:
             "db/photo/portfolio_mst.sql"
             "db/photo/portfolio_photo.sql"
             "db/photo/portfolio_tag_mst.sql"
+            "db/photo/portfolio_view_log.sql"
             "db/photo/frame_template_mst.sql"
             "db/photo/portfolio_reader.sql"
           )
@@ -406,6 +407,7 @@ jobs:
             "db/photo/portfolio_mst.sql"
             "db/photo/portfolio_photo.sql"
             "db/photo/portfolio_tag_mst.sql"
+            "db/photo/portfolio_view_log.sql"
             "db/photo/frame_template_mst.sql"
             "db/photo/portfolio_reader.sql"
           )

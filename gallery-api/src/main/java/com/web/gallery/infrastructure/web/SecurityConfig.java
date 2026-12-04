@@ -198,6 +198,9 @@ public class SecurityConfig {
                 .permitAll()
                 .requestMatchers(HttpMethod.GET, ApiRoutes.API_PHOTO_DETAIL)
                 .permitAll()
+                // 公開ページでのポートフォリオ閲覧記録（POST）は未ログインでも利用できる
+                .requestMatchers(HttpMethod.POST, ApiRoutes.API_PORTFOLIO_VIEWS)
+                .permitAll()
                 // 都道府県一覧は公開
                 .requestMatchers(ApiRoutes.API_PREFECTURES)
                 .permitAll()

@@ -77,6 +77,9 @@ public final class ApiRoutes {
   /** ポートフォリオ表示順API（PUT=表示順で隣のポートフォリオと入れ替えて1つ上・下へ移動） */
   public static final String API_PORTFOLIO_DISPLAY_ORDER = API_PORTFOLIO_DETAIL + "/display-order";
 
+  /** ポートフォリオ閲覧記録API（POST=公開ページでの閲覧を記録。未ログインでも利用可） */
+  public static final String API_PORTFOLIO_VIEWS = API_PORTFOLIO_DETAIL + "/views";
+
   /** ポートフォリオ作成上限チェックAPI（GET=作成数の上限到達チェック） */
   public static final String API_PORTFOLIO_UPPER_LIMIT = API_PORTFOLIOS + "/upper-limit";
 

@@ -8,9 +8,13 @@ import com.web.gallery.application.model.photo.PortfolioListGetModel;
 import com.web.gallery.application.model.photo.PortfolioPhotoModel;
 import com.web.gallery.application.model.photo.PortfolioPhotoSearchModel;
 import com.web.gallery.application.model.photo.PortfolioTagModel;
+import com.web.gallery.application.model.photo.PortfolioViewModel;
 import com.web.gallery.domain.enumeration.MoveDirectionEnum;
 import com.web.gallery.domain.enumeration.PortfolioTemplateEnum;
+import com.web.gallery.domain.model.account.AccountId;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.common.IpAddress;
+import com.web.gallery.domain.model.common.Referer;
 import com.web.gallery.domain.model.photo.PhotoNo;
 import com.web.gallery.domain.model.photo.PortfolioDescription;
 import com.web.gallery.domain.model.photo.PortfolioNo;
@@ -24,6 +28,7 @@ import com.web.gallery.presentation.request.photo.PortfolioPhotoSaveRequest;
 import com.web.gallery.presentation.request.photo.PortfolioPhotoSearchRequest;
 import com.web.gallery.presentation.request.photo.PortfolioSaveRequest;
 import com.web.gallery.presentation.request.photo.PortfolioTagSaveRequest;
+import com.web.gallery.presentation.request.photo.PortfolioViewRequest;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -253,6 +258,49 @@ class PortfolioConverterTest {
       assertEquals(new AccountNo(1L), actual.getAccountNo());
       assertEquals(new PortfolioNo(2L), actual.getPortfolioNo());
       assertEquals(MoveDirectionEnum.DOWN, actual.getDirection());
+    }
+  }
+
+  @Nested
+  @Order(5)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class toPortfolioViewModel {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：全項目が設定されている場合、そのまま値が転写されること")
+    void toPortfolioViewModel_allFieldsSet() {
+      PortfolioViewRequest request = new PortfolioViewRequest();
+      request.setReferer("https://example.com/");
+
+      PortfolioViewModel actual =
+          portfolioConverter.toPortfolioViewModel(
+              request,
+              new AccountNo(3L),
+              new AccountId("aaaaaaaa"),
+              new PortfolioNo(2L),
+              new IpAddress("203.0.113.1"));
+
+      assertEquals(new AccountNo(3L), actual.getAccountNo());
+      assertEquals(new AccountId("aaaaaaaa"), actual.getPortfolioAccountId());
+      assertEquals(new PortfolioNo(2L), actual.getPortfolioNo());
+      assertEquals(new IpAddress("203.0.113.1"), actual.getIpAddress());
+      assertEquals(new Referer("https://example.com/"), actual.getReferer());
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("正常系：未ログイン・リファラ未指定の場合、閲覧者のアカウント番号はnull、リファラは空文字になること")
+    void toPortfolioViewModel_optionalFieldsNull() {
+      PortfolioViewModel actual =
+          portfolioConverter.toPortfolioViewModel(
+              new PortfolioViewRequest(),
+              null,
+              new AccountId("aaaaaaaa"),
+              new PortfolioNo(2L),
+              new IpAddress("203.0.113.1"));
+
+      assertNull(actual.getAccountNo());
+      assertEquals(new Referer(""), actual.getReferer());
     }
   }
 }

@@ -6,6 +6,7 @@ import { Footer } from "@/components/layout/Footer";
 import { renderPortfolioLayout } from "@/components/portfolio/templates/registry";
 import { getPublishedPortfolio } from "@/lib/portfolio-api/client";
 import { isValidAccountId } from "@/lib/validation";
+import { PortfolioViewRecorder } from "./PortfolioViewRecorder";
 
 interface PageProps {
   params: Promise<{ accountId: string; portfolioNo: string }>;
@@ -42,7 +43,7 @@ async function loadPortfolio(params: PageProps["params"]) {
   if (!portfolio) {
     notFound();
   }
-  return { accountId, portfolio };
+  return { accountId, portfolioNo: parsedPortfolioNo, portfolio };
 }
 
 /**
@@ -62,14 +63,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * レイアウトはテンプレート（`layout.__typename`）ごとのコンポーネントで描画する。
  * アルバム型はテーマ・説明文を表紙に載せるため、見出しのテーマ・説明文・タグを表示せず（テーマは読み上げ用にだけ残す）、
  * 見開きを大きく見せるよう表示領域を広げる。
+ * 閲覧の記録は、ログイン中の閲覧者を特定できるようブラウザから送る（`PortfolioViewRecorder`）。
  */
 export default async function PublicPortfolioPage({ params }: PageProps) {
-  const { accountId, portfolio } = await loadPortfolio(params);
+  const { accountId, portfolioNo, portfolio } = await loadPortfolio(params);
   const isAlbum = portfolio.layout.__typename === "AlbumLayout";
 
   return (
     <>
       <Header />
+      <PortfolioViewRecorder accountId={accountId} portfolioNo={portfolioNo} />
       <div className={`flex flex-col items-center ${isAlbum ? "py-6 px-4" : "py-12 px-4"}`}>
         <article className={`w-full flex flex-col ${isAlbum ? "max-w-[1600px] gap-4" : "max-w-[1100px] gap-10"}`}>
           <div className="flex flex-col gap-3">

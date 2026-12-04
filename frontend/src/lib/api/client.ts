@@ -1568,6 +1568,41 @@ export async function deletePortfolio(
 }
 
 /**
+ * 公開ページでのポートフォリオの閲覧を記録する（未ログインでも呼び出せる）
+ *
+ * ログイン中であればアクセストークンが付与され、バックエンドで閲覧者のアカウント番号も記録される。
+ * 下書き・存在しないポートフォリオ、所有者本人の閲覧の場合もバックエンドは記録せずに 204 を返す。
+ *
+ * @param accountId ポートフォリオ所有者のアカウントID
+ * @param portfolioNo ポートフォリオ番号
+ * @param referer 遷移元URL（`document.referrer`。2048文字を超える分は切り詰める）
+ * @param signal 中断用のシグナル
+ * @throws ApiError 記録に失敗した場合
+ */
+export async function recordPortfolioView(
+  accountId: string,
+  portfolioNo: number,
+  referer?: string,
+  signal?: AbortSignal
+): Promise<void> {
+  const response = await fetchWithAuth(
+    `/api/v1/accounts/${seg(accountId)}/portfolios/${seg(portfolioNo)}/views`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ referer: toRefererParam(referer) }),
+      signal,
+    }
+  );
+  if (!response.ok) {
+    throw new ApiError(
+      await readErrorMessage(response, "ポートフォリオの閲覧の記録に失敗しました"),
+      response.status
+    );
+  }
+}
+
+/**
  * ポートフォリオのテンプレート一覧を取得する
  */
 export async function getPortfolioTemplateList(): Promise<PortfolioTemplateList> {
