@@ -9,7 +9,13 @@ import {
 } from "@/lib/api/client";
 import { RankingBarChart } from "./RankingBarChart";
 import { BreakdownBarChart } from "./BreakdownBarChart";
-import { buildAccountBreakdowns, defaultPeriod, toCountryLabel } from "./viewStatistics";
+import {
+  buildAccountBreakdowns,
+  defaultPeriod,
+  toAccountPageUrl,
+  toCountryLabel,
+  toItemPageUrl,
+} from "./viewStatistics";
 
 /** 集計対象の選択肢 */
 const TARGETS: { value: ViewStatisticsTarget; label: string; itemName: string }[] = [
@@ -37,6 +43,8 @@ export function AdminViewStatistics() {
   const [appliedPeriod, setAppliedPeriod] = useState<Period>(periodInput);
   const [periodError, setPeriodError] = useState<string | null>(null);
   const [statistics, setStatistics] = useState<ViewStatisticsGetResponse | null>(null);
+  // 表示中の集計結果の集計対象（切り替え直後は再取得が終わるまで前の結果が残るため、リンク先はこちらから作る）
+  const [statisticsTarget, setStatisticsTarget] = useState<ViewStatisticsTarget>(target);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,6 +68,7 @@ export function AdminViewStatistics() {
         );
         if (cancelled) return;
         setStatistics(data);
+        setStatisticsTarget(target);
       } catch (err) {
         if (cancelled) return;
         setStatistics(null);
@@ -207,6 +216,7 @@ export function AdminViewStatistics() {
                 rows={statistics.itemRanking.map((item) => ({
                   key: `${item.accountNo}-${item.itemNo}`,
                   label: item.itemTitle || "（タイトルなし）",
+                  href: toItemPageUrl(statisticsTarget, item.accountId, item.itemNo),
                   subLabel: `${item.accountName} @${item.accountId}`,
                   value: item.viewCount,
                 }))}
@@ -221,6 +231,7 @@ export function AdminViewStatistics() {
                 rows={statistics.accountRanking.map((account) => ({
                   key: String(account.accountNo),
                   label: account.accountName,
+                  href: toAccountPageUrl(statisticsTarget, account.accountId),
                   subLabel: `@${account.accountId}`,
                   value: account.viewCount,
                 }))}

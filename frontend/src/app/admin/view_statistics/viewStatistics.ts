@@ -1,4 +1,4 @@
-import type { AccountViewCount, ItemViewCount } from "@/lib/api/client";
+import type { AccountViewCount, ItemViewCount, ViewStatisticsTarget } from "@/lib/api/client";
 
 /** 集計期間の初期値の日数（今日を含む直近30日） */
 export const DEFAULT_PERIOD_DAYS = 30;
@@ -54,6 +54,35 @@ export const toCountryLabel = (country: string): string => {
   }
   return name && name !== country ? `${name}（${country}）` : country;
 };
+
+/**
+ * 閲覧対象（写真詳細・ポートフォリオの公開ページ）のURLを返す
+ *
+ * @param target 集計対象
+ * @param accountId 閲覧対象の所有者のアカウントID
+ * @param itemNo 写真番号またはポートフォリオ番号
+ * @returns 写真詳細ページまたはポートフォリオ公開ページ（詳細）のURL
+ */
+export const toItemPageUrl = (
+  target: ViewStatisticsTarget,
+  accountId: string,
+  itemNo: number
+): string =>
+  target === "photos"
+    ? `/photo/${encodeURIComponent(accountId)}/photo_detail?photoNo=${itemNo}`
+    : `/portfolio/${encodeURIComponent(accountId)}/${itemNo}`;
+
+/**
+ * アカウントの一覧ページ（写真一覧・ポートフォリオ公開ページ）のURLを返す
+ *
+ * @param target 集計対象
+ * @param accountId アカウントID
+ * @returns 写真一覧ページまたはポートフォリオ公開ページ（一覧）のURL
+ */
+export const toAccountPageUrl = (target: ViewStatisticsTarget, accountId: string): string =>
+  target === "photos"
+    ? `/photo/${encodeURIComponent(accountId)}/photo_list`
+    : `/portfolio/${encodeURIComponent(accountId)}`;
 
 /** アカウントごとの閲覧対象別の閲覧数の内訳 */
 export interface AccountBreakdown {

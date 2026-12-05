@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { formatViewCount } from "./viewStatistics";
 
 /** 横棒グラフの1行分 */
@@ -6,6 +7,8 @@ export interface RankingBarRow {
   key: string;
   /** 項目名 */
   label: string;
+  /** 項目名から新しいタブで開くページのURL（任意。指定しない場合は項目名を文字だけで表示する） */
+  href?: string;
   /** 補足（所有者のアカウント等。任意） */
   subLabel?: string;
   /** 閲覧数 */
@@ -41,7 +44,19 @@ export function RankingBarChart({ title, rows, testId }: RankingBarChartProps) {
         >
           <div className="min-w-0 text-sm">
             <span className="text-gray-600 mr-1">{index + 1}.</span>
-            <span className="font-medium break-all">{row.label}</span>
+            {row.href ? (
+              <Link
+                href={row.href}
+                target="_blank"
+                rel="noopener"
+                aria-label={`${row.label}（新しいタブで開く）`}
+                className="font-medium break-all text-blue-700 hover:underline"
+              >
+                {row.label}
+              </Link>
+            ) : (
+              <span className="font-medium break-all">{row.label}</span>
+            )}
             {row.subLabel && (
               <span className="block text-xs text-gray-600 truncate">{row.subLabel}</span>
             )}

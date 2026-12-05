@@ -124,6 +124,10 @@ graph TD
     INQUIRY_DETAIL -->|← back| INQUIRY_LIST
     ADMIN_INQUIRY -->|件名選択| ADMIN_INQUIRY_DETAIL
     ADMIN_INQUIRY_DETAIL -->|← back| ADMIN_INQUIRY
+    ADMIN_VIEW_STATISTICS -->|写真ごとの閲覧数のテーマ（別タブ）| PHOTO_DETAIL
+    ADMIN_VIEW_STATISTICS -->|写真詳細のアカウントごとの閲覧数のアカウント名（別タブ）| PHOTO_LIST
+    ADMIN_VIEW_STATISTICS -->|ポートフォリオごとの閲覧数のテーマ（別タブ）| PORTFOLIO_PUBLIC_DETAIL
+    ADMIN_VIEW_STATISTICS -->|ポートフォリオのアカウントごとの閲覧数のアカウント名（別タブ）| PORTFOLIO_PUBLIC_LIST
 
     REGISTER -->|登録失敗| REGISTER
     ACCOUNT_SETTING -->|更新失敗| ACCOUNT_SETTING
@@ -560,7 +564,16 @@ sequenceDiagram
         Statistics->>API: GET /api/v1/admin/view-statistics/{photos|portfolios}?fromDate=&toDate=
         API-->>Statistics: 集計結果を返却
     end
+    opt 閲覧対象・アカウントを開く（別タブ）
+        Admin->>Statistics: 写真・ポートフォリオごとの閲覧数のテーマを選択
+        Statistics-->>Admin: 写真詳細／ポートフォリオ公開ページ（詳細）を別タブで開く
+        Admin->>Statistics: アカウントごとの閲覧数のアカウント名を選択
+        Statistics-->>Admin: 写真一覧／ポートフォリオ公開ページ（一覧）を別タブで開く
+    end
 ```
+
+管理者が別タブで写真詳細・ポートフォリオ公開ページを開くと、所有者本人ではないため通常の閲覧と同様に閲覧ログが記録される。
+また、論理削除済みの写真や下書きに戻したポートフォリオは集計には残るが、リンク先は「見つかりません」の表示になる。
 
 ---
 
@@ -816,6 +829,10 @@ sequenceDiagram
 | 集計対象（写真詳細・ポートフォリオ）の切り替え | 同画面（グラフ更新） | AJAX |
 | 期間を入力して「集計」 → 成功 | 同画面（グラフ更新） | AJAX |
 | 期間を入力して「集計」 → 開始日が終了日より後 | 同画面（エラー表示） | 画面内表示 |
+| 写真詳細：写真ごとの閲覧数のテーマ選択 | `/photo/{photoAccountId}/photo_detail?photoNo=`（別タブ） | リンク |
+| 写真詳細：アカウントごとの閲覧数のアカウント名選択 | `/photo/{photoAccountId}/photo_list`（別タブ） | リンク |
+| ポートフォリオ：ポートフォリオごとの閲覧数のテーマ選択 | `/portfolio/{accountId}/{portfolioNo}`（別タブ） | リンク |
+| ポートフォリオ：アカウントごとの閲覧数のアカウント名選択 | `/portfolio/{accountId}`（別タブ） | リンク |
 
 ---
 

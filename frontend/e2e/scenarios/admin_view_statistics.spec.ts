@@ -76,6 +76,28 @@ test.describe("管理者用アクセス解析", () => {
           .first();
         await expect(breakdownRow).toContainText(title);
       });
+
+      await test.step("写真のテーマから写真詳細ページを、アカウント名から写真一覧ページを新しいタブで開ける", async () => {
+        const itemRow = adminPage.getByTestId("item-ranking").getByRole("listitem").filter({ hasText: title });
+        const [detailPage] = await Promise.all([
+          adminPage.context().waitForEvent("page"),
+          itemRow.getByRole("link", { name: `${title}（新しいタブで開く）` }).click(),
+        ]);
+        await expect(detailPage).toHaveURL(new RegExp(`/photo/${ownerId}/photo_detail\\?photoNo=1$`));
+        await expect(detailPage.getByText(title).first()).toBeVisible({ timeout: 10000 });
+        await detailPage.close();
+
+        const accountRow = adminPage
+          .getByTestId("account-ranking")
+          .getByRole("listitem")
+          .filter({ hasText: `@${ownerId}` });
+        const [listPage] = await Promise.all([
+          adminPage.context().waitForEvent("page"),
+          accountRow.getByRole("link", { name: /（新しいタブで開く）$/ }).click(),
+        ]);
+        await expect(listPage).toHaveURL(new RegExp(`/photo/${ownerId}/photo_list$`));
+        await listPage.close();
+      });
     } finally {
       await ownerContext.close();
       await anonymousContext.close();

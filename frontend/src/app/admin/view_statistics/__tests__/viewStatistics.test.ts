@@ -2,7 +2,9 @@ import {
   buildAccountBreakdowns,
   defaultPeriod,
   formatViewCount,
+  toAccountPageUrl,
   toCountryLabel,
+  toItemPageUrl,
   toJstDateString,
 } from "../viewStatistics";
 
@@ -51,6 +53,26 @@ describe("viewStatistics", () => {
 
     it("国名に変換できないコードは、国コードのまま表示すること", () => {
       expect(toCountryLabel("1")).toBe("1");
+    });
+  });
+
+  describe("toItemPageUrl", () => {
+    it("写真詳細の場合、写真詳細ページのURLを返すこと", () => {
+      expect(toItemPageUrl("photos", "user0001", 3)).toBe("/photo/user0001/photo_detail?photoNo=3");
+    });
+
+    it("ポートフォリオの場合、ポートフォリオ公開ページ（詳細）のURLを返すこと", () => {
+      expect(toItemPageUrl("portfolios", "user0001", 2)).toBe("/portfolio/user0001/2");
+    });
+  });
+
+  describe("toAccountPageUrl", () => {
+    it("写真詳細の場合、写真一覧ページのURLを返すこと", () => {
+      expect(toAccountPageUrl("photos", "user0001")).toBe("/photo/user0001/photo_list");
+    });
+
+    it("ポートフォリオの場合、ポートフォリオ公開ページ（一覧）のURLを返すこと", () => {
+      expect(toAccountPageUrl("portfolios", "user0001")).toBe("/portfolio/user0001");
     });
   });
 

@@ -153,6 +153,61 @@ describe("AdminViewStatistics", () => {
     expect(screen.getAllByText("期間内の閲覧はありません。")).toHaveLength(4);
   });
 
+  it("写真詳細の場合、写真のテーマから写真詳細ページを、アカウント名から写真一覧ページを新しいタブで開くこと", async () => {
+    mockGetAdminViewStatistics.mockResolvedValue(photoStatistics);
+
+    render(<AdminViewStatistics />);
+    const itemRanking = await screen.findByTestId("item-ranking");
+
+    const itemLink = within(itemRanking).getByRole("link", { name: "夕焼け（新しいタブで開く）" });
+    expect(itemLink).toHaveAttribute("href", "/photo/user0001/photo_detail?photoNo=3");
+    expect(itemLink).toHaveAttribute("target", "_blank");
+    expect(itemLink).toHaveAttribute("rel", "noopener");
+
+    const accountLink = within(screen.getByTestId("account-ranking")).getByRole("link", {
+      name: "ユーザー1（新しいタブで開く）",
+    });
+    expect(accountLink).toHaveAttribute("href", "/photo/user0001/photo_list");
+    expect(accountLink).toHaveAttribute("target", "_blank");
+
+    // 国名はリンクにしない
+    expect(within(screen.getByTestId("country-ranking")).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("ポートフォリオの場合、テーマから公開ページ（詳細）を、アカウント名から公開ページ（一覧）を新しいタブで開くこと", async () => {
+    mockGetAdminViewStatistics.mockResolvedValueOnce(emptyStatistics);
+    mockGetAdminViewStatistics.mockResolvedValueOnce(photoStatistics);
+
+    render(<AdminViewStatistics />);
+    await waitFor(() => expect(mockGetAdminViewStatistics).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: "ポートフォリオ" }));
+
+    const itemRanking = await screen.findByTestId("item-ranking");
+    const itemLink = within(itemRanking).getByRole("link", { name: "夕焼け（新しいタブで開く）" });
+    expect(itemLink).toHaveAttribute("href", "/portfolio/user0001/3");
+    expect(itemLink).toHaveAttribute("target", "_blank");
+
+    const accountLink = within(screen.getByTestId("account-ranking")).getByRole("link", {
+      name: "ユーザー1（新しいタブで開く）",
+    });
+    expect(accountLink).toHaveAttribute("href", "/portfolio/user0001");
+    expect(accountLink).toHaveAttribute("target", "_blank");
+  });
+
+  it("集計対象を切り替えた直後は、再取得が終わるまで表示中の集計結果に合わせたリンク先のままにすること", async () => {
+    mockGetAdminViewStatistics.mockResolvedValueOnce(photoStatistics);
+    mockGetAdminViewStatistics.mockReturnValueOnce(new Promise(() => {}));
+
+    render(<AdminViewStatistics />);
+    const itemRanking = await screen.findByTestId("item-ranking");
+    fireEvent.click(screen.getByRole("button", { name: "ポートフォリオ" }));
+    await waitFor(() => expect(mockGetAdminViewStatistics).toHaveBeenCalledTimes(2));
+
+    expect(
+      within(itemRanking).getByRole("link", { name: "夕焼け（新しいタブで開く）" })
+    ).toHaveAttribute("href", "/photo/user0001/photo_detail?photoNo=3");
+  });
+
   it("期間を変更して「集計」を押した場合、その期間で取得し直すこと", async () => {
     mockGetAdminViewStatistics.mockResolvedValue(emptyStatistics);
 
