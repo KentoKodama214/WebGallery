@@ -67,7 +67,8 @@ docker compose --profile docs run --rm schemaspy
 | 19 | photo | portfolio_mst | ポートフォリオマスタ |
 | 20 | photo | portfolio_photo | ポートフォリオ写真 |
 | 21 | photo | portfolio_tag_mst | ポートフォリオタグマスタ |
-| 22 | photo | frame_template_mst | 額縁テンプレートマスタ |
+| 22 | photo | portfolio_view_log | ポートフォリオ閲覧ログ |
+| 23 | photo | frame_template_mst | 額縁テンプレートマスタ |
 
 ## DB初期化
 
@@ -96,5 +97,6 @@ docker compose --profile docs run --rm schemaspy
 21. `photo/portfolio_mst.sql` - ポートフォリオマスタテーブル
 22. `photo/portfolio_photo.sql` - ポートフォリオ写真テーブル
 23. `photo/portfolio_tag_mst.sql` - ポートフォリオタグマスタテーブル
-24. `photo/frame_template_mst.sql` - 額縁テンプレートマスタテーブル
-25. `photo/portfolio_reader.sql` - portfolio-api 用の読み取り専用ロール `portfolio_reader`（表示に必要なテーブル・列の SELECT のみを付与）と、地図型で表示する撮影場所のビュー `photo.portfolio_photo_location`（位置情報を公開している、公開中の地図型のポートフォリオに設定された写真の緯度・経度・表示名だけを返す）
+24. `photo/portfolio_view_log.sql` - ポートフォリオ閲覧ログテーブル
+25. `photo/frame_template_mst.sql` - 額縁テンプレートマスタテーブル
+26. `photo/portfolio_reader.sql` - portfolio-api 用の読み取り専用ロール `portfolio_reader`（表示に必要なテーブル・列の SELECT のみを付与）と、地図型で表示する撮影場所のビュー `photo.portfolio_photo_location`（位置情報を公開している、公開中の地図型のポートフォリオに設定された写真の緯度・経度・表示名だけを返す）

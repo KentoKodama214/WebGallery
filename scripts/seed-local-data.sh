@@ -4,7 +4,7 @@
 # 【注意】実行するとローカルDB・MinIOのアカウント関連データを完全にリセットする
 #   - account、account_authority、location_mst、refresh_token、login_history、
 #     photo_mst、photo_tag_mst、photo_favorite、photo_view_log、photo_moderation_log、photo_list_filter_log、
-#     portfolio_mst、portfolio_photo、portfolio_tag_mst、frame_template_mst、inquiry_mst、inquiry_reply_mst を全件削除
+#     portfolio_mst、portfolio_photo、portfolio_tag_mst、portfolio_view_log、frame_template_mst、inquiry_mst、inquiry_reply_mst を全件削除
 #   - MinIO（web-gallery-local バケット）内の画像ファイルも全件削除
 # その上で、画面の全パターンを手動でのデータ追加なしに確認できるよう、以下を新規作成する
 #   - アカウント25件（権限4種、ロック状態・退会済み、一覧のページング用のダミー）
@@ -12,6 +12,7 @@
 #   - localuser01・04・05 のポートフォリオ（フィーチャー型/グリッド型/額縁型 × 公開/下書き、アルバム型（公開）、地図型（公開）、公開不可の状態、上限値の文字列・タグ、一覧のページング等）
 #   - localuser01 の額縁テンプレート（サイズ・写真枠の数と傾き・メッセージ枠の有無が異なる3種類）
 #   - localuser01・04・05 のお問い合わせと管理者（localuser03）の返信（未対応/回答済み（既読・未読）/取り下げ、複数返信、上限値の文字列等）
+#   - 写真詳細・ポートフォリオの閲覧ログ（過去90日間。管理者用アクセス解析の確認用）
 #   - ダミー画像（ImageMagickで生成）をMinIOへアップロード
 set -euo pipefail
 
@@ -65,6 +66,7 @@ docker exec -i "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP
 TRUNCATE TABLE
   common.inquiry_reply_mst,
   common.inquiry_mst,
+  photo.portfolio_view_log,
   photo.portfolio_tag_mst,
   photo.portfolio_photo,
   photo.portfolio_mst,
@@ -595,6 +597,73 @@ VALUES (:q5_1_id, 1, :u3_account_no, :u3_account_no, now() - interval '13 days',
 INSERT INTO common.inquiry_mst (account_no, inquiry_no, created_by, created_at, updated_by, updated_at, subject, body, status_kbn, is_read_by_user)
 VALUES (:u5_account_no, 2, :u5_account_no, now() - interval '30 minutes', :u5_account_no, now() - interval '30 minutes', '新しいテンプレートの追加予定', 'ポートフォリオのテンプレートを追加する予定はありますか？', 'unreplied', true);
 SQL
+
+  # --- 閲覧ログ（管理者用アクセス解析の確認用） ------------------------------------
+  # 写真は全件（論理削除済みを含む）、ポートフォリオは公開中のもののみを対象に、過去90日間（直近ほど多め）の閲覧を生成する
+  # 対象ごとの閲覧数は1〜80件でばらつかせ、ランキングの順位とアカウント内の上位5件＋「その他」を確認できるようにする
+  # 閲覧者は半数を未ログイン（0）、残りを localuser01〜25 とし、アプリと同じく所有者本人の閲覧は含めない（未ログインに置き換える）
+  # 国は日本を中心に9か国＋未解決（空文字）。setseed で乱数を固定し、実行のたびに同じ件数の分布になるようにする
+  cat <<'SQL'
+SELECT setseed(0.214);
+WITH targets AS (
+  SELECT account_no, photo_no, (1 + floor(power(random(), 2) * 80))::int AS view_count
+  FROM photo.photo_mst
+  ORDER BY account_no, photo_no
+), logs AS (
+  SELECT t.account_no, t.photo_no, random() AS r_viewer, random() AS r_country, random() AS r_region, random() AS r_day, random() AS r_referer
+  FROM targets t, generate_series(1, t.view_count)
+), resolved AS (
+  SELECT account_no, photo_no, r_region, r_day, r_referer,
+    CASE WHEN r_viewer < 0.5 THEN 0 ELSE 1 + floor((r_viewer - 0.5) * 2 * 25)::bigint END AS viewer,
+    CASE
+      WHEN r_country < 0.55 THEN 'JP' WHEN r_country < 0.67 THEN 'US' WHEN r_country < 0.75 THEN 'KR'
+      WHEN r_country < 0.82 THEN 'TW' WHEN r_country < 0.87 THEN 'FR' WHEN r_country < 0.91 THEN 'GB'
+      WHEN r_country < 0.94 THEN 'DE' WHEN r_country < 0.96 THEN 'CN' WHEN r_country < 0.98 THEN 'AU'
+      ELSE ''
+    END AS country
+  FROM logs
+)
+INSERT INTO photo.photo_view_log (photo_account_no, photo_no, account_no, referer, ip_address, country, region, created_by, created_at)
+SELECT account_no, photo_no,
+  CASE WHEN viewer = account_no THEN 0 ELSE viewer END,
+  CASE WHEN r_referer < 0.4 THEN '' WHEN r_referer < 0.8 THEN 'http://localhost:3000/' ELSE 'https://www.google.com/' END,
+  '203.0.113.' || (1 + floor(r_referer * 254))::int,
+  country,
+  CASE WHEN country = 'JP' THEN (ARRAY['Tokyo', 'Osaka', 'Hokkaido', 'Kanagawa', 'Fukuoka'])[1 + floor(r_region * 5)::int] ELSE '' END,
+  account_no,
+  now() - power(r_day, 1.5) * interval '90 days'
+FROM resolved;
+
+WITH targets AS (
+  SELECT account_no, portfolio_no, (1 + floor(power(random(), 2) * 80))::int AS view_count
+  FROM photo.portfolio_mst
+  WHERE status_kbn = 'published'
+  ORDER BY account_no, portfolio_no
+), logs AS (
+  SELECT t.account_no, t.portfolio_no, random() AS r_viewer, random() AS r_country, random() AS r_region, random() AS r_day, random() AS r_referer
+  FROM targets t, generate_series(1, t.view_count)
+), resolved AS (
+  SELECT account_no, portfolio_no, r_region, r_day, r_referer,
+    CASE WHEN r_viewer < 0.5 THEN 0 ELSE 1 + floor((r_viewer - 0.5) * 2 * 25)::bigint END AS viewer,
+    CASE
+      WHEN r_country < 0.55 THEN 'JP' WHEN r_country < 0.67 THEN 'US' WHEN r_country < 0.75 THEN 'KR'
+      WHEN r_country < 0.82 THEN 'TW' WHEN r_country < 0.87 THEN 'FR' WHEN r_country < 0.91 THEN 'GB'
+      WHEN r_country < 0.94 THEN 'DE' WHEN r_country < 0.96 THEN 'CN' WHEN r_country < 0.98 THEN 'AU'
+      ELSE ''
+    END AS country
+  FROM logs
+)
+INSERT INTO photo.portfolio_view_log (portfolio_account_no, portfolio_no, account_no, referer, ip_address, country, region, created_by, created_at)
+SELECT account_no, portfolio_no,
+  CASE WHEN viewer = account_no THEN 0 ELSE viewer END,
+  CASE WHEN r_referer < 0.4 THEN '' WHEN r_referer < 0.8 THEN 'http://localhost:3000/' ELSE 'https://www.google.com/' END,
+  '198.51.100.' || (1 + floor(r_referer * 254))::int,
+  country,
+  CASE WHEN country = 'JP' THEN (ARRAY['Tokyo', 'Osaka', 'Hokkaido', 'Kanagawa', 'Fukuoka'])[1 + floor(r_region * 5)::int] ELSE '' END,
+  account_no,
+  now() - power(r_day, 1.5) * interval '90 days'
+FROM resolved;
+SQL
 } > "$SQL_FILE"
 
 echo "データベースへ投入します"
@@ -645,7 +714,7 @@ cat <<MSG
 アカウント:
   localuser01 normal-user    写真26枚（＋論理削除済み1枚）・ポートフォリオ11件（うち額縁型3件・地図型1件）・額縁テンプレート3件・お問い合わせ22件
   localuser02 mini-user      データなし（空の一覧表示の確認用）
-  localuser03 administrator  お問い合わせへの返信者（返信が残るため退会不可）
+  localuser03 administrator  お問い合わせへの返信者（返信が残るため退会不可）・アクセス解析（過去90日間の閲覧ログあり）
   localuser04 mini-user      写真10枚・ポートフォリオ3件（いずれも作成数上限に到達）・お問い合わせ3件
   localuser05 special-user   写真5枚・ポートフォリオ22件（公開ページのページング確認用）・お問い合わせ2件（作成数上限なし）
   localuser06 normal-user    ログイン失敗回数によりロック中

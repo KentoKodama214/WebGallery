@@ -27,6 +27,7 @@ import com.web.gallery.infrastructure.persistence.entity.photo.PhotoViewLogCondi
 import com.web.gallery.infrastructure.persistence.entity.photo.PortfolioMstCondition;
 import com.web.gallery.infrastructure.persistence.entity.photo.PortfolioPhotoCondition;
 import com.web.gallery.infrastructure.persistence.entity.photo.PortfolioTagMstCondition;
+import com.web.gallery.infrastructure.persistence.entity.photo.PortfolioViewLogCondition;
 import com.web.gallery.infrastructure.persistence.mapper.account.AccountAuthorityMapper;
 import com.web.gallery.infrastructure.persistence.mapper.account.AccountMapper;
 import com.web.gallery.infrastructure.persistence.mapper.account.LoginHistoryMapper;
@@ -48,6 +49,7 @@ import com.web.gallery.infrastructure.persistence.mapper.photo.PhotoViewLogMappe
 import com.web.gallery.infrastructure.persistence.mapper.photo.PortfolioMstMapper;
 import com.web.gallery.infrastructure.persistence.mapper.photo.PortfolioPhotoMapper;
 import com.web.gallery.infrastructure.persistence.mapper.photo.PortfolioTagMstMapper;
+import com.web.gallery.infrastructure.persistence.mapper.photo.PortfolioViewLogMapper;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
@@ -109,6 +111,8 @@ public class AccountAggregateRepositoryImplTest {
 
   @Mock private PortfolioTagMstMapper portfolioTagMstMapper;
 
+  @Mock private PortfolioViewLogMapper portfolioViewLogMapper;
+
   @Nested
   @Order(1)
   @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -153,6 +157,12 @@ public class AccountAggregateRepositoryImplTest {
       verify(portfolioTagMstMapper).delete(portfolioTagConditionCaptor.capture());
       assertEquals(1L, portfolioTagConditionCaptor.getValue().getAccountNo());
       assertNull(portfolioTagConditionCaptor.getValue().getPortfolioNo());
+
+      ArgumentCaptor<PortfolioViewLogCondition> portfolioViewLogConditionCaptor =
+          ArgumentCaptor.forClass(PortfolioViewLogCondition.class);
+      verify(portfolioViewLogMapper).delete(portfolioViewLogConditionCaptor.capture());
+      assertEquals(1L, portfolioViewLogConditionCaptor.getValue().getPortfolioAccountNo());
+      assertNull(portfolioViewLogConditionCaptor.getValue().getPortfolioNo());
 
       // 論理削除済みのポートフォリオも含めて物理削除する（削除フラグを条件に含めない）
       ArgumentCaptor<PortfolioMstCondition> portfolioMstConditionCaptor =
@@ -215,6 +225,7 @@ public class AccountAggregateRepositoryImplTest {
       // 「閲覧者」として残したログ（外部キーを持たないためFK違反にならず放置されうる）は匿名化する
       verify(photoViewLogMapper).anonymizeViewer(1L);
       verify(photoListFilterLogMapper).anonymizeViewer(1L);
+      verify(portfolioViewLogMapper).anonymizeViewer(1L);
 
       ArgumentCaptor<LocationMstCondition> locationMstConditionCaptor =
           ArgumentCaptor.forClass(LocationMstCondition.class);
@@ -263,7 +274,7 @@ public class AccountAggregateRepositoryImplTest {
     @Test
     @Order(3)
     @DisplayName(
-        "正常系：外部キー制約上必要な順序（お気に入り→タグ→ポートフォリオ写真→ポートフォリオタグ→ポートフォリオ→額縁テンプレート→閲覧ログ→モデレーションログ→写真マスタ→トークン→ログイン履歴/絞込ログ→ロケーション→お問い合わせ返信→お問い合わせ→権限→アカウント本体）で削除すること")
+        "正常系：外部キー制約上必要な順序（お気に入り→タグ→ポートフォリオ写真→ポートフォリオタグ→ポートフォリオ閲覧ログ→ポートフォリオ→額縁テンプレート→閲覧ログ→モデレーションログ→写真マスタ→トークン→ログイン履歴/絞込ログ→ロケーション→お問い合わせ返信→お問い合わせ→権限→アカウント本体）で削除すること")
     void delete_order() {
       doReturn(List.of()).when(photoMstMapper).deletePhotosByAccountNo(1L);
 
@@ -276,6 +287,7 @@ public class AccountAggregateRepositoryImplTest {
               photoTagMstMapper,
               portfolioPhotoMapper,
               portfolioTagMstMapper,
+              portfolioViewLogMapper,
               portfolioMstMapper,
               frameTemplateMstMapper,
               photoViewLogMapper,
@@ -301,6 +313,8 @@ public class AccountAggregateRepositoryImplTest {
       inOrder.verify(portfolioPhotoMapper).delete(any(PortfolioPhotoCondition.class));
       // ポートフォリオタグを削除（ポートフォリオを外部キーで参照するため、ポートフォリオに先立って実施）
       inOrder.verify(portfolioTagMstMapper).delete(any(PortfolioTagMstCondition.class));
+      // ポートフォリオ閲覧ログを削除（ポートフォリオを外部キーで参照するため、ポートフォリオに先立って実施）
+      inOrder.verify(portfolioViewLogMapper).delete(any(PortfolioViewLogCondition.class));
       // ポートフォリオを物理削除（アカウントの物理削除に先立って実施）
       inOrder.verify(portfolioMstMapper).delete(any(PortfolioMstCondition.class));
       // 額縁テンプレートを物理削除（アカウントを外部キーで参照するため、アカウントの物理削除に先立って実施）

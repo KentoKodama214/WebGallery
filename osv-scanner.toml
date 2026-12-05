@@ -81,3 +81,18 @@ reason = "修正版はglob 14.0.6以降（新メジャー）のみで、jest 30.
 id = "GHSA-g3hv-75wg-m249"
 ignoreUntil = 2026-12-31
 reason = "修正版はminimatch 11（新メジャー、デフォルトエクスポート廃止）のみで、eslint 10.14.0・test-exclude 8.0.0（いずれも最新）がminimatch ^10を要求。ESLint・Jest実行時のみ利用するdevDependencyで、globパターンは外部入力を受けないため影響なし。"
+
+# minimatch（テスト実行時のみ利用するdevDependency）
+#   minimatch.escape()が先頭の!・#や、ブレース展開と組み合わせた\\をエスケープしきれず、
+#   リテラルとして扱うはずの入力が否定・コメント・ワイルドカードとして解釈される（7.4.0〜11.0.7）。
+#   依存チェーン：jest / ts-jest → @jest/reporters・jest-config・jest-runtime → glob@13.0.6 → minimatch@10.2.6
+#                jest / ts-jest → @jest/transform → babel-plugin-istanbul@8.0.0 → test-exclude@7.0.2
+#                → minimatch@10.2.6・glob@10.5.0 → minimatch@9.0.9
+#   修正版は新メジャーの11.0.8以降のみ。jest 30.5.2・babel-plugin-istanbul 8.0.0（いずれも最新）が
+#   glob ^13・test-exclude ^7を要求し、それぞれminimatch ^10・^9に留まるため、上流を更新しても回避できない。
+#   （typescript-eslint経由の分は、minimatch ^11へ追従済みの8.74.0へ更新して解消済み）
+#   上記のJest配下のパッケージはescape()を呼び出しておらず、globパターンも自リポジトリのJest設定由来で外部入力を受けないため、実際の影響はない。
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2026-12-31
+reason = "修正版はminimatch 11.0.8以降（新メジャー）のみで、jest 30.5.2・babel-plugin-istanbul 8.0.0（いずれも最新）配下のglob・test-excludeがminimatch ^9・^10を要求。Jest実行時のみ利用するdevDependencyで、escape()を使わずglobパターンも外部入力を受けないため影響なし。"

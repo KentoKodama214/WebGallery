@@ -19,7 +19,7 @@ export default function AdminAccountManagementPage() {
       <AuthGuard>
         <AdminAccountManagement />
       </AuthGuard>
-      <Footer />
+      <Footer variant="light" />
     </>
   );
 }

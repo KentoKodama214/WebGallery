@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+
+<mapper namespace="com.web.gallery.infrastructure.persistence.mapper.photo.PortfolioViewLogMapper">
+
+	<!--
+		公開中のポートフォリオの場合に限り登録する。閲覧記録APIは未ログインでも呼び出せるため、
+		下書き・存在しないポートフォリオに対するログが作られないよう、公開状態の確認と登録を単一のSQLで行う
+	-->
+	<insert id="insertIfPublished" parameterType="com.web.gallery.infrastructure.persistence.entity.photo.PortfolioViewLog">
+		INSERT INTO photo.portfolio_view_log (
+			portfolio_account_no,
+			portfolio_no,
+			account_no,
+			referer,
+			ip_address,
+			country,
+			region,
+			created_by,
+			created_at
+		)
+		SELECT
+			pm.account_no,
+			pm.portfolio_no,
+			#{accountNo},
+			COALESCE(#{referer}, ''),
+			#{ipAddress},
+			COALESCE(#{country}, ''),
+			COALESCE(#{region}, ''),
+			#{createdBy},
+			COALESCE(#{createdAt}, NOW())
+		FROM
+			photo.portfolio_mst pm
+		WHERE
+			pm.account_no = #{portfolioAccountNo}
+			AND pm.portfolio_no = #{portfolioNo}
+			AND pm.status_kbn = 'published'
+	</insert>
+
+	<!--
+		退会したアカウントが「閲覧者」として残したログを匿名化する。account_no（閲覧者）は
+		common.account への外部キーを持たない（未ログインを0で表すセンチネル値のため）ので削除漏れが
+		外部キー違反にならず、放置すると退会後もIPアドレス等が他人のポートフォリオのログとして残り続ける。
+		所有者側の閲覧数の分析データは残したいため、行の削除ではなく個人データの消去で対応する
+	-->
+	<update id="anonymizeViewer" parameterType="Long">
+		UPDATE
+			photo.portfolio_view_log
+		SET
+			account_no = 0,
+			ip_address = '',
+			country = '',
+			region = ''
+		WHERE
+			account_no = #{accountNo}
+	</update>
+
+	<delete id="delete" parameterType="com.web.gallery.infrastructure.persistence.entity.photo.PortfolioViewLogCondition">
+		DELETE FROM
+			photo.portfolio_view_log
+		<where>
+			<!-- 条件が1つも指定されていない場合にWHERE句なしのDELETE（全件削除）になるのを防ぐガード。
+			     抽出条件はファクトリメソッド経由での生成を前提としているが、builder()から直接組み立てられた
+			     場合でも1件も消さないようにする -->
+			<if test="portfolioAccountNo == null"> AND 1 = 0</if>
+			<if test="portfolioAccountNo != null"> AND portfolio_account_no = #{portfolioAccountNo}</if>
+			<if test="portfolioNo != null"> AND portfolio_no = #{portfolioNo}</if>
+		</where>
+	</delete>
+
+	<!--
+		以下は管理者用アクセス解析の集計。期間は created_at（閲覧日時）で絞り込み、開始日時を含み終了日時を含まない。
+		ポートフォリオの削除時はログも物理削除されるため、存在するポートフォリオへの閲覧のみが集計対象となる
+	-->
+	<resultMap id="PortfolioViewCountDtoResultMap" type="com.web.gallery.infrastructure.persistence.dto.photo.PortfolioViewCountDto">
+		<result column="accountNo" property="accountNo"/>
+		<result column="accountId" property="accountId"/>
+		<result column="accountName" property="accountName"/>
+		<result column="portfolioNo" property="portfolioNo"/>
+		<result column="portfolioTheme" property="portfolioTheme"/>
+		<result column="viewCount" property="viewCount"/>
+	</resultMap>
+
+	<resultMap id="AccountViewCountDtoResultMap" type="com.web.gallery.infrastructure.persistence.dto.photo.AccountViewCountDto">
+		<result column="accountNo" property="accountNo"/>
+		<result column="accountId" property="accountId"/>
+		<result column="accountName" property="accountName"/>
+		<result column="viewCount" property="viewCount"/>
+	</resultMap>
+
+	<resultMap id="CountryViewCountDtoResultMap" type="com.web.gallery.infrastructure.persistence.dto.photo.CountryViewCountDto">
+		<result column="country" property="country"/>
+		<result column="viewCount" property="viewCount"/>
+	</resultMap>
+
+	<sql id="periodWhere">
+		portfolio_view_log.created_at &gt;= #{fromDateTime}
+		AND portfolio_view_log.created_at &lt; #{toDateTime}
+	</sql>
+
+	<select id="selectPortfolioRanking" parameterType="com.web.gallery.infrastructure.persistence.dto.photo.ViewStatisticsGetDto" resultMap="PortfolioViewCountDtoResultMap">
+		SELECT
+			portfolio_view_log.portfolio_account_no AS accountNo,
+			account.account_id AS accountId,
+			account.account_name AS accountName,
+			portfolio_view_log.portfolio_no AS portfolioNo,
+			portfolio_mst.theme AS portfolioTheme,
+			COUNT(*) AS viewCount
+		FROM
+			photo.portfolio_view_log portfolio_view_log
+		INNER JOIN photo.portfolio_mst portfolio_mst ON
+			portfolio_mst.account_no = portfolio_view_log.portfolio_account_no
+			AND portfolio_mst.portfolio_no = portfolio_view_log.portfolio_no
+		INNER JOIN common.account account ON
+			account.account_no = portfolio_view_log.portfolio_account_no
+		WHERE
+			<include refid="periodWhere"/>
+		GROUP BY
+			portfolio_view_log.portfolio_account_no,
+			account.account_id,
+			account.account_name,
+			portfolio_view_log.portfolio_no,
+			portfolio_mst.theme
+		ORDER BY viewCount DESC, portfolio_view_log.portfolio_account_no ASC, portfolio_view_log.portfolio_no ASC
+		LIMIT #{rankingLimit}
+	</select>
+
+	<select id="selectAccountRanking" parameterType="com.web.gallery.infrastructure.persistence.dto.photo.ViewStatisticsGetDto" resultMap="AccountViewCountDtoResultMap">
+		SELECT
+			portfolio_view_log.portfolio_account_no AS accountNo,
+			account.account_id AS accountId,
+			account.account_name AS accountName,
+			COUNT(*) AS viewCount
+		FROM
+			photo.portfolio_view_log portfolio_view_log
+		INNER JOIN common.account account ON
+			account.account_no = portfolio_view_log.portfolio_account_no
+		WHERE
+			<include refid="periodWhere"/>
+		GROUP BY
+			portfolio_view_log.portfolio_account_no,
+			account.account_id,
+			account.account_name
+		ORDER BY viewCount DESC, portfolio_view_log.portfolio_account_no ASC
+		LIMIT #{rankingLimit}
+	</select>
+
+	<!--
+		上位のアカウントの選び方（閲覧数の多い順、同数はアカウント番号の昇順）は selectAccountRanking と揃える。
+		アカウント内のポートフォリオは閲覧数の多い順（同数はポートフォリオ番号の昇順）に順位を付け、上位のみを返す
+	-->
+	<select id="selectAccountPortfolioBreakdown" parameterType="com.web.gallery.infrastructure.persistence.dto.photo.ViewStatisticsGetDto" resultMap="PortfolioViewCountDtoResultMap">
+		WITH period_log AS (
+			SELECT
+				portfolio_view_log.portfolio_account_no,
+				portfolio_view_log.portfolio_no
+			FROM
+				photo.portfolio_view_log portfolio_view_log
+			WHERE
+				<include refid="periodWhere"/>
+		),
+		top_account AS (
+			SELECT
+				portfolio_account_no,
+				COUNT(*) AS account_view_count
+			FROM
+				period_log
+			GROUP BY
+				portfolio_account_no
+			ORDER BY account_view_count DESC, portfolio_account_no ASC
+			LIMIT #{rankingLimit}
+		),
+		item_count AS (
+			SELECT
+				period_log.portfolio_account_no,
+				period_log.portfolio_no,
+				COUNT(*) AS view_count,
+				ROW_NUMBER() OVER (
+					PARTITION BY period_log.portfolio_account_no
+					ORDER BY COUNT(*) DESC, period_log.portfolio_no ASC
+				) AS rank_in_account
+			FROM
+				period_log
+			INNER JOIN top_account ON
+				top_account.portfolio_account_no = period_log.portfolio_account_no
+			GROUP BY
+				period_log.portfolio_account_no,
+				period_log.portfolio_no
+		)
+		SELECT
+			item_count.portfolio_account_no AS accountNo,
+			account.account_id AS accountId,
+			account.account_name AS accountName,
+			item_count.portfolio_no AS portfolioNo,
+			portfolio_mst.theme AS portfolioTheme,
+			item_count.view_count AS viewCount
+		FROM
+			item_count
+		INNER JOIN top_account ON
+			top_account.portfolio_account_no = item_count.portfolio_account_no
+		INNER JOIN photo.portfolio_mst portfolio_mst ON
+			portfolio_mst.account_no = item_count.portfolio_account_no
+			AND portfolio_mst.portfolio_no = item_count.portfolio_no
+		INNER JOIN common.account account ON
+			account.account_no = item_count.portfolio_account_no
+		WHERE
+			item_count.rank_in_account &lt;= #{breakdownItemLimit}
+		ORDER BY
+			top_account.account_view_count DESC,
+			item_count.portfolio_account_no ASC,
+			item_count.rank_in_account ASC
+	</select>
+
+	<select id="selectCountryRanking" parameterType="com.web.gallery.infrastructure.persistence.dto.photo.ViewStatisticsGetDto" resultMap="CountryViewCountDtoResultMap">
+		SELECT
+			portfolio_view_log.country AS country,
+			COUNT(*) AS viewCount
+		FROM
+			photo.portfolio_view_log portfolio_view_log
+		WHERE
+			<include refid="periodWhere"/>
+		GROUP BY
+			portfolio_view_log.country
+		ORDER BY viewCount DESC, portfolio_view_log.country ASC
+	</select>
+
+</mapper>

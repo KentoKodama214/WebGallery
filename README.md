@@ -38,7 +38,7 @@
 - **ポートフォリオ** - 自分の写真から、テーマ・説明文・タグ・テンプレート（フィーチャー型／グリッド型／額縁型／アルバム型／地図型）を設定したポートフォリオを作成し（作成数の上限は mini-user・normal-user ごとに環境変数 `MINI_USER_PORTFOLIO_UPPER_LIMIT` / `NORMAL_USER_PORTFOLIO_UPPER_LIMIT` で決まる。special-user・administratorは上限なし。1つのポートフォリオに写真200枚・タグ30件まで）、公開すると未ログインでも閲覧できる公開ページ（`/portfolio/{accountId}`）に表示される。下書き／公開の状態を持ち、公開中のポートフォリオで使っている写真を削除すると、その写真を外して下書きに戻す。公開中の地図型は、写真の撮影場所を消す・位置情報を非公開にしたことで地図に表示できる写真がなくなった場合も下書きに戻す
 - **額縁テンプレート** - 写真展の組写真のように、決まったサイズの1枚の額縁に写真枠（大きさ・傾き・枠線・影）とメッセージ枠（位置・フォント・文字サイズ・色）を自由に配置したテンプレートをアカウントごとに作成できる（キャンバス上のドラッグ操作で配置。1アカウント50個まで）。ポートフォリオでテンプレート「額縁」を選ぶと額縁がコピーされ、写真を表示順に写真枠へ当てはめ、メッセージの文面をポートフォリオごとに入力する（テンプレートを後から変更・削除しても公開中の表示は変わらない）
 - **権限管理** - 4段階のユーザー権限によるアップロード枚数制限
-- **管理者機能** - アカウント一覧管理・アカウントロック/ロック解除
+- **管理者機能** - アカウント一覧管理・アカウントロック/ロック解除・写真詳細／ポートフォリオ公開ページのアクセス解析（期間内の閲覧数を写真・ポートフォリオごと、アカウントごと、アカウント×写真・ポートフォリオごと、国ごとにグラフ表示）
 
 ### ユーザー権限
 
@@ -250,7 +250,7 @@ just portfolio-api-run
 
 実行には `just db-up` でDB・MinIOが起動していることに加え、`convert`（ImageMagick）・`openssl` コマンドが必要です（`brew install imagemagick` 等でインストールしてください）。
 
-> **【注意】** 実行するとローカルDBのアカウント関連データ（`account`、`account_authority`、`location_mst`、`refresh_token`、`login_history`、`photo_mst`、`photo_tag_mst`、`photo_favorite`、`photo_view_log`、`photo_list_filter_log`、`portfolio_mst`、`portfolio_photo`、`portfolio_tag_mst`、`inquiry_mst`、`inquiry_reply_mst`）および MinIOの `web-gallery-local` バケット内の画像を全件削除したうえで、以下を新規作成します（リカバリーコードも全件削除して作り直します）。
+> **【注意】** 実行するとローカルDBのアカウント関連データ（`account`、`account_authority`、`location_mst`、`refresh_token`、`login_history`、`photo_mst`、`photo_tag_mst`、`photo_favorite`、`photo_view_log`、`photo_list_filter_log`、`portfolio_mst`、`portfolio_photo`、`portfolio_tag_mst`、`portfolio_view_log`、`inquiry_mst`、`inquiry_reply_mst`）および MinIOの `web-gallery-local` バケット内の画像を全件削除したうえで、以下を新規作成します（リカバリーコードも全件削除して作り直します）。
 >
 > ログインはパスキーのみです。各アカウントには既知のリカバリーコード `SEED-CODE-0000-0001`〜`SEED-CODE-0000-0010`（全アカウント共通、各1回だけ使用可）を投入するため、初回は復旧画面（`/recovery`）でアカウントIDとこのコードを入力し、手元の端末にパスキーを登録してログインしてください。ロック中・退会済みのアカウントは復旧できません。登録したパスキー（`passkey_credential`・`passkey_user_handle`）は削除前に退避し、同じアカウントIDで作り直したアカウントへ復元するため、スクリプトを再実行しても続けて使えます。
 

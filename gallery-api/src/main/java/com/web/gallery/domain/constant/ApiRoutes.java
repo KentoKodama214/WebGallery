@@ -132,6 +132,9 @@ public final class ApiRoutes {
   /** ポートフォリオ表示順API（PUT=表示順で隣のポートフォリオと入れ替えて1つ上・下へ移動） */
   public static final String API_PORTFOLIO_DISPLAY_ORDER = API_PORTFOLIO_DETAIL + "/display-order";
 
+  /** ポートフォリオ閲覧記録API（POST=公開ページでの閲覧を記録。未ログインでも利用可） */
+  public static final String API_PORTFOLIO_VIEWS = API_PORTFOLIO_DETAIL + "/views";
+
   /** ポートフォリオ作成上限チェックAPI（GET=作成数の上限到達チェック） */
   public static final String API_PORTFOLIO_UPPER_LIMIT = API_PORTFOLIOS + "/upper-limit";
 
@@ -214,4 +217,16 @@ public final class ApiRoutes {
   /** 管理者用写真公開状態変更API（PUT=非公開・非公開解除） */
   public static final String API_ADMIN_PHOTO_VISIBILITY =
       API_ADMIN_PHOTOS + "/" + ACCOUNT_NO + "/" + PHOTO_NO + "/visibility";
+
+  // 管理者用アクセス解析関連
+  /** 管理者用アクセス解析APIプレフィックス */
+  public static final String API_ADMIN_VIEW_STATISTICS = API_ADMIN_PREFIX + "/view-statistics";
+
+  /** 管理者用写真詳細アクセス解析API（GET=期間内の写真詳細の閲覧数の集計取得） */
+  public static final String API_ADMIN_PHOTO_VIEW_STATISTICS =
+      API_ADMIN_VIEW_STATISTICS + "/photos";
+
+  /** 管理者用ポートフォリオアクセス解析API（GET=期間内のポートフォリオ公開ページの閲覧数の集計取得） */
+  public static final String API_ADMIN_PORTFOLIO_VIEW_STATISTICS =
+      API_ADMIN_VIEW_STATISTICS + "/portfolios";
 }

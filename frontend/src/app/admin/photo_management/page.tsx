@@ -19,7 +19,7 @@ export default function AdminPhotoManagementPage() {
       <AuthGuard>
         <AdminPhotoManagement />
       </AuthGuard>
-      <Footer />
+      <Footer variant="light" />
     </>
   );
 }

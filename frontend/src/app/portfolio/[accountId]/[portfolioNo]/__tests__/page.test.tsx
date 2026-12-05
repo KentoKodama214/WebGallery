@@ -9,6 +9,12 @@ jest.mock("@/components/layout/Footer", () => ({
   Footer: () => <div data-testid="footer" />,
 }));
 
+jest.mock("../PortfolioViewRecorder", () => ({
+  PortfolioViewRecorder: ({ accountId, portfolioNo }: { accountId: string; portfolioNo: number }) => (
+    <div data-testid="view-recorder" data-account-id={accountId} data-portfolio-no={portfolioNo} />
+  ),
+}));
+
 const mockGetPublishedPortfolio = jest.fn();
 jest.mock("@/lib/portfolio-api/client", () => ({
   getPublishedPortfolio: (...args: unknown[]) => mockGetPublishedPortfolio(...args),
@@ -57,6 +63,16 @@ describe("PublicPortfolioPage", () => {
       "href",
       "/portfolio/owner123"
     );
+  });
+
+  it("閲覧を記録するコンポーネントに、パスのアカウントID・ポートフォリオ番号を渡すこと", async () => {
+    mockGetPublishedPortfolio.mockResolvedValue(portfolio);
+
+    render(await PublicPortfolioPage(props("owner123", "3")));
+
+    const recorder = screen.getByTestId("view-recorder");
+    expect(recorder).toHaveAttribute("data-account-id", "owner123");
+    expect(recorder).toHaveAttribute("data-portfolio-no", "3");
   });
 
   it("アルバム型は、テーマを読み上げ用の見出しにだけ残し、説明文・タグを表示せずに、テーマ・説明文を表紙に載せること", async () => {

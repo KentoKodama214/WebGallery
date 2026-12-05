@@ -153,4 +153,10 @@ public final class Consts {
 
   /** アルバム型のポートフォリオ1つに作成できるページ数の上限（見開きの片面を1ページと数える） */
   public static final int ALBUM_PAGE_MAX_SIZE = 100;
+
+  /** 管理者用アクセス解析の各ランキング（写真・ポートフォリオごと、アカウントごと）で取得する件数の上限 */
+  public static final int VIEW_STATISTICS_RANKING_LIMIT = 100;
+
+  /** 管理者用アクセス解析のアカウントごとの内訳で、アカウントごとに個別に表示する写真・ポートフォリオの件数の上限（残りは「その他」にまとめる） */
+  public static final int VIEW_STATISTICS_BREAKDOWN_ITEM_LIMIT = 5;
 }

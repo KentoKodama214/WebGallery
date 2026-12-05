@@ -37,9 +37,11 @@ import com.web.gallery.infrastructure.persistence.entity.photo.PortfolioPhoto;
 import com.web.gallery.infrastructure.persistence.entity.photo.PortfolioPhotoCondition;
 import com.web.gallery.infrastructure.persistence.entity.photo.PortfolioTagMst;
 import com.web.gallery.infrastructure.persistence.entity.photo.PortfolioTagMstCondition;
+import com.web.gallery.infrastructure.persistence.entity.photo.PortfolioViewLogCondition;
 import com.web.gallery.infrastructure.persistence.mapper.photo.PortfolioMstMapper;
 import com.web.gallery.infrastructure.persistence.mapper.photo.PortfolioPhotoMapper;
 import com.web.gallery.infrastructure.persistence.mapper.photo.PortfolioTagMstMapper;
+import com.web.gallery.infrastructure.persistence.mapper.photo.PortfolioViewLogMapper;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -68,6 +70,8 @@ class PortfolioAggregateRepositoryImplTest {
   @Mock private PortfolioPhotoMapper portfolioPhotoMapper;
 
   @Mock private PortfolioTagMstMapper portfolioTagMstMapper;
+
+  @Mock private PortfolioViewLogMapper portfolioViewLogMapper;
 
   /**
    * 写真2枚・タグ1件を持つ新規登録用のPortfolioを生成する
@@ -352,7 +356,7 @@ class PortfolioAggregateRepositoryImplTest {
   class delete {
     @Test
     @Order(1)
-    @DisplayName("正常系：写真・タグを物理削除したうえで、ポートフォリオ本体を物理削除すること")
+    @DisplayName("正常系：写真・タグ・閲覧ログを物理削除したうえで、ポートフォリオ本体を物理削除すること")
     void delete_success() throws Exception {
       doReturn(1).when(portfolioMstMapper).delete(any(PortfolioMstCondition.class));
 
@@ -365,10 +369,18 @@ class PortfolioAggregateRepositoryImplTest {
           ArgumentCaptor.forClass(PortfolioPhotoCondition.class);
       ArgumentCaptor<PortfolioTagMstCondition> tagConditionCaptor =
           ArgumentCaptor.forClass(PortfolioTagMstCondition.class);
-      // 写真・タグは外部キーでポートフォリオ本体を参照するため、先に削除する
-      InOrder inOrder = inOrder(portfolioPhotoMapper, portfolioTagMstMapper, portfolioMstMapper);
+      ArgumentCaptor<PortfolioViewLogCondition> viewLogConditionCaptor =
+          ArgumentCaptor.forClass(PortfolioViewLogCondition.class);
+      // 写真・タグ・閲覧ログは外部キーでポートフォリオ本体を参照するため、先に削除する
+      InOrder inOrder =
+          inOrder(
+              portfolioPhotoMapper,
+              portfolioTagMstMapper,
+              portfolioViewLogMapper,
+              portfolioMstMapper);
       inOrder.verify(portfolioPhotoMapper).delete(photoConditionCaptor.capture());
       inOrder.verify(portfolioTagMstMapper).delete(tagConditionCaptor.capture());
+      inOrder.verify(portfolioViewLogMapper).delete(viewLogConditionCaptor.capture());
       inOrder.verify(portfolioMstMapper).delete(conditionCaptor.capture());
       verify(portfolioMstMapper, never())
           .update(any(PortfolioMstCondition.class), any(PortfolioMstUpdateTarget.class));
@@ -379,6 +391,8 @@ class PortfolioAggregateRepositoryImplTest {
       assertEquals(2L, photoConditionCaptor.getValue().getPortfolioNo());
       assertEquals(1L, tagConditionCaptor.getValue().getAccountNo());
       assertEquals(2L, tagConditionCaptor.getValue().getPortfolioNo());
+      assertEquals(1L, viewLogConditionCaptor.getValue().getPortfolioAccountNo());
+      assertEquals(2L, viewLogConditionCaptor.getValue().getPortfolioNo());
     }
 
     @Test

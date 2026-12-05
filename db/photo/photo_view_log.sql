@@ -41,6 +41,8 @@ ALTER TABLE photo.photo_view_log
 /* Create Indexes */
 -- 写真単位の閲覧回数集計で使用する
 CREATE INDEX idx_photo_view_log_photo ON photo.photo_view_log (photo_account_no, photo_no);
+-- 管理者用アクセス解析で、閲覧日時の期間による絞り込みに使用する
+CREATE INDEX idx_photo_view_log_created_at ON photo.photo_view_log (created_at);
 
 
 /* Comments */

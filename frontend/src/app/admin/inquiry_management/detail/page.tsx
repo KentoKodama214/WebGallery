@@ -47,7 +47,7 @@ export default async function AdminInquiryDetailPage({
       <AuthGuard>
         <AdminInquiryDetail inquiryId={parsedInquiryId} />
       </AuthGuard>
-      <Footer />
+      <Footer variant="light" />
     </>
   );
 }

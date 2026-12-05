@@ -8,6 +8,7 @@ import com.web.gallery.application.model.photo.PhotoListGetModel;
 import com.web.gallery.application.model.photo.PhotoTagModel;
 import com.web.gallery.application.model.photo.PhotoTagModelList;
 import com.web.gallery.application.model.photo.PhotoVisibilityChangeModel;
+import com.web.gallery.application.model.photo.ViewStatisticsGetModel;
 import com.web.gallery.domain.constant.Consts;
 import com.web.gallery.domain.enumeration.DirectionEnum;
 import com.web.gallery.domain.model.account.AccountId;
@@ -45,6 +46,7 @@ import com.web.gallery.presentation.request.photo.PhotoFavoriteRegistRequest;
 import com.web.gallery.presentation.request.photo.PhotoListRequest;
 import com.web.gallery.presentation.request.photo.PhotoSaveRequest;
 import com.web.gallery.presentation.request.photo.PhotoTagSaveRequest;
+import com.web.gallery.presentation.request.photo.ViewStatisticsRequest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -353,6 +355,21 @@ public class PhotoConverter {
         .adminAccountNo(adminAccountNo)
         .isHiddenByAdmin(new IsHiddenByAdmin(request.getIsHiddenByAdmin()))
         .reason(new ModerationReason(request.getReason()))
+        .build();
+  }
+
+  /**
+   * 管理者用アクセス解析リクエストからViewStatisticsGetModelを生成する
+   *
+   * <p>集計期間は日本時間の日付で受け取るため、開始日の0時（日本時間）から終了日の翌日0時（日本時間）の直前までとする
+   *
+   * @param request {@link ViewStatisticsRequest}
+   * @return {@link ViewStatisticsGetModel}
+   */
+  public ViewStatisticsGetModel toViewStatisticsGetModel(ViewStatisticsRequest request) {
+    return ViewStatisticsGetModel.builder()
+        .fromDateTime(request.getFromDate().atStartOfDay().atOffset(Consts.JST))
+        .toDateTime(request.getToDate().plusDays(1).atStartOfDay().atOffset(Consts.JST))
         .build();
   }
 }

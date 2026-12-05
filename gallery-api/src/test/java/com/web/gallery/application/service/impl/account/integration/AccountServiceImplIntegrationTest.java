@@ -42,6 +42,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
@@ -829,6 +830,24 @@ public class AccountServiceImplIntegrationTest {
           0,
           jdbcTemplate.queryForObject(
               "SELECT COUNT(*) FROM common.recovery_code where account_no=1", Integer.class));
+
+      // 自分のポートフォリオに対する閲覧ログが削除されたことを確認
+      Integer portfolioViewLogCount =
+          jdbcTemplate.queryForObject(
+              "SELECT COUNT(*) FROM photo.portfolio_view_log where portfolio_account_no=1",
+              Integer.class);
+      assertEquals(0, portfolioViewLogCount);
+
+      // 他人のポートフォリオを閲覧したログは、行を残したまま閲覧者・IPアドレス・国・地域が匿名化されること
+      Map<String, Object> viewerLog =
+          jdbcTemplate.queryForMap(
+              "SELECT account_no, ip_address, country, region, referer FROM photo.portfolio_view_log"
+                  + " where portfolio_account_no=2");
+      assertEquals(0L, viewerLog.get("account_no"));
+      assertEquals("", viewerLog.get("ip_address"));
+      assertEquals("", viewerLog.get("country"));
+      assertEquals("", viewerLog.get("region"));
+      assertEquals("https://example.com/other", viewerLog.get("referer"));
 
       // アカウント権限が削除されたことを確認
       Integer accountAuthorityCount =

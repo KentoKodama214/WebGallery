@@ -19,7 +19,7 @@ export default function AdminInquiryManagementPage() {
       <AuthGuard>
         <AdminInquiryManagement />
       </AuthGuard>
-      <Footer />
+      <Footer variant="light" />
     </>
   );
 }
