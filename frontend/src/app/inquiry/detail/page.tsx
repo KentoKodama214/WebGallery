@@ -46,7 +46,7 @@ export default async function InquiryDetailPage({
       <AuthGuard>
         <InquiryDetail inquiryNo={parsedInquiryNo} />
       </AuthGuard>
-      <Footer />
+      <Footer variant="light" />
     </>
   );
 }

@@ -19,7 +19,7 @@ export default function AdminViewStatisticsPage() {
       <AuthGuard>
         <AdminViewStatistics />
       </AuthGuard>
-      <Footer />
+      <Footer variant="light" />
     </>
   );
 }

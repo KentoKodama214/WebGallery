@@ -67,8 +67,6 @@ adminTest.describe("管理者用アクセス解析ページ（管理者ログイ
       timeout: 10000,
     });
 
-    // color-contrast は共通フッター（© 表記）に既存の違反があり、解消にはアプリ共通の配色変更が必要なため、
-    // 他の管理者ページと同様に本検証の対象外とする（本ページ固有の要素には違反がないことを確認済み）
-    await expectNoAccessibilityViolations(page, { disableRules: ["color-contrast"] });
+    await expectNoAccessibilityViolations(page);
   });
 });
