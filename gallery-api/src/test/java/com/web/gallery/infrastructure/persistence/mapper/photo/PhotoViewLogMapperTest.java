@@ -2,10 +2,16 @@ package com.web.gallery.infrastructure.persistence.mapper.photo;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.web.gallery.domain.constant.Consts;
+import com.web.gallery.infrastructure.persistence.dto.photo.AccountViewCountDto;
+import com.web.gallery.infrastructure.persistence.dto.photo.CountryViewCountDto;
+import com.web.gallery.infrastructure.persistence.dto.photo.PhotoViewCountDto;
+import com.web.gallery.infrastructure.persistence.dto.photo.ViewStatisticsGetDto;
 import com.web.gallery.infrastructure.persistence.entity.photo.PhotoViewLog;
 import com.web.gallery.infrastructure.persistence.entity.photo.PhotoViewLogCondition;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Nested;
@@ -145,6 +151,244 @@ public class PhotoViewLogMapperTest {
 
       List<PhotoViewLog> actualRestData = getPhotoViewLogList("photo_account_no<>1");
       assertEquals(1, actualRestData.size());
+    }
+  }
+
+  /** 集計期間 2026-11-01 00:00 〜 2026-12-01 00:00（日本時間、終了は含まない）の集計条件を生成する */
+  private ViewStatisticsGetDto viewStatisticsGetDto(
+      Integer rankingLimit, Integer breakdownItemLimit) {
+    return viewStatisticsGetDto(
+        OffsetDateTime.of(2026, 11, 1, 0, 0, 0, 0, Consts.JST),
+        OffsetDateTime.of(2026, 12, 1, 0, 0, 0, 0, Consts.JST),
+        rankingLimit,
+        breakdownItemLimit);
+  }
+
+  private ViewStatisticsGetDto viewStatisticsGetDto(
+      OffsetDateTime fromDateTime,
+      OffsetDateTime toDateTime,
+      Integer rankingLimit,
+      Integer breakdownItemLimit) {
+    ViewStatisticsGetDto dto = new ViewStatisticsGetDto();
+    dto.setFromDateTime(fromDateTime);
+    dto.setToDateTime(toDateTime);
+    dto.setRankingLimit(rankingLimit);
+    dto.setBreakdownItemLimit(breakdownItemLimit);
+    return dto;
+  }
+
+  /** 期間内の閲覧がない集計条件（2025年11月）を生成する */
+  private ViewStatisticsGetDto emptyPeriodDto() {
+    return viewStatisticsGetDto(
+        OffsetDateTime.of(2025, 11, 1, 0, 0, 0, 0, Consts.JST),
+        OffsetDateTime.of(2025, 12, 1, 0, 0, 0, 0, Consts.JST),
+        100,
+        5);
+  }
+
+  private void assertItem(PhotoViewCountDto actual, Long accountNo, Long photoNo, Long viewCount) {
+    assertEquals(accountNo, actual.getAccountNo());
+    assertEquals(ACCOUNT_IDS.get(accountNo), actual.getAccountId());
+    assertEquals(ACCOUNT_NAMES.get(accountNo), actual.getAccountName());
+    assertEquals(photoNo, actual.getPhotoNo());
+    assertEquals("タイトル" + accountNo + photoNo, actual.getPhotoJapaneseTitle());
+    assertEquals(viewCount, actual.getViewCount());
+  }
+
+  private void assertAccount(AccountViewCountDto actual, Long accountNo, Long viewCount) {
+    assertEquals(accountNo, actual.getAccountNo());
+    assertEquals(ACCOUNT_IDS.get(accountNo), actual.getAccountId());
+    assertEquals(ACCOUNT_NAMES.get(accountNo), actual.getAccountName());
+    assertEquals(viewCount, actual.getViewCount());
+  }
+
+  private static final Map<Long, String> ACCOUNT_IDS =
+      Map.of(1L, "aaaaaaaa", 2L, "bbbbbbbb", 3L, "cccccccc");
+
+  private static final Map<Long, String> ACCOUNT_NAMES =
+      Map.of(1L, "AAAAAAAA", 2L, "BBBBBBBB", 3L, "CCCCCCCC");
+
+  @Nested
+  @Order(3)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  @Sql("/sql/common/cleanup.sql")
+  @Sql("/sql/mapper/PhotoViewLogMapperTestViewStatistics.sql")
+  class selectPhotoRanking {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：期間内の写真ごとの閲覧数を、閲覧数の多い順（同数はアカウント番号・写真番号の昇順）に取得すること")
+    void selectPhotoRanking_in_period() {
+      List<PhotoViewCountDto> actual =
+          photoViewLogMapper.selectPhotoRanking(viewStatisticsGetDto(100, 5));
+      assertEquals(10, actual.size());
+      assertItem(actual.get(0), 3L, 1L, 5L);
+      assertItem(actual.get(1), 2L, 1L, 4L);
+      assertItem(actual.get(2), 1L, 1L, 3L);
+      assertItem(actual.get(3), 1L, 2L, 2L);
+      assertItem(actual.get(4), 1L, 3L, 2L);
+      assertItem(actual.get(5), 1L, 4L, 1L);
+      assertItem(actual.get(6), 1L, 5L, 1L);
+      assertItem(actual.get(7), 1L, 6L, 1L);
+      assertItem(actual.get(8), 1L, 7L, 1L);
+      assertItem(actual.get(9), 2L, 2L, 1L);
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("正常系：取得件数の上限で上位のみに絞り込まれること")
+    void selectPhotoRanking_limit() {
+      List<PhotoViewCountDto> actual =
+          photoViewLogMapper.selectPhotoRanking(viewStatisticsGetDto(3, 5));
+      assertEquals(3, actual.size());
+      assertItem(actual.get(0), 3L, 1L, 5L);
+      assertItem(actual.get(1), 2L, 1L, 4L);
+      assertItem(actual.get(2), 1L, 1L, 3L);
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("正常系：開始日時ちょうどの閲覧は含み、終了日時ちょうどの閲覧は含まないこと")
+    void selectPhotoRanking_period_boundary() {
+      List<PhotoViewCountDto> actual =
+          photoViewLogMapper.selectPhotoRanking(
+              viewStatisticsGetDto(
+                  OffsetDateTime.of(2026, 10, 31, 0, 0, 0, 0, Consts.JST),
+                  OffsetDateTime.of(2026, 11, 1, 0, 0, 0, 0, Consts.JST),
+                  100,
+                  5));
+      assertEquals(1, actual.size());
+      assertItem(actual.get(0), 2L, 2L, 1L);
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("正常系：期間内の閲覧がない場合、0件となること")
+    void selectPhotoRanking_empty() {
+      assertEquals(0, photoViewLogMapper.selectPhotoRanking(emptyPeriodDto()).size());
+    }
+  }
+
+  @Nested
+  @Order(4)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  @Sql("/sql/common/cleanup.sql")
+  @Sql("/sql/mapper/PhotoViewLogMapperTestViewStatistics.sql")
+  class selectAccountRanking {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：期間内の写真所有者のアカウントごとの閲覧数を、閲覧数の多い順（同数はアカウント番号の昇順）に取得すること")
+    void selectAccountRanking_in_period() {
+      List<AccountViewCountDto> actual =
+          photoViewLogMapper.selectAccountRanking(viewStatisticsGetDto(100, 5));
+      assertEquals(3, actual.size());
+      assertAccount(actual.get(0), 1L, 11L);
+      assertAccount(actual.get(1), 2L, 5L);
+      assertAccount(actual.get(2), 3L, 5L);
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("正常系：取得件数の上限で上位のみに絞り込まれること")
+    void selectAccountRanking_limit() {
+      List<AccountViewCountDto> actual =
+          photoViewLogMapper.selectAccountRanking(viewStatisticsGetDto(1, 5));
+      assertEquals(1, actual.size());
+      assertAccount(actual.get(0), 1L, 11L);
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("正常系：期間内の閲覧がない場合、0件となること")
+    void selectAccountRanking_empty() {
+      assertEquals(0, photoViewLogMapper.selectAccountRanking(emptyPeriodDto()).size());
+    }
+  }
+
+  @Nested
+  @Order(5)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  @Sql("/sql/common/cleanup.sql")
+  @Sql("/sql/mapper/PhotoViewLogMapperTestViewStatistics.sql")
+  class selectAccountPhotoBreakdown {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：アカウントの閲覧数の多い順に、アカウント内の閲覧数の多い写真から上位のみを取得すること")
+    void selectAccountPhotoBreakdown_in_period() {
+      List<PhotoViewCountDto> actual =
+          photoViewLogMapper.selectAccountPhotoBreakdown(viewStatisticsGetDto(100, 5));
+      assertEquals(8, actual.size());
+      assertItem(actual.get(0), 1L, 1L, 3L);
+      assertItem(actual.get(1), 1L, 2L, 2L);
+      assertItem(actual.get(2), 1L, 3L, 2L);
+      assertItem(actual.get(3), 1L, 4L, 1L);
+      assertItem(actual.get(4), 1L, 5L, 1L);
+      assertItem(actual.get(5), 2L, 1L, 4L);
+      assertItem(actual.get(6), 2L, 2L, 1L);
+      assertItem(actual.get(7), 3L, 1L, 5L);
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("正常系：アカウントの取得件数の上限で、上位のアカウントの内訳のみに絞り込まれること")
+    void selectAccountPhotoBreakdown_ranking_limit() {
+      List<PhotoViewCountDto> actual =
+          photoViewLogMapper.selectAccountPhotoBreakdown(viewStatisticsGetDto(1, 5));
+      assertEquals(5, actual.size());
+      assertItem(actual.get(0), 1L, 1L, 3L);
+      assertItem(actual.get(1), 1L, 2L, 2L);
+      assertItem(actual.get(2), 1L, 3L, 2L);
+      assertItem(actual.get(3), 1L, 4L, 1L);
+      assertItem(actual.get(4), 1L, 5L, 1L);
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("正常系：アカウントごとの写真の取得件数の上限で、アカウントごとに上位の写真のみに絞り込まれること")
+    void selectAccountPhotoBreakdown_item_limit() {
+      List<PhotoViewCountDto> actual =
+          photoViewLogMapper.selectAccountPhotoBreakdown(viewStatisticsGetDto(100, 1));
+      assertEquals(3, actual.size());
+      assertItem(actual.get(0), 1L, 1L, 3L);
+      assertItem(actual.get(1), 2L, 1L, 4L);
+      assertItem(actual.get(2), 3L, 1L, 5L);
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("正常系：期間内の閲覧がない場合、0件となること")
+    void selectAccountPhotoBreakdown_empty() {
+      assertEquals(0, photoViewLogMapper.selectAccountPhotoBreakdown(emptyPeriodDto()).size());
+    }
+  }
+
+  @Nested
+  @Order(6)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  @Sql("/sql/common/cleanup.sql")
+  @Sql("/sql/mapper/PhotoViewLogMapperTestViewStatistics.sql")
+  class selectCountryRanking {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：期間内の国ごとの閲覧数を、閲覧数の多い順（同数は国コードの昇順。未解決の空文字を含む）に全件取得すること")
+    void selectCountryRanking_in_period() {
+      List<CountryViewCountDto> actual =
+          photoViewLogMapper.selectCountryRanking(viewStatisticsGetDto(100, 5));
+      assertEquals(4, actual.size());
+      assertEquals("JP", actual.get(0).getCountry());
+      assertEquals(15L, actual.get(0).getViewCount());
+      assertEquals("US", actual.get(1).getCountry());
+      assertEquals(4L, actual.get(1).getViewCount());
+      assertEquals("", actual.get(2).getCountry());
+      assertEquals(1L, actual.get(2).getViewCount());
+      assertEquals("GB", actual.get(3).getCountry());
+      assertEquals(1L, actual.get(3).getViewCount());
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("正常系：期間内の閲覧がない場合、0件となること")
+    void selectCountryRanking_empty() {
+      assertEquals(0, photoViewLogMapper.selectCountryRanking(emptyPeriodDto()).size());
     }
   }
 }

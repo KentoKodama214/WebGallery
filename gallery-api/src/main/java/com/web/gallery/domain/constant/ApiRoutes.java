@@ -162,4 +162,16 @@ public final class ApiRoutes {
   /** 管理者用写真公開状態変更API（PUT=非公開・非公開解除） */
   public static final String API_ADMIN_PHOTO_VISIBILITY =
       API_ADMIN_PHOTOS + "/" + ACCOUNT_NO + "/" + PHOTO_NO + "/visibility";
+
+  // 管理者用アクセス解析関連
+  /** 管理者用アクセス解析APIプレフィックス */
+  public static final String API_ADMIN_VIEW_STATISTICS = API_ADMIN_PREFIX + "/view-statistics";
+
+  /** 管理者用写真詳細アクセス解析API（GET=期間内の写真詳細の閲覧数の集計取得） */
+  public static final String API_ADMIN_PHOTO_VIEW_STATISTICS =
+      API_ADMIN_VIEW_STATISTICS + "/photos";
+
+  /** 管理者用ポートフォリオアクセス解析API（GET=期間内のポートフォリオ公開ページの閲覧数の集計取得） */
+  public static final String API_ADMIN_PORTFOLIO_VIEW_STATISTICS =
+      API_ADMIN_VIEW_STATISTICS + "/portfolios";
 }

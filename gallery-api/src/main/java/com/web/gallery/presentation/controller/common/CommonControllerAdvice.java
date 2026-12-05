@@ -19,6 +19,7 @@ import com.web.gallery.presentation.controller.auth.AuthController;
 import com.web.gallery.presentation.controller.inquiry.AdminInquiryController;
 import com.web.gallery.presentation.controller.inquiry.InquiryController;
 import com.web.gallery.presentation.controller.photo.AdminPhotoController;
+import com.web.gallery.presentation.controller.photo.AdminViewStatisticsController;
 import com.web.gallery.presentation.controller.photo.FrameTemplateController;
 import com.web.gallery.presentation.controller.photo.PhotoController;
 import com.web.gallery.presentation.controller.photo.PhotoFavoriteController;
@@ -55,6 +56,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
       AdminAccountController.class,
       AdminInquiryController.class,
       AdminPhotoController.class,
+      AdminViewStatisticsController.class,
       AuthController.class,
       FrameTemplateController.class,
       InquiryController.class,

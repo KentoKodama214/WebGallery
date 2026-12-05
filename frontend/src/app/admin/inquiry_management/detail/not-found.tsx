@@ -12,7 +12,7 @@ export default function AdminInquiryDetailNotFound() {
         <h1 className="text-lg font-bold text-red-500">お問い合わせが見つかりません</h1>
         <p className="text-sm text-[#444]">URLが正しいかご確認ください。</p>
       </div>
-      <Footer />
+      <Footer variant="light" />
     </>
   );
 }

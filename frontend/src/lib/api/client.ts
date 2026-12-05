@@ -1056,6 +1056,70 @@ export async function updateAdminPhotoVisibility(
   return readJson<AdminPhotoVisibilityUpdateResult>(response);
 }
 
+/** 管理者用アクセス解析の集計対象（写真詳細・ポートフォリオ公開ページ） */
+export type ViewStatisticsTarget = "photos" | "portfolios";
+
+/** 閲覧対象（写真・ポートフォリオ）ごとの閲覧数 */
+export interface ItemViewCount {
+  accountNo: number;
+  accountId: string;
+  accountName: string;
+  /** 写真番号・ポートフォリオ番号 */
+  itemNo: number;
+  /** 写真タイトル日本語名・ポートフォリオのテーマ */
+  itemTitle: string;
+  viewCount: number;
+}
+
+/** 所有者アカウントごとの閲覧数 */
+export interface AccountViewCount {
+  accountNo: number;
+  accountId: string;
+  accountName: string;
+  viewCount: number;
+}
+
+/** 閲覧者の国ごとの閲覧数 */
+export interface CountryViewCount {
+  /** ISO 3166-1 alpha-2コード（解決できなかった場合は空文字） */
+  country: string;
+  viewCount: number;
+}
+
+/** 管理者用アクセス解析レスポンス */
+export interface ViewStatisticsGetResponse {
+  /** 閲覧対象ごとの閲覧数（閲覧数の多い順。上位100件まで） */
+  itemRanking: ItemViewCount[];
+  /** 所有者アカウントごとの閲覧数（閲覧数の多い順。上位100件まで） */
+  accountRanking: AccountViewCount[];
+  /** accountRankingと同じ順のアカウントごとの、閲覧数の多い閲覧対象5件までの内訳 */
+  accountItemBreakdown: ItemViewCount[];
+  /** 閲覧者の国ごとの閲覧数（閲覧数の多い順。全件） */
+  countryRanking: CountryViewCount[];
+}
+
+/**
+ * 管理者用アクセス解析取得（期間内の写真詳細・ポートフォリオ公開ページの閲覧数の集計）
+ *
+ * @param target 集計対象
+ * @param fromDate 集計期間の開始日（YYYY-MM-DD。日本時間。この日を含む）
+ * @param toDate 集計期間の終了日（YYYY-MM-DD。日本時間。この日を含む）
+ */
+export async function getAdminViewStatistics(
+  target: ViewStatisticsTarget,
+  fromDate: string,
+  toDate: string
+): Promise<ViewStatisticsGetResponse> {
+  const searchParams = new URLSearchParams({ fromDate, toDate });
+  const response = await fetchWithAuth(
+    `/api/v1/admin/view-statistics/${seg(target)}?${searchParams.toString()}`
+  );
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response, "アクセス解析の取得に失敗しました"));
+  }
+  return readJson<ViewStatisticsGetResponse>(response);
+}
+
 /** お問い合わせステータス区分 */
 export type InquiryStatusKbn = "unreplied" | "replied" | "withdrawn";
 
