@@ -14,9 +14,11 @@ import com.web.gallery.infrastructure.persistence.entity.photo.PortfolioPhoto;
 import com.web.gallery.infrastructure.persistence.entity.photo.PortfolioPhotoCondition;
 import com.web.gallery.infrastructure.persistence.entity.photo.PortfolioTagMst;
 import com.web.gallery.infrastructure.persistence.entity.photo.PortfolioTagMstCondition;
+import com.web.gallery.infrastructure.persistence.entity.photo.PortfolioViewLogCondition;
 import com.web.gallery.infrastructure.persistence.mapper.photo.PortfolioMstMapper;
 import com.web.gallery.infrastructure.persistence.mapper.photo.PortfolioPhotoMapper;
 import com.web.gallery.infrastructure.persistence.mapper.photo.PortfolioTagMstMapper;
+import com.web.gallery.infrastructure.persistence.mapper.photo.PortfolioViewLogMapper;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +39,7 @@ public class PortfolioAggregateRepositoryImpl implements PortfolioAggregateRepos
   private final PortfolioMstMapper portfolioMstMapper;
   private final PortfolioPhotoMapper portfolioPhotoMapper;
   private final PortfolioTagMstMapper portfolioTagMstMapper;
+  private final PortfolioViewLogMapper portfolioViewLogMapper;
 
   /**
    * ポートフォリオ集約（ポートフォリオ・写真・タグ）を新規登録する
@@ -160,7 +163,8 @@ public class PortfolioAggregateRepositoryImpl implements PortfolioAggregateRepos
   /**
    * ポートフォリオ集約を削除する
    *
-   * <p>写真・タグ・ポートフォリオ本体を物理削除する（復元はできない）。写真・タグは外部キーでポートフォリオ本体を参照するため、先に削除する
+   * <p>写真・タグ・閲覧ログ・ポートフォリオ本体を物理削除する（復元はできない）。写真・タグ・閲覧ログは外部キーでポートフォリオ本体を参照するため、先に削除する。
+   * ポートフォリオ番号は再利用されうるため、閲覧ログを残すと新しいポートフォリオの閲覧として集計されてしまう
    *
    * @param portfolio {@link Portfolio}
    * @throws GalleryException ポートフォリオが存在しない（未登録・削除済み）場合
@@ -174,11 +178,13 @@ public class PortfolioAggregateRepositoryImpl implements PortfolioAggregateRepos
         PortfolioPhotoCondition.byAccountAndPortfolio(accountNo, portfolioNo));
     portfolioTagMstMapper.delete(
         PortfolioTagMstCondition.byAccountAndPortfolio(accountNo, portfolioNo));
+    portfolioViewLogMapper.delete(
+        PortfolioViewLogCondition.byAccountAndPortfolio(accountNo, portfolioNo));
     if (portfolioMstMapper.delete(
             PortfolioMstCondition.byAccountAndPortfolio(accountNo, portfolioNo))
         < 1) {
       // 対象ポートフォリオが存在しない（未登録・既に削除済み）＝404。競合ではないため409は返さない。
-      // 例外によりトランザクションがロールバックされるため、写真・タグの削除も取り消される
+      // 例外によりトランザクションがロールバックされるため、写真・タグ・閲覧ログの削除も取り消される
       log.warn(
           "PortfolioMst: Not Found for delete (AccountNo: {}, PortfolioNo: {})",
           accountNo,

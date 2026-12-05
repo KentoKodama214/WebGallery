@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+
+<mapper namespace="com.web.gallery.infrastructure.persistence.mapper.photo.PortfolioViewLogMapper">
+
+	<!--
+		公開中のポートフォリオの場合に限り登録する。閲覧記録APIは未ログインでも呼び出せるため、
+		下書き・存在しないポートフォリオに対するログが作られないよう、公開状態の確認と登録を単一のSQLで行う
+	-->
+	<insert id="insertIfPublished" parameterType="com.web.gallery.infrastructure.persistence.entity.photo.PortfolioViewLog">
+		INSERT INTO photo.portfolio_view_log (
+			portfolio_account_no,
+			portfolio_no,
+			account_no,
+			referer,
+			ip_address,
+			country,
+			region,
+			created_by,
+			created_at
+		)
+		SELECT
+			pm.account_no,
+			pm.portfolio_no,
+			#{accountNo},
+			COALESCE(#{referer}, ''),
+			#{ipAddress},
+			COALESCE(#{country}, ''),
+			COALESCE(#{region}, ''),
+			#{createdBy},
+			COALESCE(#{createdAt}, NOW())
+		FROM
+			photo.portfolio_mst pm
+		WHERE
+			pm.account_no = #{portfolioAccountNo}
+			AND pm.portfolio_no = #{portfolioNo}
+			AND pm.status_kbn = 'published'
+	</insert>
+
+	<!--
+		退会したアカウントが「閲覧者」として残したログを匿名化する。account_no（閲覧者）は
+		common.account への外部キーを持たない（未ログインを0で表すセンチネル値のため）ので削除漏れが
+		外部キー違反にならず、放置すると退会後もIPアドレス等が他人のポートフォリオのログとして残り続ける。
+		所有者側の閲覧数の分析データは残したいため、行の削除ではなく個人データの消去で対応する
+	-->
+	<update id="anonymizeViewer" parameterType="Long">
+		UPDATE
+			photo.portfolio_view_log
+		SET
+			account_no = 0,
+			ip_address = '',
+			country = '',
+			region = ''
+		WHERE
+			account_no = #{accountNo}
+	</update>
+
+	<delete id="delete" parameterType="com.web.gallery.infrastructure.persistence.entity.photo.PortfolioViewLogCondition">
+		DELETE FROM
+			photo.portfolio_view_log
+		<where>
+			<!-- 条件が1つも指定されていない場合にWHERE句なしのDELETE（全件削除）になるのを防ぐガード。
+			     抽出条件はファクトリメソッド経由での生成を前提としているが、builder()から直接組み立てられた
+			     場合でも1件も消さないようにする -->
+			<if test="portfolioAccountNo == null"> AND 1 = 0</if>
+			<if test="portfolioAccountNo != null"> AND portfolio_account_no = #{portfolioAccountNo}</if>
+			<if test="portfolioNo != null"> AND portfolio_no = #{portfolioNo}</if>
+		</where>
+	</delete>
+
+</mapper>

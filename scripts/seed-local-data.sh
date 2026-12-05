@@ -4,7 +4,7 @@
 # 【注意】実行するとローカルDB・MinIOのアカウント関連データを完全にリセットする
 #   - account、account_authority、location_mst、refresh_token、login_history、
 #     photo_mst、photo_tag_mst、photo_favorite、photo_view_log、photo_moderation_log、photo_list_filter_log、
-#     portfolio_mst、portfolio_photo、portfolio_tag_mst、frame_template_mst、inquiry_mst、inquiry_reply_mst を全件削除
+#     portfolio_mst、portfolio_photo、portfolio_tag_mst、portfolio_view_log、frame_template_mst、inquiry_mst、inquiry_reply_mst を全件削除
 #   - MinIO（web-gallery-local バケット）内の画像ファイルも全件削除
 # その上で、画面の全パターンを手動でのデータ追加なしに確認できるよう、以下を新規作成する
 #   - アカウント25件（権限4種、ロック状態・退会済み、一覧のページング用のダミー）
@@ -46,6 +46,7 @@ docker exec -i "$DB_CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP
 TRUNCATE TABLE
   common.inquiry_reply_mst,
   common.inquiry_mst,
+  photo.portfolio_view_log,
   photo.portfolio_tag_mst,
   photo.portfolio_photo,
   photo.portfolio_mst,

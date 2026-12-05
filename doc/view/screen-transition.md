@@ -276,6 +276,7 @@ sequenceDiagram
 ## ポートフォリオ公開ページフロー詳細
 
 公開ページは Server Component で描画し、Next.js のサーバーから portfolio-api（GraphQL）を呼ぶ（ブラウザからは呼ばない）。
+詳細ページの表示後、閲覧の記録だけはブラウザから REST API（Java）へ送る（ログイン中の閲覧者を特定するため。[portfolio-api](../architecture/portfolio-api.md) 参照）。
 
 ```mermaid
 sequenceDiagram
@@ -283,6 +284,7 @@ sequenceDiagram
     participant List as 公開ページ（一覧）
     participant Detail as 公開ページ（詳細）
     participant GQL as portfolio-api（GraphQL）
+    participant API as REST API
 
     Visitor->>List: /portfolio/{id} にアクセス
     List->>GQL: publishedPortfolios(accountId, limit: 20)
@@ -301,6 +303,8 @@ sequenceDiagram
     alt 公開中
         GQL-->>Detail: テーマ・説明文・タグ・テンプレートごとのレイアウト（画像は署名付きURL）
         Detail->>Detail: テンプレート（フィーチャー型・グリッド型）で描画
+        Detail->>API: POST /api/v1/accounts/{id}/portfolios/{no}/views（遷移元 document.referrer。ログイン中はアクセストークン付き）
+        API-->>Detail: 204（公開中・所有者本人以外の閲覧なら閲覧ログを記録。失敗しても表示は変えない）
     else 下書き・削除済み・存在しない
         GQL-->>Detail: null
         Detail->>Detail: 404（ポートフォリオが見つかりません）

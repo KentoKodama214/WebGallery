@@ -23,6 +23,7 @@ import com.web.gallery.presentation.controller.photo.FrameTemplateController;
 import com.web.gallery.presentation.controller.photo.PhotoController;
 import com.web.gallery.presentation.controller.photo.PhotoFavoriteController;
 import com.web.gallery.presentation.controller.photo.PortfolioController;
+import com.web.gallery.presentation.controller.photo.PortfolioViewController;
 import com.web.gallery.presentation.response.common.BadRequestResponse;
 import com.web.gallery.presentation.response.common.ErrorResponse;
 import io.swagger.v3.oas.annotations.Hidden;
@@ -61,7 +62,8 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
       LocationController.class,
       PhotoFavoriteController.class,
       PhotoController.class,
-      PortfolioController.class
+      PortfolioController.class,
+      PortfolioViewController.class
     })
 @Component
 public class CommonControllerAdvice {

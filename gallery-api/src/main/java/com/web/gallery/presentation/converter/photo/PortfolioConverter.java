@@ -8,8 +8,12 @@ import com.web.gallery.application.model.photo.PortfolioPhotoModelList;
 import com.web.gallery.application.model.photo.PortfolioPhotoSearchModel;
 import com.web.gallery.application.model.photo.PortfolioTagModel;
 import com.web.gallery.application.model.photo.PortfolioTagModelList;
+import com.web.gallery.application.model.photo.PortfolioViewModel;
 import com.web.gallery.domain.constant.Consts;
+import com.web.gallery.domain.model.account.AccountId;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.common.IpAddress;
+import com.web.gallery.domain.model.common.Referer;
 import com.web.gallery.domain.model.photo.PhotoNo;
 import com.web.gallery.domain.model.photo.PortfolioDescription;
 import com.web.gallery.domain.model.photo.PortfolioNo;
@@ -23,6 +27,7 @@ import com.web.gallery.presentation.request.photo.PortfolioPhotoSaveRequest;
 import com.web.gallery.presentation.request.photo.PortfolioPhotoSearchRequest;
 import com.web.gallery.presentation.request.photo.PortfolioSaveRequest;
 import com.web.gallery.presentation.request.photo.PortfolioTagSaveRequest;
+import com.web.gallery.presentation.request.photo.PortfolioViewRequest;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -103,6 +108,33 @@ public class PortfolioConverter {
         .accountNo(accountNo)
         .portfolioNo(portfolioNo)
         .direction(request.getDirection())
+        .build();
+  }
+
+  /**
+   * ポートフォリオ閲覧記録リクエスト・ログイン中のアカウント番号・パスパラメータ・送信元IPアドレスからPortfolioViewModelを生成する
+   *
+   * <p>リファラが未指定の場合は空文字とする
+   *
+   * @param request {@link PortfolioViewRequest}（バリデーション済み）
+   * @param accountNo ログイン中のアカウント番号（未ログインの場合はnull）
+   * @param portfolioAccountId ポートフォリオ所有者のアカウントID
+   * @param portfolioNo ポートフォリオ番号
+   * @param ipAddress 送信元IPアドレス
+   * @return {@link PortfolioViewModel}
+   */
+  public PortfolioViewModel toPortfolioViewModel(
+      PortfolioViewRequest request,
+      AccountNo accountNo,
+      AccountId portfolioAccountId,
+      PortfolioNo portfolioNo,
+      IpAddress ipAddress) {
+    return PortfolioViewModel.builder()
+        .accountNo(accountNo)
+        .portfolioAccountId(portfolioAccountId)
+        .portfolioNo(portfolioNo)
+        .ipAddress(ipAddress)
+        .referer(new Referer(Optional.ofNullable(request.getReferer()).orElse(Consts.STRING_EMPTY)))
         .build();
   }
 

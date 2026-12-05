@@ -50,8 +50,13 @@ export async function deleteE2eTestAccounts(): Promise<void> {
       `DELETE FROM photo.photo_tag_mst
         WHERE (account_no, photo_no) IN (SELECT account_no, photo_no FROM target_photos)`
     );
-    // ポートフォリオ写真は写真マスタ・ポートフォリオを、ポートフォリオタグはポートフォリオを参照するため、
-    // 写真マスタ・ポートフォリオより先に削除する
+    // ポートフォリオ写真は写真マスタ・ポートフォリオを、ポートフォリオタグ・閲覧ログはポートフォリオを参照するため、
+    // 写真マスタ・ポートフォリオより先に削除する。閲覧ログは、テスト用アカウントが閲覧者として残した分も削除する
+    await client.query(
+      `DELETE FROM photo.portfolio_view_log
+        WHERE portfolio_account_no IN (SELECT account_no FROM target_accounts)
+           OR account_no IN (SELECT account_no FROM target_accounts)`
+    );
     await client.query(
       `DELETE FROM photo.portfolio_photo
         WHERE account_no IN (SELECT account_no FROM target_accounts)`
