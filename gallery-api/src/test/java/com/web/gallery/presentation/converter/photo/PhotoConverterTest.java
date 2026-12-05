@@ -8,6 +8,7 @@ import com.web.gallery.application.model.photo.PhotoDetailModel;
 import com.web.gallery.application.model.photo.PhotoFavoriteModel;
 import com.web.gallery.application.model.photo.PhotoListGetModel;
 import com.web.gallery.application.model.photo.PhotoVisibilityChangeModel;
+import com.web.gallery.application.model.photo.ViewStatisticsGetModel;
 import com.web.gallery.domain.constant.Consts;
 import com.web.gallery.domain.enumeration.DirectionEnum;
 import com.web.gallery.domain.enumeration.SortPhotoEnum;
@@ -26,8 +27,12 @@ import com.web.gallery.presentation.request.photo.PhotoFavoriteRegistRequest;
 import com.web.gallery.presentation.request.photo.PhotoListRequest;
 import com.web.gallery.presentation.request.photo.PhotoSaveRequest;
 import com.web.gallery.presentation.request.photo.PhotoTagSaveRequest;
+import com.web.gallery.presentation.request.photo.ViewStatisticsRequest;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -508,6 +513,46 @@ class PhotoConverterTest {
       assertEquals(new AccountNo(99L), actual.getAdminAccountNo());
       assertTrue(actual.getIsHiddenByAdmin().value());
       assertEquals("不適切な画像のため", actual.getReason().value());
+    }
+  }
+
+  @Nested
+  @Order(9)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class toViewStatisticsGetModel {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：開始日の0時（日本時間）から終了日の翌日0時（日本時間）までの期間に変換されること")
+    void toViewStatisticsGetModel_allFieldsSet() {
+      ViewStatisticsRequest request = new ViewStatisticsRequest();
+      request.setFromDate(LocalDate.of(2026, 11, 1));
+      request.setToDate(LocalDate.of(2026, 11, 30));
+
+      ViewStatisticsGetModel actual = photoConverter.toViewStatisticsGetModel(request);
+
+      assertEquals(
+          OffsetDateTime.of(2026, 11, 1, 0, 0, 0, 0, ZoneOffset.ofHours(9)),
+          actual.getFromDateTime());
+      assertEquals(
+          OffsetDateTime.of(2026, 12, 1, 0, 0, 0, 0, ZoneOffset.ofHours(9)),
+          actual.getToDateTime());
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("正常系：開始日と終了日が同じ日の場合、その日1日分の期間に変換されること")
+    void toViewStatisticsGetModel_same_day() {
+      ViewStatisticsRequest request = new ViewStatisticsRequest();
+      request.setFromDate(LocalDate.of(2026, 12, 31));
+      request.setToDate(LocalDate.of(2026, 12, 31));
+
+      ViewStatisticsGetModel actual = photoConverter.toViewStatisticsGetModel(request);
+
+      assertEquals(
+          OffsetDateTime.of(2026, 12, 31, 0, 0, 0, 0, ZoneOffset.ofHours(9)),
+          actual.getFromDateTime());
+      assertEquals(
+          OffsetDateTime.of(2027, 1, 1, 0, 0, 0, 0, ZoneOffset.ofHours(9)), actual.getToDateTime());
     }
   }
 }

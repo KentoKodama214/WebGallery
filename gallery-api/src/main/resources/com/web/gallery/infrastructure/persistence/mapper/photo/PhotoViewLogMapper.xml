@@ -58,4 +58,160 @@
 		</where>
 	</delete>
 
+	<!--
+		以下は管理者用アクセス解析の集計。期間は created_at（閲覧日時）で絞り込み、開始日時を含み終了日時を含まない。
+		写真の削除は論理削除（is_deleted）のため、削除済みの写真への閲覧も集計に含める
+	-->
+	<resultMap id="PhotoViewCountDtoResultMap" type="com.web.gallery.infrastructure.persistence.dto.photo.PhotoViewCountDto">
+		<result column="accountNo" property="accountNo"/>
+		<result column="accountId" property="accountId"/>
+		<result column="accountName" property="accountName"/>
+		<result column="photoNo" property="photoNo"/>
+		<result column="photoJapaneseTitle" property="photoJapaneseTitle"/>
+		<result column="viewCount" property="viewCount"/>
+	</resultMap>
+
+	<resultMap id="AccountViewCountDtoResultMap" type="com.web.gallery.infrastructure.persistence.dto.photo.AccountViewCountDto">
+		<result column="accountNo" property="accountNo"/>
+		<result column="accountId" property="accountId"/>
+		<result column="accountName" property="accountName"/>
+		<result column="viewCount" property="viewCount"/>
+	</resultMap>
+
+	<resultMap id="CountryViewCountDtoResultMap" type="com.web.gallery.infrastructure.persistence.dto.photo.CountryViewCountDto">
+		<result column="country" property="country"/>
+		<result column="viewCount" property="viewCount"/>
+	</resultMap>
+
+	<sql id="periodWhere">
+		photo_view_log.created_at &gt;= #{fromDateTime}
+		AND photo_view_log.created_at &lt; #{toDateTime}
+	</sql>
+
+	<select id="selectPhotoRanking" parameterType="com.web.gallery.infrastructure.persistence.dto.photo.ViewStatisticsGetDto" resultMap="PhotoViewCountDtoResultMap">
+		SELECT
+			photo_view_log.photo_account_no AS accountNo,
+			account.account_id AS accountId,
+			account.account_name AS accountName,
+			photo_view_log.photo_no AS photoNo,
+			photo_mst.photo_japanese_title AS photoJapaneseTitle,
+			COUNT(*) AS viewCount
+		FROM
+			photo.photo_view_log photo_view_log
+		INNER JOIN photo.photo_mst photo_mst ON
+			photo_mst.account_no = photo_view_log.photo_account_no
+			AND photo_mst.photo_no = photo_view_log.photo_no
+		INNER JOIN common.account account ON
+			account.account_no = photo_view_log.photo_account_no
+		WHERE
+			<include refid="periodWhere"/>
+		GROUP BY
+			photo_view_log.photo_account_no,
+			account.account_id,
+			account.account_name,
+			photo_view_log.photo_no,
+			photo_mst.photo_japanese_title
+		ORDER BY viewCount DESC, photo_view_log.photo_account_no ASC, photo_view_log.photo_no ASC
+		LIMIT #{rankingLimit}
+	</select>
+
+	<select id="selectAccountRanking" parameterType="com.web.gallery.infrastructure.persistence.dto.photo.ViewStatisticsGetDto" resultMap="AccountViewCountDtoResultMap">
+		SELECT
+			photo_view_log.photo_account_no AS accountNo,
+			account.account_id AS accountId,
+			account.account_name AS accountName,
+			COUNT(*) AS viewCount
+		FROM
+			photo.photo_view_log photo_view_log
+		INNER JOIN common.account account ON
+			account.account_no = photo_view_log.photo_account_no
+		WHERE
+			<include refid="periodWhere"/>
+		GROUP BY
+			photo_view_log.photo_account_no,
+			account.account_id,
+			account.account_name
+		ORDER BY viewCount DESC, photo_view_log.photo_account_no ASC
+		LIMIT #{rankingLimit}
+	</select>
+
+	<!--
+		上位のアカウントの選び方（閲覧数の多い順、同数はアカウント番号の昇順）は selectAccountRanking と揃える。
+		アカウント内の写真は閲覧数の多い順（同数は写真番号の昇順）に順位を付け、上位のみを返す
+	-->
+	<select id="selectAccountPhotoBreakdown" parameterType="com.web.gallery.infrastructure.persistence.dto.photo.ViewStatisticsGetDto" resultMap="PhotoViewCountDtoResultMap">
+		WITH period_log AS (
+			SELECT
+				photo_view_log.photo_account_no,
+				photo_view_log.photo_no
+			FROM
+				photo.photo_view_log photo_view_log
+			WHERE
+				<include refid="periodWhere"/>
+		),
+		top_account AS (
+			SELECT
+				photo_account_no,
+				COUNT(*) AS account_view_count
+			FROM
+				period_log
+			GROUP BY
+				photo_account_no
+			ORDER BY account_view_count DESC, photo_account_no ASC
+			LIMIT #{rankingLimit}
+		),
+		item_count AS (
+			SELECT
+				period_log.photo_account_no,
+				period_log.photo_no,
+				COUNT(*) AS view_count,
+				ROW_NUMBER() OVER (
+					PARTITION BY period_log.photo_account_no
+					ORDER BY COUNT(*) DESC, period_log.photo_no ASC
+				) AS rank_in_account
+			FROM
+				period_log
+			INNER JOIN top_account ON
+				top_account.photo_account_no = period_log.photo_account_no
+			GROUP BY
+				period_log.photo_account_no,
+				period_log.photo_no
+		)
+		SELECT
+			item_count.photo_account_no AS accountNo,
+			account.account_id AS accountId,
+			account.account_name AS accountName,
+			item_count.photo_no AS photoNo,
+			photo_mst.photo_japanese_title AS photoJapaneseTitle,
+			item_count.view_count AS viewCount
+		FROM
+			item_count
+		INNER JOIN top_account ON
+			top_account.photo_account_no = item_count.photo_account_no
+		INNER JOIN photo.photo_mst photo_mst ON
+			photo_mst.account_no = item_count.photo_account_no
+			AND photo_mst.photo_no = item_count.photo_no
+		INNER JOIN common.account account ON
+			account.account_no = item_count.photo_account_no
+		WHERE
+			item_count.rank_in_account &lt;= #{breakdownItemLimit}
+		ORDER BY
+			top_account.account_view_count DESC,
+			item_count.photo_account_no ASC,
+			item_count.rank_in_account ASC
+	</select>
+
+	<select id="selectCountryRanking" parameterType="com.web.gallery.infrastructure.persistence.dto.photo.ViewStatisticsGetDto" resultMap="CountryViewCountDtoResultMap">
+		SELECT
+			photo_view_log.country AS country,
+			COUNT(*) AS viewCount
+		FROM
+			photo.photo_view_log photo_view_log
+		WHERE
+			<include refid="periodWhere"/>
+		GROUP BY
+			photo_view_log.country
+		ORDER BY viewCount DESC, photo_view_log.country ASC
+	</select>
+
 </mapper>

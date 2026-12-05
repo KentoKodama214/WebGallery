@@ -43,6 +43,8 @@ ALTER TABLE photo.portfolio_view_log
 /* Create Indexes */
 -- ポートフォリオ単位の閲覧回数集計で使用する
 CREATE INDEX idx_portfolio_view_log_portfolio ON photo.portfolio_view_log (portfolio_account_no, portfolio_no);
+-- 管理者用アクセス解析で、閲覧日時の期間による絞り込みに使用する
+CREATE INDEX idx_portfolio_view_log_created_at ON photo.portfolio_view_log (created_at);
 
 
 /* Comments */

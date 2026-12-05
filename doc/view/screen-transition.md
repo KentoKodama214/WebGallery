@@ -25,6 +25,7 @@
 | 19 | 管理者写真管理 | `admin_photo_management` | `/admin/photo_management` | 認証必須（管理者のみ） |
 | 20 | 額縁テンプレート（一覧） | `frame_templates` | `/{accountId}/portfolio_setting/frame_templates` | 認証必須（本人のみ） |
 | 21 | 額縁テンプレート作成・編集 | `frame_template_edit` | `/{accountId}/portfolio_setting/frame_templates/edit`（編集時は `?frameTemplateNo=`） | 認証必須（本人のみ） |
+| 22 | 管理者アクセス解析 | `admin_view_statistics` | `/admin/view_statistics` | 認証必須（管理者のみ） |
 
 ### 404 の扱い
 
@@ -90,6 +91,7 @@ graph TD
         ADMIN_INQUIRY["管理者お問い合わせ管理<br/>/admin/inquiry_management"]
         ADMIN_INQUIRY_DETAIL["管理者お問い合わせ詳細<br/>/admin/inquiry_management/detail"]
         ADMIN_PHOTO["管理者写真管理<br/>/admin/photo_management"]
+        ADMIN_VIEW_STATISTICS["管理者アクセス解析<br/>/admin/view_statistics"]
     end
 
     ACCOUNT_LIST -->|ギャラリーボタン| PHOTO_LIST
@@ -530,6 +532,38 @@ sequenceDiagram
 
 ---
 
+## 管理者アクセス解析フロー
+
+写真詳細の閲覧ログ（`photo.photo_view_log`）とポートフォリオ公開ページの閲覧ログ（`photo.portfolio_view_log`）を、
+閲覧日時（`created_at`。日本時間の開始日〜終了日、両端を含む）で絞り込み、閲覧数の多い順に横棒グラフで表示する。
+集計は「写真・ポートフォリオごと（上位100件）」「所有者アカウントごと（上位100件）」
+「アカウントごとの写真・ポートフォリオ別の内訳（上位100アカウント。各アカウントの上位5件を個別に、残りを「その他」として積み上げる）」
+「閲覧者の国ごと（全件。国を解決できなかった閲覧は「不明」）」の4つ。
+写真は論理削除のため削除済みの写真への閲覧も集計に含み、ポートフォリオは削除時にログも削除されるため存在するもののみが対象となる。
+
+```mermaid
+sequenceDiagram
+    actor Admin as 管理者
+    participant Statistics as 管理者アクセス解析画面
+    participant API as REST API
+
+    Admin->>Statistics: /admin/view_statistics にアクセス
+    Statistics->>API: GET /api/v1/admin/view-statistics/photos?fromDate={30日前}&toDate={今日}
+    API-->>Statistics: 写真詳細の4つの集計を返却
+    alt 集計対象を切り替え
+        Admin->>Statistics: 「ポートフォリオ」を選択
+        Statistics->>API: GET /api/v1/admin/view-statistics/portfolios?fromDate=&toDate=
+        API-->>Statistics: ポートフォリオの4つの集計を返却
+    else 期間を変更
+        Admin->>Statistics: 開始日・終了日を入力して「集計」
+        Statistics->>Statistics: 開始日が終了日より後ならエラー表示（APIは呼ばない）
+        Statistics->>API: GET /api/v1/admin/view-statistics/{photos|portfolios}?fromDate=&toDate=
+        API-->>Statistics: 集計結果を返却
+    end
+```
+
+---
+
 ## 遷移詳細テーブル
 
 ### ルート (`/`)
@@ -775,6 +809,14 @@ sequenceDiagram
 | 非公開にする／非公開を解除 → 失敗 | 同画面（エラー表示） | 画面内表示 |
 | サムネイル選択 | 画像（別タブ） | リンク |
 
+### 管理者アクセス解析 (`/admin/view_statistics`)
+
+| 操作 | 遷移先 | 方式 |
+|------|--------|------|
+| 集計対象（写真詳細・ポートフォリオ）の切り替え | 同画面（グラフ更新） | AJAX |
+| 期間を入力して「集計」 → 成功 | 同画面（グラフ更新） | AJAX |
+| 期間を入力して「集計」 → 開始日が終了日より後 | 同画面（エラー表示） | 画面内表示 |
+
 ---
 
 ## REST API（画面遷移に関連するもの）
@@ -821,6 +863,8 @@ sequenceDiagram
 | `/api/v1/admin/inquiries/{inquiryId}/replies` | POST | 管理者お問い合わせ詳細 | なし（詳細再取得） |
 | `/api/v1/admin/photos` | GET | 管理者写真管理 | なし（データ表示） |
 | `/api/v1/admin/photos/{accountNo}/{photoNo}/visibility` | PUT | 管理者写真管理 | なし（該当の写真の状態を更新） |
+| `/api/v1/admin/view-statistics/photos?fromDate=&toDate=` | GET | 管理者アクセス解析 | なし（データ表示） |
+| `/api/v1/admin/view-statistics/portfolios?fromDate=&toDate=` | GET | 管理者アクセス解析 | なし（データ表示） |
 
 ポートフォリオ公開ページ（`/portfolio/**`）は上記の REST API を使わず、Next.js のサーバー（Server Component）から
 portfolio-api の GraphQL（`publishedPortfolios`・`publishedPortfolio`）を呼ぶ。詳細は [portfolio-api](../architecture/portfolio-api.md) を参照。

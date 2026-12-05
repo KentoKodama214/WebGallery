@@ -17,7 +17,7 @@
 | 9 | body | 本文 | text | - | お問い合わせの本文、または返信の本文。空文字不可 | inquiry_mst, inquiry_reply_mst |
 | 10 | caption | キャプション | text | '""' | 写真の説明文 | photo_mst |
 | 11 | country | 国 | varchar(2) | '' | IPアドレスから解決したISO 3166-1 alpha-2コード。未解決時は空文字 | login_history, photo_list_filter_log, photo_view_log, portfolio_view_log |
-| 12 | created_at | 作成日時 | timestamp with time zone | - / NOW() | レコード作成日時（タイムゾーン付き） | account, account_authority, kbn_mst, location_mst, refresh_token, photo_mst, photo_tag_mst, photo_favorite, login_history, photo_list_filter_log, photo_view_log, photo_moderation_log, inquiry_mst, inquiry_reply_mst, portfolio_mst, portfolio_photo, portfolio_tag_mst, portfolio_view_log, frame_template_mst |
+| 12 | created_at | 作成日時 | timestamp with time zone | - / NOW() | レコード作成日時（タイムゾーン付き）。photo_view_log・portfolio_view_logでは閲覧日時を表し、管理者用アクセス解析の期間絞り込み用インデックスあり | account, account_authority, kbn_mst, location_mst, refresh_token, photo_mst, photo_tag_mst, photo_favorite, login_history, photo_list_filter_log, photo_view_log, photo_moderation_log, inquiry_mst, inquiry_reply_mst, portfolio_mst, portfolio_photo, portfolio_tag_mst, portfolio_view_log, frame_template_mst |
 | 13 | created_by | 作成者 | bigint（kbn_mstのみint） | - | レコードを作成したアカウント番号。システム側が作成した場合は'0'を入れる | account, account_authority, kbn_mst, location_mst, photo_mst, photo_tag_mst, photo_favorite, login_history, photo_list_filter_log, photo_view_log, photo_moderation_log, inquiry_mst, inquiry_reply_mst, portfolio_mst, portfolio_photo, portfolio_tag_mst, portfolio_view_log, frame_template_mst |
 | 14 | description | 説明文 | text | '' | ポートフォリオの説明文 | portfolio_mst |
 | 15 | direction_kbn | 写真の向き | photo.direction_enum | 'none' | vertical（縦）/horizontal（横）/square（正方形）/none（未設定） | photo_mst, photo_list_filter_log |

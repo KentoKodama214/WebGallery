@@ -1,7 +1,12 @@
 package com.web.gallery.infrastructure.persistence.mapper.photo;
 
+import com.web.gallery.infrastructure.persistence.dto.photo.AccountViewCountDto;
+import com.web.gallery.infrastructure.persistence.dto.photo.CountryViewCountDto;
+import com.web.gallery.infrastructure.persistence.dto.photo.PhotoViewCountDto;
+import com.web.gallery.infrastructure.persistence.dto.photo.ViewStatisticsGetDto;
 import com.web.gallery.infrastructure.persistence.entity.photo.PhotoViewLog;
 import com.web.gallery.infrastructure.persistence.entity.photo.PhotoViewLogCondition;
+import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 
 /**
@@ -41,4 +46,44 @@ public interface PhotoViewLogMapper {
    * @return 削除件数
    */
   public Integer delete(PhotoViewLogCondition condition);
+
+  /**
+   * 期間内の写真ごとの閲覧数を、閲覧数の多い順に上位から取得する
+   *
+   * <p>同数の場合はアカウント番号・写真番号の昇順とする
+   *
+   * @param dto {@link ViewStatisticsGetDto}
+   * @return {@link PhotoViewCountDto}のリスト
+   */
+  public List<PhotoViewCountDto> selectPhotoRanking(ViewStatisticsGetDto dto);
+
+  /**
+   * 期間内の写真所有者のアカウントごとの閲覧数を、閲覧数の多い順に上位から取得する
+   *
+   * <p>同数の場合はアカウント番号の昇順とする
+   *
+   * @param dto {@link ViewStatisticsGetDto}
+   * @return {@link AccountViewCountDto}のリスト
+   */
+  public List<AccountViewCountDto> selectAccountRanking(ViewStatisticsGetDto dto);
+
+  /**
+   * 期間内のアカウントごとの写真別の閲覧数の内訳を取得する
+   *
+   * <p>{@link #selectAccountRanking}と同じ上位のアカウントについて、アカウントの閲覧数の多い順に、 アカウント内では閲覧数の多い写真から上位のみを並べる
+   *
+   * @param dto {@link ViewStatisticsGetDto}
+   * @return {@link PhotoViewCountDto}のリスト
+   */
+  public List<PhotoViewCountDto> selectAccountPhotoBreakdown(ViewStatisticsGetDto dto);
+
+  /**
+   * 期間内の閲覧者の国ごとの閲覧数を、閲覧数の多い順に全件取得する
+   *
+   * <p>国を解決できなかった閲覧（空文字）も1件の国として集計する。同数の場合は国コードの昇順とする
+   *
+   * @param dto {@link ViewStatisticsGetDto}
+   * @return {@link CountryViewCountDto}のリスト
+   */
+  public List<CountryViewCountDto> selectCountryRanking(ViewStatisticsGetDto dto);
 }
