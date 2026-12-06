@@ -68,6 +68,19 @@ id = "GHSA-qxr8-q827-836c"
 ignoreUntil = 2026-12-31
 reason = "修正版はglob 14.0.6以降（新メジャー）のみで、jest 30.5.2（最新）がglob ^13を要求。Jest実行時のみ利用するdevDependencyで、ignoreパターンは自リポジトリのJest設定由来で外部入力を受けないため影響なし。"
 
+# glob（テスト実行時のみ利用するdevDependency）
+#   ignoreオプションの絶対パターンを組み立てる際、root/cwdのパスをminimatch.escape()で{}をエスケープせずに埋め込むため、
+#   パスにブレースを含むとブレース展開されて除外が黙って効かなくなる（〜14.0.5）。
+#   依存チェーン：jest / ts-jest → @jest/reporters・jest-config・jest-runtime → glob@13.0.6
+#                jest / ts-jest → @jest/transform → babel-plugin-istanbul → test-exclude@7.0.2 → glob@10.5.0
+#   修正版は新メジャーの14.0.6以降のみ（13系の最新13.0.7も未修正）。
+#   jest-config・@jest/reporters・jest-runtime 30.5.2、test-exclude（いずれも最新）がglob ^13.0.6を要求しており、上流を更新しても回避できない。
+#   root/cwdはリポジトリのパス、ignoreパターンは自リポジトリのJest設定由来で外部入力を受けないため、実際の影響はない。
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2026-12-31
+reason = "修正版はglob 14.0.6以降（新メジャー）のみで、13系最新の13.0.7も未修正。jest 30.5.2・test-exclude（いずれも最新）がglob ^13を要求。Jest実行時のみ利用するdevDependencyで、root/cwd・ignoreパターンとも外部入力を受けないため影響なし。"
+
 # minimatch（ビルド・テスト時のみ利用するdevDependency）
 #   optimizationLevel >= 2のとき、**/../ を含むパターンでglobPartsが増殖し、続く二乗オーダーの比較でCPU・メモリを消費するDoS。
 #   依存チェーン：eslint / eslint-config-next配下の各プラグイン → minimatch@3.1.5
