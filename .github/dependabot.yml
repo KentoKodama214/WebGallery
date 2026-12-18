@@ -14,6 +14,13 @@ updates:
       backend-dependencies:
         patterns:
           - "*"
+    ignore:
+      # Spring Boot 4.2系は@Nestedテストクラスに外側クラスではなく内側クラスを渡すようになり、
+      # mybatis-spring-boot-starter-test 4.1.0のMybatisTypeExcludeFilterが@MybatisTestを
+      # 見つけられずNPEとなるため、@MybatisTestを使う結合テストが失敗する（2026-12-14時点で未対応）
+      # https://github.com/mybatis/spring-boot-starter/issues/1308
+      - dependency-name: "org.springframework.boot"
+        versions: [">=4.2.0"]
 
   # frontend（pnpm）
   - package-ecosystem: "npm"
