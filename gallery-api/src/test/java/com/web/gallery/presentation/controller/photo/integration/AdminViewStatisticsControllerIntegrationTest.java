@@ -12,7 +12,6 @@ import com.web.gallery.domain.enumeration.ErrorEnum;
 import com.web.gallery.domain.model.account.AccountId;
 import com.web.gallery.domain.model.account.AccountName;
 import com.web.gallery.domain.model.account.AccountNo;
-import com.web.gallery.domain.model.account.Password;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Nested;
@@ -53,7 +52,6 @@ public class AdminViewStatisticsControllerIntegrationTest {
             .accountNo(new AccountNo(accountNo))
             .accountId(new AccountId(accountId))
             .accountName(new AccountName(accountId.toUpperCase()))
-            .password(new Password("$2a$10$password1"))
             .authorityKbn(authorityKbn)
             .build();
     AccountPrincipal accountPrincipal = new AccountPrincipal(sessionAccount, 0);
