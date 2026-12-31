@@ -30,6 +30,13 @@ public class RateLimitConfig {
   private final Bucket general;
 
   /**
+   * ポートフォリオ閲覧記録エンドポイントのしきい値
+   *
+   * <p>未ログインで閲覧ログを書き込めるため、統計の水増し・ログ表の肥大化を抑えるよう {@link #general} とは別の枠で絞る
+   */
+  private final Bucket viewLog;
+
+  /**
    * 1カテゴリ分の固定ウィンドウしきい値
    *
    * @param capacity ウィンドウ内で許可する最大リクエスト数

@@ -3,6 +3,7 @@ package com.web.gallery.application.service.impl.photo;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.web.gallery.application.config.AccessLogConfig;
 import com.web.gallery.application.model.photo.AccountViewCountModelList;
 import com.web.gallery.application.model.photo.CountryViewCountModelList;
 import com.web.gallery.application.model.photo.PhotoViewCountModelList;
@@ -11,6 +12,8 @@ import com.web.gallery.application.model.photo.PortfolioViewCountModelList;
 import com.web.gallery.application.model.photo.PortfolioViewStatisticsModel;
 import com.web.gallery.application.model.photo.ViewStatisticsGetModel;
 import com.web.gallery.domain.constant.Consts;
+import com.web.gallery.domain.model.common.AccessLogRetentionDays;
+import com.web.gallery.infrastructure.persistence.repository.photo.PhotoListFilterLogRepositoryImpl;
 import com.web.gallery.infrastructure.persistence.repository.photo.PhotoViewLogRepositoryImpl;
 import com.web.gallery.infrastructure.persistence.repository.photo.PortfolioViewLogRepositoryImpl;
 import java.time.OffsetDateTime;
@@ -34,6 +37,10 @@ public class ViewStatisticsServiceImplTest {
   @Mock private PhotoViewLogRepositoryImpl photoViewLogRepository;
 
   @Mock private PortfolioViewLogRepositoryImpl portfolioViewLogRepository;
+
+  @Mock private PhotoListFilterLogRepositoryImpl photoListFilterLogRepository;
+
+  @Mock private AccessLogConfig accessLogConfig;
 
   private final ViewStatisticsGetModel model =
       ViewStatisticsGetModel.builder()
@@ -89,6 +96,27 @@ public class ViewStatisticsServiceImplTest {
       assertSame(expected, actual);
       verify(portfolioViewLogRepository, times(1)).getViewStatistics(model);
       verifyNoInteractions(photoViewLogRepository);
+    }
+  }
+
+  @Nested
+  @Order(3)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class purgeExpiredAccessLogs {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：設定の保持日数で、写真詳細・ポートフォリオの閲覧ログと写真一覧の絞り込みログを削除すること")
+    void purgeExpiredAccessLogs_success() {
+      doReturn(395).when(accessLogConfig).getRetentionDays();
+      doReturn(1).when(photoViewLogRepository).deleteExpired(new AccessLogRetentionDays(395));
+      doReturn(2).when(portfolioViewLogRepository).deleteExpired(new AccessLogRetentionDays(395));
+      doReturn(3).when(photoListFilterLogRepository).deleteExpired(new AccessLogRetentionDays(395));
+
+      viewStatisticsServiceImpl.purgeExpiredAccessLogs();
+
+      verify(photoViewLogRepository, times(1)).deleteExpired(new AccessLogRetentionDays(395));
+      verify(portfolioViewLogRepository, times(1)).deleteExpired(new AccessLogRetentionDays(395));
+      verify(photoListFilterLogRepository, times(1)).deleteExpired(new AccessLogRetentionDays(395));
     }
   }
 }

@@ -8,6 +8,7 @@ import com.web.gallery.infrastructure.persistence.entity.photo.PhotoViewLog;
 import com.web.gallery.infrastructure.persistence.entity.photo.PhotoViewLogCondition;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 /**
  * 写真詳細閲覧ログテーブルのMapperクラス
@@ -22,9 +23,30 @@ public interface PhotoViewLogMapper {
    * 写真詳細閲覧ログを登録する
    *
    * @param photoViewLog {@link PhotoViewLog}
-   * @return 登録件数
+   * @param dedupWindowMinutes 重複排除の時間幅（分）
+   * @return 登録件数（重複排除の時間幅内に同じ記録がある場合は0）
    */
-  public Integer insert(PhotoViewLog photoViewLog);
+  public Integer insert(
+      @Param("log") PhotoViewLog photoViewLog,
+      @Param("dedupWindowMinutes") Integer dedupWindowMinutes);
+
+  /**
+   * 重複排除の判定を直列化するためのトランザクションレベルのアドバイザリロックを取得する
+   *
+   * <p>トランザクション終了時に自動で解放される
+   *
+   * @param lockKey ロックキー（対象・送信元IP・閲覧者を連結した文字列）
+   * @return 常に1（ロック取得の完了を表す）
+   */
+  public Integer lockForDedup(@Param("lockKey") String lockKey);
+
+  /**
+   * 保持期間を過ぎたログを削除する
+   *
+   * @param retentionDays 保持日数
+   * @return 削除件数
+   */
+  public Integer deleteExpired(@Param("retentionDays") Integer retentionDays);
 
   /**
    * 指定アカウントが「閲覧者」として残したログを匿名化する

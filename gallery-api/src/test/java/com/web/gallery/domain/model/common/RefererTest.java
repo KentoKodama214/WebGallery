@@ -33,4 +33,38 @@ class RefererTest {
       assertThrows(IllegalArgumentException.class, () -> new Referer(null));
     }
   }
+
+  @Nested
+  @Order(2)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class toOrigin {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：パス・クエリ文字列・フラグメントを除き、スキームとホストを小文字にしたオリジンを返すこと")
+    void toOrigin_success() {
+      assertEquals(
+          new Referer("https://example.com"),
+          new Referer("HTTPS://Example.COM/search?q=keyword&token=abc#top").toOrigin());
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("正常系：既定以外のポート番号は残すこと")
+    void toOrigin_withPort() {
+      assertEquals(
+          new Referer("http://localhost:3000"),
+          new Referer("http://localhost:3000/aaaaaaaa/photo_list").toOrigin());
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("異常系：空文字・http(s)以外のスキーム・解釈できない値の場合、空文字を返すこと")
+    void toOrigin_invalid() {
+      assertEquals(new Referer(""), new Referer("").toOrigin());
+      assertEquals(new Referer(""), new Referer("javascript:alert(1)").toOrigin());
+      assertEquals(new Referer(""), new Referer("android-app://com.example/").toOrigin());
+      assertEquals(new Referer(""), new Referer("https://exa mple.com/").toOrigin());
+      assertEquals(new Referer(""), new Referer("/relative/path").toOrigin());
+    }
+  }
 }

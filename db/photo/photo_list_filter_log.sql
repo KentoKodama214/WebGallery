@@ -19,7 +19,7 @@ CREATE TABLE photo.photo_list_filter_log
 	tag_list varchar(500) NOT NULL DEFAULT '',
 	-- 並び順
 	sort_by photo.sort_photo_enum NOT NULL,
-	-- リファラ（遷移元URL、取得できない場合は空文字）
+	-- リファラ（遷移元のオリジン。パス・クエリ文字列は保存しない。取得できない場合は空文字）
 	referer varchar(2048) NOT NULL DEFAULT '',
 	-- 送信元IPアドレス
 	ip_address varchar(45) NOT NULL,
@@ -58,7 +58,7 @@ COMMENT ON COLUMN photo.photo_list_filter_log.direction_kbn IS '向き区分: ve
 COMMENT ON COLUMN photo.photo_list_filter_log.is_favorite IS 'お気に入り写真のみ絞り込みフラグ';
 COMMENT ON COLUMN photo.photo_list_filter_log.tag_list IS 'タグリスト（リクエストされた生文字列、空文字可）';
 COMMENT ON COLUMN photo.photo_list_filter_log.sort_by IS '並び順: photo_at(撮影日順)、favorite(お気に入り数順)、season(季節順)';
-COMMENT ON COLUMN photo.photo_list_filter_log.referer IS 'リファラ（遷移元URL、取得できない場合は空文字）';
+COMMENT ON COLUMN photo.photo_list_filter_log.referer IS 'リファラ（遷移元のオリジン。パス・クエリ文字列は保存しない。取得できない場合は空文字）';
 COMMENT ON COLUMN photo.photo_list_filter_log.ip_address IS '送信元IPアドレス';
 COMMENT ON COLUMN photo.photo_list_filter_log.country IS '国: ISO 3166-1 alpha-2コード。未解決時は空文字';
 COMMENT ON COLUMN photo.photo_list_filter_log.region IS '地域: 都道府県等のサブディビジョン名。未解決時は空文字';

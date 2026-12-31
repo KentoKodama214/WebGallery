@@ -4,7 +4,8 @@
 
 <mapper namespace="com.web.gallery.infrastructure.persistence.mapper.photo.PhotoViewLogMapper">
 
-	<insert id="insert" parameterType="com.web.gallery.infrastructure.persistence.entity.photo.PhotoViewLog">
+<!-- 同じ写真・送信元IP・閲覧者の記録が重複排除の時間幅（分）内にあれば登録しない -->
+	<insert id="insert">
 		INSERT INTO photo.photo_view_log (
 			photo_account_no,
 			account_no,
@@ -15,18 +16,50 @@
 			region,
 			created_by,
 			created_at
-		) VALUES (
-			#{photoAccountNo},
-			#{accountNo},
-			#{photoNo},
-			COALESCE(#{referer}, ''),
-			#{ipAddress},
-			COALESCE(#{country}, ''),
-			COALESCE(#{region}, ''),
-			#{createdBy},
-			COALESCE(#{createdAt}, NOW())
 		)
+		SELECT
+			#{log.photoAccountNo},
+			#{log.accountNo},
+			#{log.photoNo},
+			COALESCE(#{log.referer}, ''),
+			#{log.ipAddress},
+			COALESCE(#{log.country}, ''),
+			COALESCE(#{log.region}, ''),
+			#{log.createdBy},
+			COALESCE(#{log.createdAt}, NOW())
+		WHERE
+			NOT EXISTS (
+				SELECT
+					1
+				FROM
+					photo.photo_view_log
+				WHERE
+					photo_account_no = #{log.photoAccountNo}
+					AND photo_no = #{log.photoNo}
+					AND ip_address = #{log.ipAddress}
+					AND account_no = #{log.accountNo}
+					AND created_at &gt; NOW() - make_interval(mins =&gt; #{dedupWindowMinutes})
+			)
 	</insert>
+
+	<!-- 重複排除の判定（直後のINSERT）を、同じ送信元IP・閲覧者・対象の記録の間で直列化する。
+	     判定とINSERTを別の文にすることで、ロック待ちの後のINSERTが先行のコミット結果を参照できる（READ COMMITTED）。
+	     トランザクション終了時に自動で解放される -->
+	<select id="lockForDedup" resultType="java.lang.Integer">
+		WITH advisory_lock AS (
+			SELECT pg_advisory_xact_lock(hashtextextended(#{lockKey}, 0))
+		)
+		SELECT 1 FROM advisory_lock
+	</select>
+
+	<!-- 保持期間を過ぎたログを削除する（created_at のインデックスを使う） -->
+	<delete id="deleteExpired" parameterType="java.lang.Integer">
+		DELETE FROM
+			photo.photo_view_log
+		WHERE
+			created_at &lt; NOW() - make_interval(days =&gt; #{retentionDays})
+	</delete>
+
 
 	<!--
 		退会したアカウントが「閲覧者」として残したログを匿名化する。account_no（閲覧者）は

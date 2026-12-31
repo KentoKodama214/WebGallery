@@ -4,6 +4,8 @@ import com.web.gallery.application.model.photo.PhotoViewLogModel;
 import com.web.gallery.application.model.photo.PhotoViewStatisticsModel;
 import com.web.gallery.application.model.photo.ViewStatisticsGetModel;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.common.AccessLogDedupWindowMinutes;
+import com.web.gallery.domain.model.common.AccessLogRetentionDays;
 
 /**
  * 写真詳細閲覧ログデータを永続化するRepositoryクラス
@@ -16,9 +18,20 @@ public interface PhotoViewLogRepository {
   /**
    * 写真詳細閲覧ログを保存する
    *
+   * <p>同じ写真・送信元IP・閲覧者の記録が重複排除の時間幅内にある場合は記録しない（統計の水増し・ログ表の肥大化を防ぐ）
+   *
    * @param photoViewLogModel {@link PhotoViewLogModel}
+   * @param dedupWindowMinutes 重複排除の時間幅（分）
    */
-  void save(PhotoViewLogModel photoViewLogModel);
+  void save(PhotoViewLogModel photoViewLogModel, AccessLogDedupWindowMinutes dedupWindowMinutes);
+
+  /**
+   * 保持期間を過ぎた写真詳細閲覧ログを削除する
+   *
+   * @param retentionDays 保持日数
+   * @return 削除件数
+   */
+  Integer deleteExpired(AccessLogRetentionDays retentionDays);
 
   /**
    * 写真アカウント番号に該当する写真詳細閲覧ログを削除する

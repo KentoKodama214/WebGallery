@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 
 import com.web.gallery.application.aggregate.Photo;
 import com.web.gallery.application.aggregate.Portfolio;
+import com.web.gallery.application.config.AccessLogConfig;
 import com.web.gallery.application.config.PhotoConfig;
 import com.web.gallery.application.helper.GeoIpResolver;
 import com.web.gallery.application.model.account.AccountModel;
@@ -57,6 +58,7 @@ import com.web.gallery.domain.exception.UpdateFailureException;
 import com.web.gallery.domain.model.account.AccountId;
 import com.web.gallery.domain.model.account.AccountName;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.common.AccessLogDedupWindowMinutes;
 import com.web.gallery.domain.model.common.Address;
 import com.web.gallery.domain.model.common.GeoLocation;
 import com.web.gallery.domain.model.common.IpAddress;
@@ -174,6 +176,8 @@ public class PhotoServiceImplTest {
 
   @Mock private PhotoConfig photoConfig;
 
+  @Mock private AccessLogConfig accessLogConfig;
+
   @Mock private PhotoQuotaPolicy photoQuotaPolicy;
 
   @Mock private ImageFileValidationPolicy imageFileValidationPolicy;
@@ -208,6 +212,7 @@ public class PhotoServiceImplTest {
         .thenReturn(true);
     // MaxFileSizeMbのコンパクトコンストラクタは0以下を許容しないため、未設定時のデフォルト値(0)を避ける
     lenient().doReturn(5).when(photoConfig).getMaxFileSizeMb();
+    lenient().doReturn(30).when(accessLogConfig).getDedupWindowMinutes();
     // 写真の更新・削除時に参照する、写真を使用しているポートフォリオ（個別のテストで上書きしない限りなし）
     lenient()
         .doReturn(PortfolioDetailModelList.empty())
@@ -436,7 +441,8 @@ public class PhotoServiceImplTest {
       // 対象アカウントはphoto_account_no（=1）であること
       ArgumentCaptor<PhotoListFilterLogModel> filterLogCaptor =
           ArgumentCaptor.forClass(PhotoListFilterLogModel.class);
-      verify(photoListFilterLogRepositoryImpl).save(filterLogCaptor.capture());
+      verify(photoListFilterLogRepositoryImpl)
+          .save(filterLogCaptor.capture(), eq(new AccessLogDedupWindowMinutes(30)));
       assertEquals(new AccountNo(1L), filterLogCaptor.getValue().getPhotoAccountNo());
       assertEquals(DirectionEnum.NONE, filterLogCaptor.getValue().getDirectionKbn());
       // ログイン中の閲覧者のアカウント番号
@@ -510,7 +516,8 @@ public class PhotoServiceImplTest {
 
       ArgumentCaptor<PhotoListFilterLogModel> filterLogCaptor =
           ArgumentCaptor.forClass(PhotoListFilterLogModel.class);
-      verify(photoListFilterLogRepositoryImpl).save(filterLogCaptor.capture());
+      verify(photoListFilterLogRepositoryImpl)
+          .save(filterLogCaptor.capture(), eq(new AccessLogDedupWindowMinutes(30)));
       assertEquals(new AccountNo(1L), filterLogCaptor.getValue().getPhotoAccountNo());
     }
 
@@ -765,7 +772,7 @@ public class PhotoServiceImplTest {
           .getPhotoList(any(PhotoGetModel.class));
       doThrow(new RuntimeException("log write failed"))
           .when(photoListFilterLogRepositoryImpl)
-          .save(any(PhotoListFilterLogModel.class));
+          .save(any(PhotoListFilterLogModel.class), any());
 
       PhotoListGetModel photoListGetModel =
           PhotoListGetModel.builder()
@@ -786,7 +793,7 @@ public class PhotoServiceImplTest {
 
       assertTrue(actual.getPhotoModelList().isEmpty());
       assertTrue(actual.getIsLast());
-      verify(photoListFilterLogRepositoryImpl).save(any(PhotoListFilterLogModel.class));
+      verify(photoListFilterLogRepositoryImpl).save(any(PhotoListFilterLogModel.class), any());
     }
 
     @Test
@@ -937,7 +944,8 @@ public class PhotoServiceImplTest {
       // 写真の存在確認後は、閲覧ログが記録され、対象アカウントはphoto_account_no（=1）であること
       ArgumentCaptor<PhotoViewLogModel> viewLogCaptor =
           ArgumentCaptor.forClass(PhotoViewLogModel.class);
-      verify(photoViewLogRepositoryImpl).save(viewLogCaptor.capture());
+      verify(photoViewLogRepositoryImpl)
+          .save(viewLogCaptor.capture(), eq(new AccessLogDedupWindowMinutes(30)));
       assertEquals(new AccountNo(1L), viewLogCaptor.getValue().getPhotoAccountNo());
       assertEquals(new PhotoNo(1L), viewLogCaptor.getValue().getPhotoNo());
       // ログイン中の閲覧者のアカウント番号
@@ -1121,7 +1129,8 @@ public class PhotoServiceImplTest {
       // 渡されること（永続化時の0変換はEntity層で行う）
       ArgumentCaptor<PhotoViewLogModel> viewLogCaptor =
           ArgumentCaptor.forClass(PhotoViewLogModel.class);
-      verify(photoViewLogRepositoryImpl).save(viewLogCaptor.capture());
+      verify(photoViewLogRepositoryImpl)
+          .save(viewLogCaptor.capture(), eq(new AccessLogDedupWindowMinutes(30)));
       assertNull(viewLogCaptor.getValue().getAccountNo());
     }
 
@@ -1144,7 +1153,7 @@ public class PhotoServiceImplTest {
           .getPhotoDetail(any(PhotoDetailSearchModel.class));
       doThrow(new RuntimeException("log write failed"))
           .when(photoViewLogRepositoryImpl)
-          .save(any(PhotoViewLogModel.class));
+          .save(any(PhotoViewLogModel.class), any());
 
       PhotoDetailGetModel photoDetailGetModel =
           PhotoDetailGetModel.builder()
@@ -1156,7 +1165,7 @@ public class PhotoServiceImplTest {
               .build();
 
       assertEquals(expected, photoServiceImpl.getPhotoDetail(photoDetailGetModel));
-      verify(photoViewLogRepositoryImpl).save(any(PhotoViewLogModel.class));
+      verify(photoViewLogRepositoryImpl).save(any(PhotoViewLogModel.class), any());
     }
   }
 

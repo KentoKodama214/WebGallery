@@ -78,7 +78,7 @@ public class PortfolioViewLogMapperTest {
     void insertIfPublished_published() {
       OffsetDateTime transactionNow =
           jdbcTemplate.queryForObject("SELECT NOW()", OffsetDateTime.class);
-      Integer actualCount = portfolioViewLogMapper.insertIfPublished(baseLog(1L, 3L).build());
+      Integer actualCount = portfolioViewLogMapper.insertIfPublished(baseLog(1L, 3L).build(), 30);
       assertEquals(1, actualCount);
 
       List<PortfolioViewLog> actualData =
@@ -102,7 +102,7 @@ public class PortfolioViewLogMapperTest {
     void insertIfPublished_withoutOptionalValues() {
       Integer actualCount =
           portfolioViewLogMapper.insertIfPublished(
-              baseLog(1L, 3L).accountNo(0L).referer(null).country(null).region(null).build());
+              baseLog(1L, 3L).accountNo(0L).referer(null).country(null).region(null).build(), 30);
       assertEquals(1, actualCount);
 
       PortfolioViewLog actual =
@@ -117,7 +117,7 @@ public class PortfolioViewLogMapperTest {
     @Order(3)
     @DisplayName("異常系：下書きのポートフォリオの場合、登録されないこと")
     void insertIfPublished_draft() {
-      Integer actualCount = portfolioViewLogMapper.insertIfPublished(baseLog(1L, 2L).build());
+      Integer actualCount = portfolioViewLogMapper.insertIfPublished(baseLog(1L, 2L).build(), 30);
       assertEquals(0, actualCount);
 
       assertEquals(0, getPortfolioViewLogList("portfolio_account_no=1 AND portfolio_no=2").size());
@@ -127,7 +127,7 @@ public class PortfolioViewLogMapperTest {
     @Order(4)
     @DisplayName("異常系：存在しないポートフォリオ番号の場合、登録されないこと")
     void insertIfPublished_portfolioNo_not_found() {
-      Integer actualCount = portfolioViewLogMapper.insertIfPublished(baseLog(1L, 99L).build());
+      Integer actualCount = portfolioViewLogMapper.insertIfPublished(baseLog(1L, 99L).build(), 30);
       assertEquals(0, actualCount);
 
       assertEquals(4, getPortfolioViewLogList("1=1").size());
@@ -138,10 +138,27 @@ public class PortfolioViewLogMapperTest {
     @DisplayName("異常系：他のアカウントのポートフォリオ番号と組み合わせた場合、登録されないこと（アカウント番号でも絞り込むこと）")
     void insertIfPublished_portfolioAccountNo_mismatch() {
       // account_no=2 にはポートフォリオ番号3が存在しない（account_no=1 の番号3は公開中）
-      Integer actualCount = portfolioViewLogMapper.insertIfPublished(baseLog(2L, 3L).build());
+      Integer actualCount = portfolioViewLogMapper.insertIfPublished(baseLog(2L, 3L).build(), 30);
       assertEquals(0, actualCount);
 
       assertEquals(4, getPortfolioViewLogList("1=1").size());
+    }
+
+    @Test
+    @Order(6)
+    @DisplayName("正常系：同じポートフォリオ・送信元IP・閲覧者の記録が時間幅内にある場合は登録せず、時間幅を過ぎれば登録すること")
+    void insertIfPublished_dedup() {
+      assertEquals(1, portfolioViewLogMapper.insertIfPublished(baseLog(1L, 3L).build(), 30));
+      assertEquals(0, portfolioViewLogMapper.insertIfPublished(baseLog(1L, 3L).build(), 30));
+      assertEquals(
+          1,
+          portfolioViewLogMapper.insertIfPublished(
+              baseLog(1L, 3L).ipAddress("203.0.113.10").build(), 30));
+
+      jdbcTemplate.update(
+          "UPDATE photo.portfolio_view_log SET created_at = NOW() - interval '31 minutes'"
+              + " WHERE portfolio_account_no = 1 AND portfolio_no = 3");
+      assertEquals(1, portfolioViewLogMapper.insertIfPublished(baseLog(1L, 3L).build(), 30));
     }
   }
 
@@ -450,6 +467,42 @@ public class PortfolioViewLogMapperTest {
     @DisplayName("正常系：期間内の閲覧がない場合、0件となること")
     void selectCountryRanking_empty() {
       assertEquals(0, portfolioViewLogMapper.selectCountryRanking(emptyPeriodDto()).size());
+    }
+  }
+
+  @Nested
+  @Order(8)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  @Sql("/sql/common/cleanup.sql")
+  @Sql("/sql/mapper/PortfolioViewLogMapperTest.sql")
+  class deleteExpired {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：保持日数を過ぎたログだけを削除し、削除件数を返すこと")
+    void deleteExpired_success() {
+      // フィクスチャの閲覧日時を現在に揃えたうえで、1件だけ保持日数より前にする
+      jdbcTemplate.update("UPDATE photo.portfolio_view_log SET created_at = NOW()");
+      Integer before = getPortfolioViewLogList("1=1").size();
+      jdbcTemplate.update(
+          "UPDATE photo.portfolio_view_log SET created_at = NOW() - interval '400 days'"
+              + " WHERE portfolio_view_log_no = (SELECT MIN(portfolio_view_log_no)"
+              + " FROM photo.portfolio_view_log)");
+
+      assertEquals(1, portfolioViewLogMapper.deleteExpired(395));
+
+      assertEquals(before - 1, getPortfolioViewLogList("1=1").size());
+    }
+  }
+
+  @Nested
+  @Order(9)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class lockForDedup {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：アドバイザリロックを取得し1を返すこと")
+    void lockForDedup_success() {
+      assertEquals(1, portfolioViewLogMapper.lockForDedup("portfolio_view_log:1:3:203.0.113.9:2"));
     }
   }
 }

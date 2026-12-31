@@ -13,6 +13,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -60,10 +61,14 @@ public class RateLimitFilter extends OncePerRequestFilter {
     this.clientIpResolver = clientIpResolver;
   }
 
+  /** ポートフォリオ閲覧記録エンドポイントのパスパターン */
+  private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
+
   /** エンドポイントのカテゴリ */
   private enum Category {
     AUTH,
     REGISTER,
+    VIEW_LOG,
     GENERAL
   }
 
@@ -118,6 +123,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
     if ("POST".equalsIgnoreCase(request.getMethod()) && uri.equals(ApiRoutes.API_ACCOUNTS)) {
       return Category.REGISTER;
     }
+    // ポートフォリオ閲覧記録は未ログインで閲覧ログを書き込めるため、専用の枠で絞る
+    if ("POST".equalsIgnoreCase(request.getMethod())
+        && PATH_MATCHER.match(ApiRoutes.API_PORTFOLIO_VIEWS, uri)) {
+      return Category.VIEW_LOG;
+    }
     return Category.GENERAL;
   }
 
@@ -131,6 +141,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     return switch (category) {
       case AUTH -> rateLimitConfig.getAuth();
       case REGISTER -> rateLimitConfig.getRegister();
+      case VIEW_LOG -> rateLimitConfig.getViewLog();
       case GENERAL -> rateLimitConfig.getGeneral();
     };
   }

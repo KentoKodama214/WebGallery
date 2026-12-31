@@ -11,6 +11,8 @@ import com.web.gallery.application.model.photo.PhotoViewStatisticsModel;
 import com.web.gallery.application.model.photo.ViewStatisticsGetModel;
 import com.web.gallery.domain.constant.Consts;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.common.AccessLogDedupWindowMinutes;
+import com.web.gallery.domain.model.common.AccessLogRetentionDays;
 import com.web.gallery.domain.model.common.Country;
 import com.web.gallery.domain.model.common.IpAddress;
 import com.web.gallery.domain.model.common.IpGeoLocation;
@@ -34,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -66,10 +69,14 @@ public class PhotoViewLogRepositoryImplTest {
       PhotoViewLogModel model = requiredFieldsBuilder().build();
 
       ArgumentCaptor<PhotoViewLog> captor = ArgumentCaptor.forClass(PhotoViewLog.class);
-      doReturn(1).when(photoViewLogMapper).insert(captor.capture());
+      doReturn(1).when(photoViewLogMapper).insert(captor.capture(), eq(30));
 
-      photoViewLogRepositoryImpl.save(model);
+      photoViewLogRepositoryImpl.save(model, new AccessLogDedupWindowMinutes(30));
 
+      // 重複排除の判定を、同じ写真・送信元IP・閲覧者の記録の間で直列化してから登録する
+      InOrder inOrder = inOrder(photoViewLogMapper);
+      inOrder.verify(photoViewLogMapper).lockForDedup("photo_view_log:1:1:127.0.0.1:0");
+      inOrder.verify(photoViewLogMapper).insert(any(PhotoViewLog.class), eq(30));
       PhotoViewLog actual = captor.getValue();
       assertEquals(1L, actual.getPhotoAccountNo());
       assertEquals(0L, actual.getAccountNo());
@@ -93,9 +100,9 @@ public class PhotoViewLogRepositoryImplTest {
               .build();
 
       ArgumentCaptor<PhotoViewLog> captor = ArgumentCaptor.forClass(PhotoViewLog.class);
-      doReturn(1).when(photoViewLogMapper).insert(captor.capture());
+      doReturn(1).when(photoViewLogMapper).insert(captor.capture(), eq(30));
 
-      photoViewLogRepositoryImpl.save(model);
+      photoViewLogRepositoryImpl.save(model, new AccessLogDedupWindowMinutes(30));
 
       PhotoViewLog actual = captor.getValue();
       assertEquals(2L, actual.getAccountNo());
@@ -221,6 +228,21 @@ public class PhotoViewLogRepositoryImplTest {
       assertTrue(actual.getAccountRanking().isEmpty());
       assertTrue(actual.getAccountPhotoBreakdown().isEmpty());
       assertTrue(actual.getCountryRanking().isEmpty());
+    }
+  }
+
+  @Nested
+  @Order(4)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class deleteExpired {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：保持日数を渡してMapperで削除し、削除件数を返すこと")
+    void deleteExpired_success() {
+      doReturn(5).when(photoViewLogMapper).deleteExpired(395);
+
+      assertEquals(5, photoViewLogRepositoryImpl.deleteExpired(new AccessLogRetentionDays(395)));
+      verify(photoViewLogMapper, times(1)).deleteExpired(395);
     }
   }
 }

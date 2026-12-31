@@ -123,6 +123,16 @@ app:
     general:
       capacity: ${RATE_LIMIT_GENERAL_CAPACITY:300}
       window-seconds: ${RATE_LIMIT_GENERAL_WINDOW_SECONDS:60}
+    # ポートフォリオ閲覧記録（未ログインで閲覧ログを書き込めるため、統計の水増し対策で別枠にする）
+    view-log:
+      capacity: ${RATE_LIMIT_VIEW_LOG_CAPACITY:60}
+      window-seconds: ${RATE_LIMIT_VIEW_LOG_WINDOW_SECONDS:60}
+  access-log:
+    # 閲覧ログ（写真詳細・ポートフォリオ）・写真一覧の絞り込みログの重複排除の時間幅（分）。
+    # 同じ送信元IP・同じ閲覧者・同じ対象（絞り込みログは同じ条件）の記録は、この時間内なら1回だけ残す
+    dedup-window-minutes: ${APP_ACCESS_LOG_DEDUP_WINDOW_MINUTES:30}
+    # 上記ログの保持日数。過ぎた行は定期実行タスクで削除する（既定は約13か月）
+    retention-days: ${APP_ACCESS_LOG_RETENTION_DAYS:395}
 
 auth:
   login:

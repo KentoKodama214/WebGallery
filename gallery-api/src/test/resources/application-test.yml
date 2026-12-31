@@ -62,6 +62,9 @@ app:
     general:
       capacity: 240
       window-seconds: 60
+    view-log:
+      capacity: 60
+      window-seconds: 60
   auth:
     # テストではアカウント状態の変化を即時反映させるためPrincipalキャッシュを無効化する
     principal-cache-ttl-millis: 0

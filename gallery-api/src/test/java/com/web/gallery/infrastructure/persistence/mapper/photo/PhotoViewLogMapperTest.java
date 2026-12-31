@@ -51,6 +51,17 @@ public class PhotoViewLogMapperTest {
                 .build());
   }
 
+  private PhotoViewLog dedupLog(String ipAddress, Long accountNo) {
+    return PhotoViewLog.builder()
+        .photoAccountNo(1L)
+        .photoNo(1L)
+        .accountNo(accountNo)
+        .referer("https://example.com")
+        .ipAddress(ipAddress)
+        .createdBy(1L)
+        .build();
+  }
+
   private void insertAccountAndPhoto() {
     jdbcTemplate.update(
         "INSERT INTO common.account VALUES"
@@ -89,7 +100,7 @@ public class PhotoViewLogMapperTest {
 
       OffsetDateTime transactionNow =
           jdbcTemplate.queryForObject("SELECT NOW()", OffsetDateTime.class);
-      Integer actualCount = photoViewLogMapper.insert(insertLog);
+      Integer actualCount = photoViewLogMapper.insert(insertLog, 30);
       assertEquals(1, actualCount);
 
       List<PhotoViewLog> actualData = getPhotoViewLogList("photo_account_no=1");
@@ -121,7 +132,7 @@ public class PhotoViewLogMapperTest {
               .createdBy(1L)
               .build();
 
-      Integer actualCount = photoViewLogMapper.insert(insertLog);
+      Integer actualCount = photoViewLogMapper.insert(insertLog, 30);
       assertEquals(1, actualCount);
 
       List<PhotoViewLog> actualData = getPhotoViewLogList("photo_account_no=1");
@@ -129,6 +140,32 @@ public class PhotoViewLogMapperTest {
       assertEquals("", actualData.getFirst().getReferer());
       assertEquals("", actualData.getFirst().getCountry());
       assertEquals("", actualData.getFirst().getRegion());
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("正常系：同じ写真・送信元IP・閲覧者の記録が時間幅内にある場合は登録せず0を返し、IP・閲覧者が異なれば登録すること")
+    void insert_dedup() {
+      insertAccountAndPhoto();
+
+      assertEquals(1, photoViewLogMapper.insert(dedupLog("203.0.113.9", 0L), 30));
+      assertEquals(0, photoViewLogMapper.insert(dedupLog("203.0.113.9", 0L), 30));
+      assertEquals(1, photoViewLogMapper.insert(dedupLog("203.0.113.10", 0L), 30));
+      assertEquals(1, photoViewLogMapper.insert(dedupLog("203.0.113.9", 1L), 30));
+
+      assertEquals(3, getPhotoViewLogList("photo_account_no=1").size());
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("正常系：同じ記録でも時間幅より前のものであれば、新たに登録すること")
+    void insert_afterDedupWindow() {
+      insertAccountAndPhoto();
+      photoViewLogMapper.insert(dedupLog("203.0.113.9", 0L), 30);
+      jdbcTemplate.update(
+          "UPDATE photo.photo_view_log SET created_at = NOW() - interval '31 minutes'");
+
+      assertEquals(1, photoViewLogMapper.insert(dedupLog("203.0.113.9", 0L), 30));
     }
   }
 
@@ -389,6 +426,42 @@ public class PhotoViewLogMapperTest {
     @DisplayName("正常系：期間内の閲覧がない場合、0件となること")
     void selectCountryRanking_empty() {
       assertEquals(0, photoViewLogMapper.selectCountryRanking(emptyPeriodDto()).size());
+    }
+  }
+
+  @Nested
+  @Order(7)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  @Sql("/sql/common/cleanup.sql")
+  class deleteExpired {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：保持日数を過ぎたログだけを削除し、削除件数を返すこと")
+    void deleteExpired_success() {
+      insertAccountAndPhoto();
+      photoViewLogMapper.insert(dedupLog("203.0.113.9", 0L), 30);
+      photoViewLogMapper.insert(dedupLog("203.0.113.10", 0L), 30);
+      jdbcTemplate.update(
+          "UPDATE photo.photo_view_log SET created_at = NOW() - interval '400 days'"
+              + " WHERE ip_address = '203.0.113.9'");
+
+      assertEquals(1, photoViewLogMapper.deleteExpired(395));
+
+      List<PhotoViewLog> actual = getPhotoViewLogList("photo_account_no=1");
+      assertEquals(1, actual.size());
+      assertEquals("203.0.113.10", actual.getFirst().getIpAddress());
+    }
+  }
+
+  @Nested
+  @Order(8)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class lockForDedup {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：アドバイザリロックを取得し1を返すこと")
+    void lockForDedup_success() {
+      assertEquals(1, photoViewLogMapper.lockForDedup("photo_view_log:1:1:203.0.113.9:0"));
     }
   }
 }

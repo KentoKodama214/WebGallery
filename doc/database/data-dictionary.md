@@ -91,7 +91,7 @@
 | 83 | purpose_kbn | 用途区分 | common.webauthn_challenge_purpose_enum | - | registration（パスキー追加登録）/authentication（パスキー認証）/signup（アカウント新規登録）/reauthentication（重要操作前の本人確認）/recovery（リカバリーコードによる復旧） | webauthn_challenge |
 | 84 | reason | 理由 | varchar(500) | - | 管理者が写真を非公開・解除した理由。空文字不可。管理者のみが参照し、写真所有者には表示しない | photo_moderation_log |
 | 85 | recovery_code_no | リカバリーコードNo | bigserial | (自動採番) | リカバリーコードのPK（自動採番） | recovery_code |
-| 86 | referer | リファラ | varchar(2048) | '' | 遷移元URL（Refererヘッダー）。取得できない場合は空文字 | photo_list_filter_log, photo_view_log, portfolio_view_log |
+| 86 | referer | リファラ | varchar(2048) | '' | 遷移元のオリジン（Refererヘッダーをスキーム・ホスト・ポートだけに正規化したもの。パス・クエリ文字列は保存しない）。取得できない・http(s)以外の場合は空文字 | photo_list_filter_log, photo_view_log, portfolio_view_log |
 | 87 | region | 地域 | varchar(100) | '' | IPアドレスから解決した都道府県等のサブディビジョン名。未解決時は空文字 | login_history, photo_list_filter_log, photo_view_log, portfolio_view_log |
 | 88 | reply_no | 返信番号 | bigint | - | お問い合わせ単位の返信連番。inquiry_idとの複合UNIQUEを構成 | inquiry_reply_mst |
 | 89 | resident_prefecture_kbn_code | 居住地都道府県区分コード | varchar(20) | 'none' | kbn_mstの都道府県区分コードを参照。未設定時は'none' | account |

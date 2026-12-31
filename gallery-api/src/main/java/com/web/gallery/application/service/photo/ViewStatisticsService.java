@@ -22,4 +22,11 @@ public interface ViewStatisticsService {
    */
   PortfolioViewStatisticsModel getPortfolioViewStatistics(
       ViewStatisticsGetModel viewStatisticsGetModel);
+
+  /**
+   * 保持期間（{@code app.access-log.retention-days}）を過ぎた閲覧ログ（写真詳細・ポートフォリオ）・写真一覧の絞り込みログを削除する
+   *
+   * <p>IPアドレス・国・地域などの個人に関わる情報を期限なく保持し続けない・ログ表の肥大化で集計が遅くならないよう、定期的に実行される
+   */
+  void purgeExpiredAccessLogs();
 }

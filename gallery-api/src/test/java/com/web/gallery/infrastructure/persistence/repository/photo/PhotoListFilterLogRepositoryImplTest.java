@@ -7,6 +7,8 @@ import com.web.gallery.application.model.photo.PhotoListFilterLogModel;
 import com.web.gallery.domain.enumeration.DirectionEnum;
 import com.web.gallery.domain.enumeration.SortPhotoEnum;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.common.AccessLogDedupWindowMinutes;
+import com.web.gallery.domain.model.common.AccessLogRetentionDays;
 import com.web.gallery.domain.model.common.Country;
 import com.web.gallery.domain.model.common.IpAddress;
 import com.web.gallery.domain.model.common.IpGeoLocation;
@@ -59,9 +61,9 @@ public class PhotoListFilterLogRepositoryImplTest {
       PhotoListFilterLogModel model = requiredFieldsBuilder().build();
 
       ArgumentCaptor<PhotoListFilterLog> captor = ArgumentCaptor.forClass(PhotoListFilterLog.class);
-      doReturn(1).when(photoListFilterLogMapper).insert(captor.capture());
+      doReturn(1).when(photoListFilterLogMapper).insert(captor.capture(), eq(30));
 
-      photoListFilterLogRepositoryImpl.save(model);
+      photoListFilterLogRepositoryImpl.save(model, new AccessLogDedupWindowMinutes(30));
 
       PhotoListFilterLog actual = captor.getValue();
       assertEquals(1L, actual.getPhotoAccountNo());
@@ -92,9 +94,9 @@ public class PhotoListFilterLogRepositoryImplTest {
               .build();
 
       ArgumentCaptor<PhotoListFilterLog> captor = ArgumentCaptor.forClass(PhotoListFilterLog.class);
-      doReturn(1).when(photoListFilterLogMapper).insert(captor.capture());
+      doReturn(1).when(photoListFilterLogMapper).insert(captor.capture(), eq(30));
 
-      photoListFilterLogRepositoryImpl.save(model);
+      photoListFilterLogRepositoryImpl.save(model, new AccessLogDedupWindowMinutes(30));
 
       PhotoListFilterLog actual = captor.getValue();
       assertEquals(2L, actual.getAccountNo());
@@ -122,6 +124,22 @@ public class PhotoListFilterLogRepositoryImplTest {
       photoListFilterLogRepositoryImpl.deleteByPhotoAccountNo(new AccountNo(1L));
 
       assertEquals(1L, captor.getValue().getPhotoAccountNo());
+    }
+  }
+
+  @Nested
+  @Order(3)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class deleteExpired {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：保持日数を渡してMapperで削除し、削除件数を返すこと")
+    void deleteExpired_success() {
+      doReturn(5).when(photoListFilterLogMapper).deleteExpired(395);
+
+      assertEquals(
+          5, photoListFilterLogRepositoryImpl.deleteExpired(new AccessLogRetentionDays(395)));
+      verify(photoListFilterLogMapper, times(1)).deleteExpired(395);
     }
   }
 }

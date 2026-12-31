@@ -4,7 +4,8 @@
 
 <mapper namespace="com.web.gallery.infrastructure.persistence.mapper.photo.PhotoListFilterLogMapper">
 
-	<insert id="insert" parameterType="com.web.gallery.infrastructure.persistence.entity.photo.PhotoListFilterLog">
+<!-- 同じギャラリー・送信元IP・閲覧者・絞り込み条件の記録が重複排除の時間幅（分）内にあれば登録しない -->
+	<insert id="insert">
 		INSERT INTO photo.photo_list_filter_log (
 			photo_account_no,
 			account_no,
@@ -18,21 +19,56 @@
 			region,
 			created_by,
 			created_at
-		) VALUES (
-			#{photoAccountNo},
-			#{accountNo},
-			#{directionKbn, typeHandler=com.web.gallery.infrastructure.persistence.type_handler.DirectionEnumTypeHandler}::photo.direction_enum,
-			#{isFavorite},
-			COALESCE(#{tagList}, ''),
-			#{sortBy, typeHandler=com.web.gallery.infrastructure.persistence.type_handler.SortPhotoEnumTypeHandler}::photo.sort_photo_enum,
-			COALESCE(#{referer}, ''),
-			#{ipAddress},
-			COALESCE(#{country}, ''),
-			COALESCE(#{region}, ''),
-			#{createdBy},
-			COALESCE(#{createdAt}, NOW())
 		)
+		SELECT
+			#{log.photoAccountNo},
+			#{log.accountNo},
+			#{log.directionKbn, typeHandler=com.web.gallery.infrastructure.persistence.type_handler.DirectionEnumTypeHandler}::photo.direction_enum,
+			#{log.isFavorite},
+			COALESCE(#{log.tagList}, ''),
+			#{log.sortBy, typeHandler=com.web.gallery.infrastructure.persistence.type_handler.SortPhotoEnumTypeHandler}::photo.sort_photo_enum,
+			COALESCE(#{log.referer}, ''),
+			#{log.ipAddress},
+			COALESCE(#{log.country}, ''),
+			COALESCE(#{log.region}, ''),
+			#{log.createdBy},
+			COALESCE(#{log.createdAt}, NOW())
+		WHERE
+			NOT EXISTS (
+				SELECT
+					1
+				FROM
+					photo.photo_list_filter_log
+				WHERE
+					photo_account_no = #{log.photoAccountNo}
+					AND ip_address = #{log.ipAddress}
+					AND account_no = #{log.accountNo}
+					AND direction_kbn = #{log.directionKbn, typeHandler=com.web.gallery.infrastructure.persistence.type_handler.DirectionEnumTypeHandler}::photo.direction_enum
+					AND is_favorite = #{log.isFavorite}
+					AND tag_list = COALESCE(#{log.tagList}, '')
+					AND sort_by = #{log.sortBy, typeHandler=com.web.gallery.infrastructure.persistence.type_handler.SortPhotoEnumTypeHandler}::photo.sort_photo_enum
+					AND created_at &gt; NOW() - make_interval(mins =&gt; #{dedupWindowMinutes})
+			)
 	</insert>
+
+	<!-- 重複排除の判定（直後のINSERT）を、同じ送信元IP・閲覧者・対象の記録の間で直列化する。
+	     判定とINSERTを別の文にすることで、ロック待ちの後のINSERTが先行のコミット結果を参照できる（READ COMMITTED）。
+	     トランザクション終了時に自動で解放される -->
+	<select id="lockForDedup" resultType="java.lang.Integer">
+		WITH advisory_lock AS (
+			SELECT pg_advisory_xact_lock(hashtextextended(#{lockKey}, 0))
+		)
+		SELECT 1 FROM advisory_lock
+	</select>
+
+	<!-- 保持期間を過ぎたログを削除する（created_at のインデックスを使う） -->
+	<delete id="deleteExpired" parameterType="java.lang.Integer">
+		DELETE FROM
+			photo.photo_list_filter_log
+		WHERE
+			created_at &lt; NOW() - make_interval(days =&gt; #{retentionDays})
+	</delete>
+
 
 	<!--
 		退会したアカウントが「閲覧者」として残したログを匿名化する（詳細は PhotoViewLogMapper.xml の

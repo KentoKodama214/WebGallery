@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.web.gallery.application.model.photo.PhotoViewLogModel;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.common.AccessLogDedupWindowMinutes;
 import com.web.gallery.domain.model.common.Country;
 import com.web.gallery.domain.model.common.IpAddress;
 import com.web.gallery.domain.model.common.IpGeoLocation;
@@ -114,7 +115,7 @@ public class PhotoViewLogRepositoryImplIntegrationTest {
               .geoLocation(new IpGeoLocation(new Country("JP"), new Region("Osaka")))
               .build();
 
-      photoViewLogRepositoryImpl.save(model);
+      photoViewLogRepositoryImpl.save(model, new AccessLogDedupWindowMinutes(30));
 
       List<PhotoViewLog> actual = getByPhotoAccountNo(1L);
       assertEquals(1, actual.size());
@@ -142,7 +143,7 @@ public class PhotoViewLogRepositoryImplIntegrationTest {
               .geoLocation(IpGeoLocation.empty())
               .build();
 
-      photoViewLogRepositoryImpl.save(model);
+      photoViewLogRepositoryImpl.save(model, new AccessLogDedupWindowMinutes(30));
 
       List<PhotoViewLog> actual = getByPhotoAccountNo(1L);
       assertEquals(1, actual.size());
@@ -165,7 +166,7 @@ public class PhotoViewLogRepositoryImplIntegrationTest {
               .geoLocation(IpGeoLocation.empty())
               .build();
 
-      photoViewLogRepositoryImpl.save(model);
+      photoViewLogRepositoryImpl.save(model, new AccessLogDedupWindowMinutes(30));
 
       List<PhotoViewLog> actual = getByPhotoAccountNo(1L);
       assertEquals(1, actual.size());

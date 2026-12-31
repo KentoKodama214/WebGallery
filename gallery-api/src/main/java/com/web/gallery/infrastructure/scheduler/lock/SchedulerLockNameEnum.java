@@ -20,7 +20,10 @@ public enum SchedulerLockNameEnum {
   REFRESH_TOKEN_CLEANUP(4_001L, "有効期限切れリフレッシュトークンの削除"),
 
   /** 有効期限切れWebAuthnチャレンジの削除処理 */
-  WEBAUTHN_CHALLENGE_CLEANUP(4_002L, "有効期限切れWebAuthnチャレンジの削除");
+  WEBAUTHN_CHALLENGE_CLEANUP(4_002L, "有効期限切れWebAuthnチャレンジの削除"),
+
+  /** 保持期間を過ぎた閲覧ログ・写真一覧の絞り込みログの削除 */
+  ACCESS_LOG_CLEANUP(4_003L, "保持期間を過ぎた閲覧ログの削除");
 
   /** アドバイザリーロックのキー値（{@code bigint}） */
   private final long lockKey;

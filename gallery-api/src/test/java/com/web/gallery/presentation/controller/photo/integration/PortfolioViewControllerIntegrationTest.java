@@ -98,7 +98,8 @@ public class PortfolioViewControllerIntegrationTest {
       List<Map<String, Object>> logs = viewLogsOf(1L);
       assertEquals(1, logs.size());
       assertEquals(0L, logs.getFirst().get("account_no"));
-      assertEquals("https://example.com/", logs.getFirst().get("referer"));
+      // 遷移元はオリジンだけに正規化して記録する
+      assertEquals("https://example.com", logs.getFirst().get("referer"));
       assertEquals("127.0.0.1", logs.getFirst().get("ip_address"));
       assertEquals(1L, logs.getFirst().get("created_by"));
     }
@@ -197,6 +198,46 @@ public class PortfolioViewControllerIntegrationTest {
           .andExpect(status().isOk());
 
       assertEquals(0, viewLogsOf(1L).size());
+    }
+
+    @Test
+    @Order(7)
+    @DisplayName("正常系：同じ送信元IP・閲覧者が重複排除の時間幅内に繰り返し閲覧しても、閲覧ログは1件だけ記録される")
+    void recordPortfolioView_dedup() throws Exception {
+      for (int i = 0; i < 3; i++) {
+        mockMvc
+            .perform(
+                post(PORTFOLIOS + "/1/views")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(readJsonFile("view_success.json")))
+            .andExpect(status().isNoContent());
+      }
+
+      assertEquals(1, viewLogsOf(1L).size());
+    }
+
+    @Test
+    @Order(8)
+    @DisplayName("正常系：重複排除の時間幅を過ぎた同じ閲覧は、新たに記録される")
+    void recordPortfolioView_afterDedupWindow() throws Exception {
+      mockMvc
+          .perform(
+              post(PORTFOLIOS + "/1/views")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(readJsonFile("view_success.json")))
+          .andExpect(status().isNoContent());
+      // 1件目を時間幅（既定の30分）より前の記録にする
+      jdbcTemplate.update(
+          "UPDATE photo.portfolio_view_log SET created_at = NOW() - interval '31 minutes'");
+
+      mockMvc
+          .perform(
+              post(PORTFOLIOS + "/1/views")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(readJsonFile("view_success.json")))
+          .andExpect(status().isNoContent());
+
+      assertEquals(2, viewLogsOf(1L).size());
     }
   }
 }

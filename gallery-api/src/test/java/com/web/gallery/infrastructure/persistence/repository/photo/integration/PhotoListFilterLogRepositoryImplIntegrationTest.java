@@ -6,6 +6,7 @@ import com.web.gallery.application.model.photo.PhotoListFilterLogModel;
 import com.web.gallery.domain.enumeration.DirectionEnum;
 import com.web.gallery.domain.enumeration.SortPhotoEnum;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.common.AccessLogDedupWindowMinutes;
 import com.web.gallery.domain.model.common.Country;
 import com.web.gallery.domain.model.common.IpAddress;
 import com.web.gallery.domain.model.common.IpGeoLocation;
@@ -122,7 +123,7 @@ public class PhotoListFilterLogRepositoryImplIntegrationTest {
               .geoLocation(new IpGeoLocation(new Country("JP"), new Region("Tokyo")))
               .build();
 
-      photoListFilterLogRepositoryImpl.save(model);
+      photoListFilterLogRepositoryImpl.save(model, new AccessLogDedupWindowMinutes(30));
 
       List<PhotoListFilterLog> actual = getByPhotoAccountNo(1L);
       assertEquals(1, actual.size());
@@ -156,7 +157,7 @@ public class PhotoListFilterLogRepositoryImplIntegrationTest {
               .geoLocation(IpGeoLocation.empty())
               .build();
 
-      photoListFilterLogRepositoryImpl.save(model);
+      photoListFilterLogRepositoryImpl.save(model, new AccessLogDedupWindowMinutes(30));
 
       List<PhotoListFilterLog> actual = getByPhotoAccountNo(1L);
       assertEquals(1, actual.size());
@@ -184,7 +185,7 @@ public class PhotoListFilterLogRepositoryImplIntegrationTest {
               .geoLocation(IpGeoLocation.empty())
               .build();
 
-      photoListFilterLogRepositoryImpl.save(model);
+      photoListFilterLogRepositoryImpl.save(model, new AccessLogDedupWindowMinutes(30));
 
       List<PhotoListFilterLog> actual = getByPhotoAccountNo(1L);
       assertEquals(1, actual.size());
