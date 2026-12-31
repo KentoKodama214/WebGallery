@@ -4,7 +4,9 @@
 
 <mapper namespace="com.web.gallery.infrastructure.persistence.mapper.photo.PhotoListFilterLogMapper">
 
-<!-- 同じギャラリー・送信元IP・閲覧者・絞り込み条件の記録が重複排除の時間幅（分）内にあれば登録しない -->
+<!-- 同じギャラリー・送信元ネットワーク・閲覧者・絞り込み条件の記録が重複排除の時間幅（分）内にあれば登録しない。
+	     絞り込み条件が異なっても、同じギャラリー・送信元ネットワーク・閲覧者の記録が時間幅内に上限件数に達していれば登録しない
+	     （タグ等を変えるだけで重複排除をすり抜けて書き込み続けられないようにする） -->
 	<insert id="insert">
 		INSERT INTO photo.photo_list_filter_log (
 			photo_account_no,
@@ -15,6 +17,7 @@
 			sort_by,
 			referer,
 			ip_address,
+			ip_network,
 			country,
 			region,
 			created_by,
@@ -29,6 +32,7 @@
 			#{log.sortBy, typeHandler=com.web.gallery.infrastructure.persistence.type_handler.SortPhotoEnumTypeHandler}::photo.sort_photo_enum,
 			COALESCE(#{log.referer}, ''),
 			#{log.ipAddress},
+			#{log.ipNetwork},
 			COALESCE(#{log.country}, ''),
 			COALESCE(#{log.region}, ''),
 			#{log.createdBy},
@@ -41,7 +45,7 @@
 					photo.photo_list_filter_log
 				WHERE
 					photo_account_no = #{log.photoAccountNo}
-					AND ip_address = #{log.ipAddress}
+					AND ip_network = #{log.ipNetwork}
 					AND account_no = #{log.accountNo}
 					AND direction_kbn = #{log.directionKbn, typeHandler=com.web.gallery.infrastructure.persistence.type_handler.DirectionEnumTypeHandler}::photo.direction_enum
 					AND is_favorite = #{log.isFavorite}
@@ -49,9 +53,20 @@
 					AND sort_by = #{log.sortBy, typeHandler=com.web.gallery.infrastructure.persistence.type_handler.SortPhotoEnumTypeHandler}::photo.sort_photo_enum
 					AND created_at &gt; NOW() - make_interval(mins =&gt; #{dedupWindowMinutes})
 			)
+			AND (
+				SELECT
+					COUNT(*)
+				FROM
+					photo.photo_list_filter_log
+				WHERE
+					photo_account_no = #{log.photoAccountNo}
+					AND ip_network = #{log.ipNetwork}
+					AND account_no = #{log.accountNo}
+					AND created_at &gt; NOW() - make_interval(mins =&gt; #{dedupWindowMinutes})
+			) &lt; #{maxRecordsPerWindow}
 	</insert>
 
-	<!-- 重複排除の判定（直後のINSERT）を、同じ送信元IP・閲覧者・対象の記録の間で直列化する。
+	<!-- 重複排除の判定（直後のINSERT）を、同じ送信元ネットワーク・閲覧者・対象の記録の間で直列化する。
 	     判定とINSERTを別の文にすることで、ロック待ちの後のINSERTが先行のコミット結果を参照できる（READ COMMITTED）。
 	     トランザクション終了時に自動で解放される -->
 	<select id="lockForDedup" resultType="java.lang.Integer">
@@ -82,6 +97,7 @@
 			tag_list = '',
 			referer = '',
 			ip_address = '',
+			ip_network = '',
 			country = '',
 			region = ''
 		WHERE

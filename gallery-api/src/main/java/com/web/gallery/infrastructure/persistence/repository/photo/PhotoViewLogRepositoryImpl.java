@@ -61,7 +61,7 @@ public class PhotoViewLogRepositoryImpl implements PhotoViewLogRepository {
             + ":"
             + photoViewLog.getPhotoNo()
             + ":"
-            + photoViewLog.getIpAddress()
+            + photoViewLog.getIpNetwork()
             + ":"
             + photoViewLog.getAccountNo());
     photoViewLogMapper.insert(photoViewLog, dedupWindowMinutes.value());

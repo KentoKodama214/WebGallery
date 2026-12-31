@@ -56,7 +56,7 @@ public class PortfolioViewLogRepositoryImpl implements PortfolioViewLogRepositor
             + ":"
             + portfolioViewLog.getPortfolioNo()
             + ":"
-            + portfolioViewLog.getIpAddress()
+            + portfolioViewLog.getIpNetwork()
             + ":"
             + portfolioViewLog.getAccountNo());
     return portfolioViewLogMapper.insertIfPublished(portfolioViewLog, dedupWindowMinutes.value())

@@ -129,8 +129,11 @@ app:
       window-seconds: ${RATE_LIMIT_VIEW_LOG_WINDOW_SECONDS:60}
   access-log:
     # 閲覧ログ（写真詳細・ポートフォリオ）・写真一覧の絞り込みログの重複排除の時間幅（分）。
-    # 同じ送信元IP・同じ閲覧者・同じ対象（絞り込みログは同じ条件）の記録は、この時間内なら1回だけ残す
+    # 同じ送信元ネットワーク（IPv4はアドレス、IPv6は/64）・同じ閲覧者・同じ対象（絞り込みログは同じ条件）の記録は、この時間内なら1回だけ残す
     dedup-window-minutes: ${APP_ACCESS_LOG_DEDUP_WINDOW_MINUTES:30}
+    # 写真一覧の絞り込みログで、同じギャラリー・送信元ネットワーク・閲覧者が上記の時間幅内に残せる記録の上限件数。
+    # 絞り込み条件（タグ等）を変えるだけで重複排除をすり抜けて書き込み続けられないようにする
+    filter-log-max-per-window: ${APP_ACCESS_LOG_FILTER_LOG_MAX_PER_WINDOW:20}
     # 上記ログの保持日数。過ぎた行は定期実行タスクで削除する（既定は約13か月）
     retention-days: ${APP_ACCESS_LOG_RETENTION_DAYS:395}
 

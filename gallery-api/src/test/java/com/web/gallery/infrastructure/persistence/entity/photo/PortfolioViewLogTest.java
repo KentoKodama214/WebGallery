@@ -51,6 +51,7 @@ class PortfolioViewLogTest {
       assertEquals(2L, actual.getAccountNo());
       assertEquals("https://example.com/", actual.getReferer());
       assertEquals("203.0.113.1", actual.getIpAddress());
+      assertEquals("203.0.113.1", actual.getIpNetwork());
       assertEquals("JP", actual.getCountry());
       assertEquals("Tokyo", actual.getRegion());
       assertEquals(1L, actual.getCreatedBy());
@@ -69,6 +70,22 @@ class PortfolioViewLogTest {
       assertEquals(0L, actual.getAccountNo());
       assertEquals("", actual.getCountry());
       assertEquals("", actual.getRegion());
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("正常系：送信元がIPv6の場合、IPアドレスは元のまま、送信元ネットワークには/64のプレフィックスが反映されること")
+    void from_ipv6() {
+      PortfolioViewLogModel model =
+          baseBuilder()
+              .ipAddress(new IpAddress("2001:db8:1:2:3:4:5:6"))
+              .geoLocation(IpGeoLocation.empty())
+              .build();
+
+      PortfolioViewLog actual = PortfolioViewLog.from(model);
+
+      assertEquals("2001:db8:1:2:3:4:5:6", actual.getIpAddress());
+      assertEquals("2001:db8:1:2::/64", actual.getIpNetwork());
     }
   }
 }

@@ -60,6 +60,7 @@ import com.web.gallery.domain.model.account.AccountId;
 import com.web.gallery.domain.model.account.AccountName;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.common.AccessLogDedupWindowMinutes;
+import com.web.gallery.domain.model.common.AccessLogMaxRecordsPerWindow;
 import com.web.gallery.domain.model.common.Address;
 import com.web.gallery.domain.model.common.GeoLocation;
 import com.web.gallery.domain.model.common.IpAddress;
@@ -221,6 +222,7 @@ public class PhotoServiceImplTest {
     // MaxFileSizeMbのコンパクトコンストラクタは0以下を許容しないため、未設定時のデフォルト値(0)を避ける
     lenient().doReturn(5).when(photoConfig).getMaxFileSizeMb();
     lenient().doReturn(30).when(accessLogConfig).getDedupWindowMinutes();
+    lenient().doReturn(20).when(accessLogConfig).getFilterLogMaxPerWindow();
     // 写真の更新・削除時に参照する、写真を使用しているポートフォリオ（個別のテストで上書きしない限りなし）
     lenient()
         .doReturn(PortfolioDetailModelList.empty())
@@ -450,7 +452,10 @@ public class PhotoServiceImplTest {
       ArgumentCaptor<PhotoListFilterLogModel> filterLogCaptor =
           ArgumentCaptor.forClass(PhotoListFilterLogModel.class);
       verify(photoListFilterLogRepositoryImpl)
-          .save(filterLogCaptor.capture(), eq(new AccessLogDedupWindowMinutes(30)));
+          .save(
+              filterLogCaptor.capture(),
+              eq(new AccessLogDedupWindowMinutes(30)),
+              eq(new AccessLogMaxRecordsPerWindow(20)));
       assertEquals(new AccountNo(1L), filterLogCaptor.getValue().getPhotoAccountNo());
       assertEquals(DirectionEnum.NONE, filterLogCaptor.getValue().getDirectionKbn());
       // ログイン中の閲覧者のアカウント番号
@@ -525,7 +530,10 @@ public class PhotoServiceImplTest {
       ArgumentCaptor<PhotoListFilterLogModel> filterLogCaptor =
           ArgumentCaptor.forClass(PhotoListFilterLogModel.class);
       verify(photoListFilterLogRepositoryImpl)
-          .save(filterLogCaptor.capture(), eq(new AccessLogDedupWindowMinutes(30)));
+          .save(
+              filterLogCaptor.capture(),
+              eq(new AccessLogDedupWindowMinutes(30)),
+              eq(new AccessLogMaxRecordsPerWindow(20)));
       assertEquals(new AccountNo(1L), filterLogCaptor.getValue().getPhotoAccountNo());
     }
 
@@ -780,7 +788,7 @@ public class PhotoServiceImplTest {
           .getPhotoList(any(PhotoGetModel.class));
       doThrow(new RuntimeException("log write failed"))
           .when(photoListFilterLogRepositoryImpl)
-          .save(any(PhotoListFilterLogModel.class), any());
+          .save(any(PhotoListFilterLogModel.class), any(), any());
 
       PhotoListGetModel photoListGetModel =
           PhotoListGetModel.builder()
@@ -801,7 +809,8 @@ public class PhotoServiceImplTest {
 
       assertTrue(actual.getPhotoModelList().isEmpty());
       assertTrue(actual.getIsLast());
-      verify(photoListFilterLogRepositoryImpl).save(any(PhotoListFilterLogModel.class), any());
+      verify(photoListFilterLogRepositoryImpl)
+          .save(any(PhotoListFilterLogModel.class), any(), any());
     }
 
     @Test

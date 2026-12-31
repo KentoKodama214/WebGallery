@@ -4,7 +4,7 @@
 
 <mapper namespace="com.web.gallery.infrastructure.persistence.mapper.photo.PhotoViewLogMapper">
 
-<!-- 同じ写真・送信元IP・閲覧者の記録が重複排除の時間幅（分）内にあれば登録しない -->
+<!-- 同じ写真・送信元ネットワーク・閲覧者の記録が重複排除の時間幅（分）内にあれば登録しない -->
 	<insert id="insert">
 		INSERT INTO photo.photo_view_log (
 			photo_account_no,
@@ -12,6 +12,7 @@
 			photo_no,
 			referer,
 			ip_address,
+			ip_network,
 			country,
 			region,
 			created_by,
@@ -23,6 +24,7 @@
 			#{log.photoNo},
 			COALESCE(#{log.referer}, ''),
 			#{log.ipAddress},
+			#{log.ipNetwork},
 			COALESCE(#{log.country}, ''),
 			COALESCE(#{log.region}, ''),
 			#{log.createdBy},
@@ -36,13 +38,13 @@
 				WHERE
 					photo_account_no = #{log.photoAccountNo}
 					AND photo_no = #{log.photoNo}
-					AND ip_address = #{log.ipAddress}
+					AND ip_network = #{log.ipNetwork}
 					AND account_no = #{log.accountNo}
 					AND created_at &gt; NOW() - make_interval(mins =&gt; #{dedupWindowMinutes})
 			)
 	</insert>
 
-	<!-- 重複排除の判定（直後のINSERT）を、同じ送信元IP・閲覧者・対象の記録の間で直列化する。
+	<!-- 重複排除の判定（直後のINSERT）を、同じ送信元ネットワーク・閲覧者・対象の記録の間で直列化する。
 	     判定とINSERTを別の文にすることで、ロック待ちの後のINSERTが先行のコミット結果を参照できる（READ COMMITTED）。
 	     トランザクション終了時に自動で解放される -->
 	<select id="lockForDedup" resultType="java.lang.Integer">
@@ -73,6 +75,7 @@
 		SET
 			account_no = 0,
 			ip_address = '',
+			ip_network = '',
 			country = '',
 			region = ''
 		WHERE

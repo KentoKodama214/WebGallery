@@ -53,6 +53,7 @@ import com.web.gallery.domain.event.PhotoUpdatedEvent;
 import com.web.gallery.domain.exception.GalleryException;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.common.AccessLogDedupWindowMinutes;
+import com.web.gallery.domain.model.common.AccessLogMaxRecordsPerWindow;
 import com.web.gallery.domain.model.common.GeoLocation;
 import com.web.gallery.domain.model.common.IpGeoLocation;
 import com.web.gallery.domain.model.photo.ImageFile;
@@ -187,8 +188,10 @@ public class PhotoServiceImpl implements PhotoService {
    *
    * <p>このメソッド自体は{@code getPhotoList}の{@code readOnly = true}トランザクション内で実行されるが、 実際の書き込みは{@link
    * PhotoListFilterLogRepository#save}がREQUIRES_NEWで独立したトランザクションとして行う。
-   * 同じギャラリー・送信元IP・閲覧者・絞り込み条件の記録は、重複排除の時間幅（{@code app.access-log.dedup-window-minutes}）内なら1回だけ残す。
-   * ログ記録に失敗しても写真一覧の取得という主機能を妨げないよう、例外は握りつぶす
+   * 同じギャラリー・送信元ネットワーク・閲覧者・絞り込み条件の記録は、重複排除の時間幅（{@code
+   * app.access-log.dedup-window-minutes}）内なら1回だけ残し、
+   * 条件が異なっても同じギャラリー・送信元ネットワーク・閲覧者の記録は時間幅内に上限件数（{@code
+   * app.access-log.filter-log-max-per-window}）までにする。 ログ記録に失敗しても写真一覧の取得という主機能を妨げないよう、例外は握りつぶす
    *
    * @param photoListGetModel {@link PhotoListGetModel}
    * @param photoAccountNo 写真アカウント番号（閲覧対象ギャラリーの所有者）
@@ -210,7 +213,8 @@ public class PhotoServiceImpl implements PhotoService {
               .ipAddress(photoListGetModel.getIpAddress())
               .geoLocation(geoLocation)
               .build(),
-          new AccessLogDedupWindowMinutes(accessLogConfig.getDedupWindowMinutes()));
+          new AccessLogDedupWindowMinutes(accessLogConfig.getDedupWindowMinutes()),
+          new AccessLogMaxRecordsPerWindow(accessLogConfig.getFilterLogMaxPerWindow()));
     } catch (RuntimeException e) {
       log.warn(
           "Failed to record photo list filter log. (photoAccountNo: {})",
@@ -223,8 +227,9 @@ public class PhotoServiceImpl implements PhotoService {
    * 写真詳細閲覧ログを記録する
    *
    * <p>このメソッド自体は{@code getPhotoDetail}の{@code readOnly = true}トランザクション内で実行されるが、 実際の書き込みは{@link
-   * PhotoViewLogRepository#save}がREQUIRES_NEWで独立したトランザクションとして行う。 同じ写真・送信元IP・閲覧者の記録は、重複排除の時間幅（{@code
-   * app.access-log.dedup-window-minutes}）内なら1回だけ残す。 ログ記録に失敗しても写真詳細の取得という主機能を妨げないよう、例外は握りつぶす
+   * PhotoViewLogRepository#save}がREQUIRES_NEWで独立したトランザクションとして行う。
+   * 同じ写真・送信元ネットワーク・閲覧者の記録は、重複排除の時間幅（{@code app.access-log.dedup-window-minutes}）内なら1回だけ残す。
+   * ログ記録に失敗しても写真詳細の取得という主機能を妨げないよう、例外は握りつぶす
    *
    * @param photoDetailGetModel {@link PhotoDetailGetModel}
    * @param photoAccountNo 写真アカウント番号

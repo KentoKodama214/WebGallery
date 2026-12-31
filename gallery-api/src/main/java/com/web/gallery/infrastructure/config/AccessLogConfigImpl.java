@@ -19,6 +19,9 @@ public class AccessLogConfigImpl implements AccessLogConfig {
   /** 重複排除の時間幅（分） */
   private final Integer dedupWindowMinutes;
 
+  /** 写真一覧の絞り込みログで、同じギャラリー・送信元ネットワーク・閲覧者が重複排除の時間幅内に残せる記録の上限件数 */
+  private final Integer filterLogMaxPerWindow;
+
   /** ログの保持日数 */
   private final Integer retentionDays;
 }

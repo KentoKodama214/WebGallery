@@ -23,6 +23,8 @@ CREATE TABLE photo.photo_list_filter_log
 	referer varchar(2048) NOT NULL DEFAULT '',
 	-- 送信元IPアドレス
 	ip_address varchar(45) NOT NULL,
+	-- 送信元ネットワーク（IPv4はアドレスそのもの、IPv6は/64のプレフィックス。重複排除で同じ送信元とみなす単位。匿名化後は空文字）
+	ip_network varchar(45) NOT NULL,
 	-- 国（ISO 3166-1 alpha-2コード、未解決時は空文字）
 	country varchar(2) NOT NULL DEFAULT '',
 	-- 地域（都道府県等のサブディビジョン名、未解決時は空文字）
@@ -60,6 +62,7 @@ COMMENT ON COLUMN photo.photo_list_filter_log.tag_list IS 'タグリスト（リ
 COMMENT ON COLUMN photo.photo_list_filter_log.sort_by IS '並び順: photo_at(撮影日順)、favorite(お気に入り数順)、season(季節順)';
 COMMENT ON COLUMN photo.photo_list_filter_log.referer IS 'リファラ（遷移元のオリジン。パス・クエリ文字列は保存しない。取得できない場合は空文字）';
 COMMENT ON COLUMN photo.photo_list_filter_log.ip_address IS '送信元IPアドレス';
+COMMENT ON COLUMN photo.photo_list_filter_log.ip_network IS '送信元ネットワーク: IPv4はアドレスそのもの、IPv6は/64のプレフィックス（例: 2001:db8:1:2::/64）。重複排除で同じ送信元とみなす単位。匿名化後は空文字';
 COMMENT ON COLUMN photo.photo_list_filter_log.country IS '国: ISO 3166-1 alpha-2コード。未解決時は空文字';
 COMMENT ON COLUMN photo.photo_list_filter_log.region IS '地域: 都道府県等のサブディビジョン名。未解決時は空文字';
 COMMENT ON COLUMN photo.photo_list_filter_log.created_by IS '作成者（photo_account_noと同一）';

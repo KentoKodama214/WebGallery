@@ -170,12 +170,13 @@ just db-up
 | `APP_S3_PRESIGN_EXPIRY_SECONDS` | 署名付き URL の有効期限（秒） | `900` |
 | `MINI_USER_UPPER_LIMIT` / `NORMAL_USER_UPPER_LIMIT` | 権限別の写真登録上限 | `10` / `1000` |
 | `MINI_USER_PORTFOLIO_UPPER_LIMIT` / `NORMAL_USER_PORTFOLIO_UPPER_LIMIT` | 権限別のポートフォリオ作成数上限（下書きを含む。special-user・administratorは上限なし） | `3` / `10` |
-| `RATE_LIMIT_ENABLED` | 送信元IP別レート制限の有効化（`test`・E2E は無効） | `true` |
+| `RATE_LIMIT_ENABLED` | 送信元ネットワーク（IPv4はアドレス、IPv6は/64）別レート制限の有効化（`test`・E2E は無効） | `true` |
 | `RATE_LIMIT_AUTH_CAPACITY` / `RATE_LIMIT_AUTH_WINDOW_SECONDS` | パスキーログイン・リカバリーコードによる復旧（それぞれのオプション発行を含む）のしきい値（回数 / ウィンドウ秒） | `30` / `60` |
 | `RATE_LIMIT_REGISTER_CAPACITY` / `RATE_LIMIT_REGISTER_WINDOW_SECONDS` | アカウント登録・新規登録オプション発行のしきい値 | `10` / `3600` |
 | `RATE_LIMIT_GENERAL_CAPACITY` / `RATE_LIMIT_GENERAL_WINDOW_SECONDS` | その他 `/api/**` のしきい値 | `300` / `60` |
 | `RATE_LIMIT_VIEW_LOG_CAPACITY` / `RATE_LIMIT_VIEW_LOG_WINDOW_SECONDS` | ポートフォリオ閲覧記録（`POST .../portfolios/{portfolioNo}/views`）のしきい値 | `60` / `60` |
-| `APP_ACCESS_LOG_DEDUP_WINDOW_MINUTES` | 閲覧ログ・写真一覧の絞り込みログの重複排除の時間幅（分）。同じ対象・送信元IP・閲覧者の記録はこの時間内なら1回だけ残す | `30` |
+| `APP_ACCESS_LOG_DEDUP_WINDOW_MINUTES` | 閲覧ログ・写真一覧の絞り込みログの重複排除の時間幅（分）。同じ対象・送信元ネットワーク（IPv4はアドレス、IPv6は/64）・閲覧者の記録はこの時間内なら1回だけ残す | `30` |
+| `APP_ACCESS_LOG_FILTER_LOG_MAX_PER_WINDOW` | 写真一覧の絞り込みログで、同じギャラリー・送信元ネットワーク・閲覧者が上記の時間幅内に残せる記録の上限件数（絞り込み条件を変えての書き込み続けを防ぐ） | `20` |
 | `APP_ACCESS_LOG_RETENTION_DAYS` | 閲覧ログ・写真一覧の絞り込みログの保持日数（過ぎた行は毎日 4:30 JST に削除） | `395` |
 | `FRONTEND_ORIGIN` | CORS 許可オリジン、およびパスキーの登録・認証を許可する origin（1 値のみ。`prod` では `https://` 必須） | `http://localhost:3000` |
 | `WEBAUTHN_RP_ID` | パスキーを紐づけるドメイン（`app.webauthn.rp-id`。スキーム・ポートなし。`FRONTEND_ORIGIN` のホストと一致するかその親ドメイン）。**本番では必須**（未設定・`localhost`・IP アドレスは起動時に失敗） | `local`：`localhost` / `development`・`prod`：**設定必須** |

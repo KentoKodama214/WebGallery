@@ -29,7 +29,7 @@ public class PortfolioViewServiceImpl implements PortfolioViewService {
    *
    * <p>公開中かどうかの確認は、登録と同じSQLで行う（{@link PortfolioViewLogRepository#saveIfPublished}）。
    * 閲覧者がポートフォリオの所有者本人の場合は、写真詳細閲覧ログと同じく記録しない（自分自身のポートフォリオを見ただけでは記録しない）。
-   * 同じポートフォリオ・送信元IP・閲覧者の記録は、重複排除の時間幅（{@code app.access-log.dedup-window-minutes}）内なら1回だけ残す
+   * 同じポートフォリオ・送信元ネットワーク・閲覧者の記録は、重複排除の時間幅（{@code app.access-log.dedup-window-minutes}）内なら1回だけ残す
    *
    * @param portfolioViewModel {@link PortfolioViewModel}
    */

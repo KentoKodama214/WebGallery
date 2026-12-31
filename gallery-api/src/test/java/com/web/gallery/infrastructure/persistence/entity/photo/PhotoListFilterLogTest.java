@@ -55,6 +55,7 @@ class PhotoListFilterLogTest {
       assertEquals(SortPhotoEnum.FAVORITE, actual.getSortBy());
       assertEquals("https://example.com/", actual.getReferer());
       assertEquals("203.0.113.1", actual.getIpAddress());
+      assertEquals("203.0.113.1", actual.getIpNetwork());
       assertEquals("JP", actual.getCountry());
       assertEquals("Tokyo", actual.getRegion());
       assertEquals(1L, actual.getCreatedBy());
@@ -82,6 +83,19 @@ class PhotoListFilterLogTest {
 
       assertEquals("", actual.getCountry());
       assertEquals("", actual.getRegion());
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("正常系：送信元がIPv6の場合、IPアドレスは元のまま、送信元ネットワークには/64のプレフィックスが反映されること")
+    void from_ipv6() {
+      PhotoListFilterLogModel model =
+          baseBuilder().ipAddress(new IpAddress("2001:db8:1:2:3:4:5:6")).build();
+
+      PhotoListFilterLog actual = PhotoListFilterLog.from(model);
+
+      assertEquals("2001:db8:1:2:3:4:5:6", actual.getIpAddress());
+      assertEquals("2001:db8:1:2::/64", actual.getIpNetwork());
     }
   }
 }

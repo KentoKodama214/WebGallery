@@ -623,10 +623,11 @@ WITH targets AS (
     END AS country
   FROM logs
 )
-INSERT INTO photo.photo_view_log (photo_account_no, photo_no, account_no, referer, ip_address, country, region, created_by, created_at)
+INSERT INTO photo.photo_view_log (photo_account_no, photo_no, account_no, referer, ip_address, ip_network, country, region, created_by, created_at)
 SELECT account_no, photo_no,
   CASE WHEN viewer = account_no THEN 0 ELSE viewer END,
   CASE WHEN r_referer < 0.4 THEN '' WHEN r_referer < 0.8 THEN 'http://localhost:3000/' ELSE 'https://www.google.com/' END,
+  '203.0.113.' || (1 + floor(r_referer * 254))::int,
   '203.0.113.' || (1 + floor(r_referer * 254))::int,
   country,
   CASE WHEN country = 'JP' THEN (ARRAY['Tokyo', 'Osaka', 'Hokkaido', 'Kanagawa', 'Fukuoka'])[1 + floor(r_region * 5)::int] ELSE '' END,
@@ -653,10 +654,11 @@ WITH targets AS (
     END AS country
   FROM logs
 )
-INSERT INTO photo.portfolio_view_log (portfolio_account_no, portfolio_no, account_no, referer, ip_address, country, region, created_by, created_at)
+INSERT INTO photo.portfolio_view_log (portfolio_account_no, portfolio_no, account_no, referer, ip_address, ip_network, country, region, created_by, created_at)
 SELECT account_no, portfolio_no,
   CASE WHEN viewer = account_no THEN 0 ELSE viewer END,
   CASE WHEN r_referer < 0.4 THEN '' WHEN r_referer < 0.8 THEN 'http://localhost:3000/' ELSE 'https://www.google.com/' END,
+  '198.51.100.' || (1 + floor(r_referer * 254))::int,
   '198.51.100.' || (1 + floor(r_referer * 254))::int,
   country,
   CASE WHEN country = 'JP' THEN (ARRAY['Tokyo', 'Osaka', 'Hokkaido', 'Kanagawa', 'Fukuoka'])[1 + floor(r_region * 5)::int] ELSE '' END,
