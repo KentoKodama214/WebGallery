@@ -141,5 +141,47 @@ public class RecoveryCodeMapperTest {
 
       assertEquals(2, countRows(1L));
     }
+
+    @Test
+    @Order(5)
+    @DisplayName("正常系：アカウント番号・リカバリーコードNoが一致する1件だけを削除し、他のアカウントのNoでは削除しないこと")
+    void delete_byAccountNoAndRecoveryCodeNo() {
+      assertEquals(
+          0, recoveryCodeMapper.delete(RecoveryCodeCondition.byAccountNoAndRecoveryCodeNo(1L, 3L)));
+      assertEquals(
+          1, recoveryCodeMapper.delete(RecoveryCodeCondition.byAccountNoAndRecoveryCodeNo(1L, 2L)));
+
+      assertEquals(1, countRows(1L));
+      assertEquals(1, countRows(2L));
+    }
+  }
+
+  @Nested
+  @Order(4)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  @Sql("/sql/common/cleanup.sql")
+  @Sql("/sql/mapper/RecoveryCodeMapperTest.sql")
+  class selectRecoveryCodeNo {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：アカウント番号・コードハッシュが一致するコードのNoを返し、削除はしないこと")
+    void selectRecoveryCodeNo_matched() {
+      assertEquals(
+          2L,
+          recoveryCodeMapper.selectRecoveryCodeNo(
+              RecoveryCodeCondition.byAccountNoAndCodeHash(1L, "hash-1b")));
+
+      assertEquals(2, countRows(1L));
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("異常系：他のアカウントのコードハッシュ・未指定の条件ではnullを返すこと")
+    void selectRecoveryCodeNo_notMatched() {
+      assertNull(
+          recoveryCodeMapper.selectRecoveryCodeNo(
+              RecoveryCodeCondition.byAccountNoAndCodeHash(1L, "hash-2a")));
+      assertNull(recoveryCodeMapper.selectRecoveryCodeNo(RecoveryCodeCondition.byAccountNo(1L)));
+    }
   }
 }

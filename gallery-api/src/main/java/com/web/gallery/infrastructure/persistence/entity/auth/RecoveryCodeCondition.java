@@ -13,6 +13,9 @@ public class RecoveryCodeCondition {
   /** コードハッシュ */
   private String codeHash;
 
+  /** リカバリーコードNo */
+  private Long recoveryCodeNo;
+
   /**
    * アカウント番号で抽出条件を生成する
    *
@@ -32,5 +35,20 @@ public class RecoveryCodeCondition {
    */
   public static RecoveryCodeCondition byAccountNoAndCodeHash(Long accountNo, String codeHash) {
     return RecoveryCodeCondition.builder().accountNo(accountNo).codeHash(codeHash).build();
+  }
+
+  /**
+   * アカウント番号・リカバリーコードNoで消費（削除）用の抽出条件を生成する
+   *
+   * @param accountNo アカウント番号
+   * @param recoveryCodeNo リカバリーコードNo
+   * @return {@link RecoveryCodeCondition}
+   */
+  public static RecoveryCodeCondition byAccountNoAndRecoveryCodeNo(
+      Long accountNo, Long recoveryCodeNo) {
+    return RecoveryCodeCondition.builder()
+        .accountNo(accountNo)
+        .recoveryCodeNo(recoveryCodeNo)
+        .build();
   }
 }

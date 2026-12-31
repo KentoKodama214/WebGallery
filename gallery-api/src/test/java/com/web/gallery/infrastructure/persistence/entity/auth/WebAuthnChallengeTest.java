@@ -8,6 +8,7 @@ import com.web.gallery.domain.enumeration.ReauthenticationOperationEnum;
 import com.web.gallery.domain.enumeration.WebAuthnChallengePurposeEnum;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.auth.PasskeyChallenge;
+import com.web.gallery.domain.model.auth.RecoveryCodeNo;
 import com.web.gallery.domain.model.common.ExpiresAt;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -46,6 +47,8 @@ class WebAuthnChallengeTest {
       assertEquals(WebAuthnChallengePurposeEnum.REGISTRATION, actual.getPurposeKbn());
       // 本人確認用以外は対象操作を持たないため、DB保存用の既定値noneを設定する
       assertEquals(ReauthenticationOperationEnum.NONE, actual.getOperationKbn());
+      // 復旧用以外はリカバリーコードに紐づかないため0を設定する
+      assertEquals(Consts.RECOVERY_CODE_NO_NONE, actual.getRecoveryCodeNo());
       assertEquals(1L, actual.getAccountNo());
       assertEquals(EXPIRES_AT, actual.getExpiresAt());
       assertEquals(1L, actual.getCreatedBy());
@@ -83,6 +86,23 @@ class WebAuthnChallengeTest {
 
       assertEquals(WebAuthnChallengePurposeEnum.REAUTHENTICATION, actual.getPurposeKbn());
       assertEquals(ReauthenticationOperationEnum.PASSKEY_DELETION, actual.getOperationKbn());
+      assertEquals(1L, actual.getAccountNo());
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("正常系：復旧用チャレンジの場合、本人確認に使ったリカバリーコードNoを設定すること")
+    void from_recovery() {
+      WebAuthnChallenge actual =
+          WebAuthnChallenge.from(
+              WebAuthnChallengeModel.forRecovery(
+                  new PasskeyChallenge("challenge-4"),
+                  new AccountNo(1L),
+                  new RecoveryCodeNo(7L),
+                  new ExpiresAt(EXPIRES_AT)));
+
+      assertEquals(WebAuthnChallengePurposeEnum.RECOVERY, actual.getPurposeKbn());
+      assertEquals(7L, actual.getRecoveryCodeNo());
       assertEquals(1L, actual.getAccountNo());
     }
   }

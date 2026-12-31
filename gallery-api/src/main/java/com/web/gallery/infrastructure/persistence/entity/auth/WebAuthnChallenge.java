@@ -30,6 +30,9 @@ public class WebAuthnChallenge {
   /** 対象操作区分（本人確認用のみ。それ以外はnone） */
   private ReauthenticationOperationEnum operationKbn;
 
+  /** リカバリーコードNo（復旧用のみ。それ以外は0） */
+  private Long recoveryCodeNo;
+
   /** アカウント番号 */
   private Long accountNo;
 
@@ -59,6 +62,10 @@ public class WebAuthnChallenge {
             model.getOperationKbn() != null
                 ? model.getOperationKbn()
                 : ReauthenticationOperationEnum.NONE)
+        .recoveryCodeNo(
+            model.getRecoveryCodeNo() != null
+                ? model.getRecoveryCodeNo().value()
+                : Consts.RECOVERY_CODE_NO_NONE)
         .accountNo(accountNoOf(model))
         .userHandle(
             model.getUserHandle() != null ? model.getUserHandle().value() : Consts.STRING_EMPTY)

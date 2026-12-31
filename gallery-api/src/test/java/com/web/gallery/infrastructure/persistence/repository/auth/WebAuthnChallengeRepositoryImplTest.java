@@ -10,6 +10,7 @@ import com.web.gallery.domain.enumeration.WebAuthnChallengePurposeEnum;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.auth.PasskeyChallenge;
 import com.web.gallery.domain.model.auth.PasskeyUserHandle;
+import com.web.gallery.domain.model.auth.RecoveryCodeNo;
 import com.web.gallery.domain.model.common.ExpiresAt;
 import com.web.gallery.infrastructure.persistence.entity.auth.WebAuthnChallenge;
 import com.web.gallery.infrastructure.persistence.entity.auth.WebAuthnChallengeCondition;
@@ -46,6 +47,7 @@ class WebAuthnChallengeRepositoryImplTest {
         .challenge("challenge-1")
         .purposeKbn(purpose)
         .operationKbn(ReauthenticationOperationEnum.NONE)
+        .recoveryCodeNo(0L)
         .accountNo(accountNo)
         .expiresAt(EXPIRES_AT)
         .createdBy(accountNo)
@@ -127,6 +129,8 @@ class WebAuthnChallengeRepositoryImplTest {
       assertNull(actual.getUserHandle());
       // 本人確認用以外は対象操作を持たない（noneはnullへ変換する）
       assertNull(actual.getOperationKbn());
+      // 復旧用以外はリカバリーコードに紐づかない（0はnullへ変換する）
+      assertNull(actual.getRecoveryCodeNo());
       assertEquals(EXPIRES_AT, actual.getExpiresAt().value());
     }
   }
@@ -152,6 +156,29 @@ class WebAuthnChallengeRepositoryImplTest {
       assertEquals(WebAuthnChallengePurposeEnum.SIGNUP, captor.getValue().getPurposeKbn());
       assertNull(actual.getAccountNo());
       assertEquals(new PasskeyUserHandle("handle-1"), actual.getUserHandle());
+    }
+  }
+
+  @Nested
+  @Order(7)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class consumeForRecovery {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：復旧用の用途区分で消費し、リカバリーコードNoをModelへ変換すること")
+    void consumeForRecovery_found() {
+      WebAuthnChallenge recovery = entity(WebAuthnChallengePurposeEnum.RECOVERY, 1L);
+      recovery.setRecoveryCodeNo(7L);
+      doReturn(List.of(recovery)).when(webAuthnChallengeMapper).consume(any());
+
+      WebAuthnChallengeModel actual =
+          webAuthnChallengeRepositoryImpl.consumeForRecovery(new PasskeyChallenge("challenge-1"));
+
+      ArgumentCaptor<WebAuthnChallengeCondition> captor =
+          ArgumentCaptor.forClass(WebAuthnChallengeCondition.class);
+      verify(webAuthnChallengeMapper).consume(captor.capture());
+      assertEquals(WebAuthnChallengePurposeEnum.RECOVERY, captor.getValue().getPurposeKbn());
+      assertEquals(new RecoveryCodeNo(7L), actual.getRecoveryCodeNo());
     }
   }
 

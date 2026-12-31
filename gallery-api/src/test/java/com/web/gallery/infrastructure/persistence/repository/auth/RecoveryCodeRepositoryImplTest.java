@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 import com.web.gallery.application.model.auth.RecoveryCodeList;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.auth.RecoveryCode;
+import com.web.gallery.domain.model.auth.RecoveryCodeNo;
 import com.web.gallery.infrastructure.persistence.entity.auth.RecoveryCodeCondition;
 import com.web.gallery.infrastructure.persistence.mapper.auth.RecoveryCodeMapper;
 import java.util.List;
@@ -91,28 +92,61 @@ class RecoveryCodeRepositoryImplTest {
   class consume {
     @Test
     @Order(1)
-    @DisplayName("正常系：アカウント番号と入力コードのハッシュを条件に削除し、1件削除できればtrueを返すこと")
+    @DisplayName("正常系：アカウント番号とリカバリーコードNoを条件に削除し、1件削除できればtrueを返すこと")
     void consume_matched() {
       doReturn(1).when(recoveryCodeMapper).delete(any());
-      RecoveryCode code = new RecoveryCode("abcd-efgh-jkmn-pqrs");
 
-      assertTrue(recoveryCodeRepositoryImpl.consume(new AccountNo(1L), code));
+      assertTrue(recoveryCodeRepositoryImpl.consume(new AccountNo(1L), new RecoveryCodeNo(7L)));
 
       ArgumentCaptor<RecoveryCodeCondition> captor =
           ArgumentCaptor.forClass(RecoveryCodeCondition.class);
       verify(recoveryCodeMapper).delete(captor.capture());
       assertEquals(1L, captor.getValue().getAccountNo());
-      assertEquals(code.toHash().value(), captor.getValue().getCodeHash());
+      assertEquals(7L, captor.getValue().getRecoveryCodeNo());
+      assertNull(captor.getValue().getCodeHash());
     }
 
     @Test
     @Order(2)
-    @DisplayName("異常系：一致するコードが無い（誤り・使用済み）場合、falseを返すこと")
+    @DisplayName("異常系：該当するコードが無い（使用済み・再発行で無効）場合、falseを返すこと")
     void consume_notMatched() {
       doReturn(0).when(recoveryCodeMapper).delete(any());
 
-      assertFalse(
-          recoveryCodeRepositoryImpl.consume(
+      assertFalse(recoveryCodeRepositoryImpl.consume(new AccountNo(1L), new RecoveryCodeNo(7L)));
+    }
+  }
+
+  @Nested
+  @Order(5)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class findRecoveryCodeNo {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：アカウント番号と入力コードのハッシュで照合し、一致したコードのNoを返すこと（削除はしない）")
+    void findRecoveryCodeNo_matched() {
+      doReturn(7L).when(recoveryCodeMapper).selectRecoveryCodeNo(any());
+      RecoveryCode code = new RecoveryCode("abcd-efgh-jkmn-pqrs");
+
+      assertEquals(
+          new RecoveryCodeNo(7L),
+          recoveryCodeRepositoryImpl.findRecoveryCodeNo(new AccountNo(1L), code));
+
+      ArgumentCaptor<RecoveryCodeCondition> captor =
+          ArgumentCaptor.forClass(RecoveryCodeCondition.class);
+      verify(recoveryCodeMapper).selectRecoveryCodeNo(captor.capture());
+      assertEquals(1L, captor.getValue().getAccountNo());
+      assertEquals(code.toHash().value(), captor.getValue().getCodeHash());
+      verify(recoveryCodeMapper, never()).delete(any());
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("異常系：一致するコードが無い（誤り・使用済み）場合、nullを返すこと")
+    void findRecoveryCodeNo_notMatched() {
+      doReturn(null).when(recoveryCodeMapper).selectRecoveryCodeNo(any());
+
+      assertNull(
+          recoveryCodeRepositoryImpl.findRecoveryCodeNo(
               new AccountNo(1L), new RecoveryCode("ABCDEFGHJKMNPQRS")));
     }
   }

@@ -136,6 +136,9 @@ public final class Consts {
   /** 認証前でアカウントが未確定であることを表すアカウント番号（WebAuthnの認証用・新規登録用チャレンジで使用する） */
   public static final long ACCOUNT_NO_UNKNOWN = 0L;
 
+  /** リカバリーコードに紐づかないことを表すリカバリーコードNo（WebAuthnの復旧用以外のチャレンジで使用する） */
+  public static final long RECOVERY_CODE_NO_NONE = 0L;
+
   /** 額縁テンプレートのテンプレート名の最大文字数（DBの varchar(50) に合わせる。アノテーション属性で参照するためint型で定義する） */
   public static final int FRAME_TEMPLATE_NAME_MAX_LENGTH = 50;
 

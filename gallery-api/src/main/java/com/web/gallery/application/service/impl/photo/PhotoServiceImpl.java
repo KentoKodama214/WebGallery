@@ -5,6 +5,7 @@ import com.web.gallery.application.aggregate.Portfolio;
 import com.web.gallery.application.config.AccessLogConfig;
 import com.web.gallery.application.config.PhotoConfig;
 import com.web.gallery.application.helper.GeoIpResolver;
+import com.web.gallery.application.helper.ImageLocationMetadataRemover;
 import com.web.gallery.application.model.account.AccountModel;
 import com.web.gallery.application.model.photo.AdminPhotoGetModel;
 import com.web.gallery.application.model.photo.AdminPhotoListGetModel;
@@ -97,6 +98,7 @@ public class PhotoServiceImpl implements PhotoService {
   private final PhotoAggregateRepository photoAggregateRepository;
   private final AccountRepository accountRepository;
   private final FileRepository fileRepository;
+  private final ImageLocationMetadataRemover imageLocationMetadataRemover;
   private final PhotoListFilterLogRepository photoListFilterLogRepository;
   private final PhotoViewLogRepository photoViewLogRepository;
   private final GeoIpResolver geoIpResolver;
@@ -325,9 +327,9 @@ public class PhotoServiceImpl implements PhotoService {
    *
    * @param photoDetailModelList {@link PhotoDetailModelList}
    * @throws GalleryException 以下のいずれかに該当する場合 ・新規登録時に画像ファイルが指定されていない場合 ・許可されていない拡張子のファイルの場合
-   *     ・画像ファイルのContent-Typeが許可されていない場合 ・画像ファイルのマジックバイトが既知の画像フォーマットと一致しない場合 ・画像ファイルのサイズが上限を超えている場合
-   *     ・同じファイル名のファイルが既に保存済みの場合 ・登録枚数の上限に達している場合 ・ロケーションの新規入力なのに管理名・表示名・緯度・経度のいずれかが未指定の場合
-   *     ・選択されたロケーションが本人所有でない場合 ・登録に失敗した場合 ・更新に失敗した場合
+   *     ・画像ファイルのContent-Typeが許可されていない場合 ・画像ファイルのマジックバイトが既知の画像フォーマットと一致しない、または構造が壊れている場合
+   *     ・画像ファイルのサイズが上限を超えている場合 ・同じファイル名のファイルが既に保存済みの場合 ・登録枚数の上限に達している場合
+   *     ・ロケーションの新規入力なのに管理名・表示名・緯度・経度のいずれかが未指定の場合 ・選択されたロケーションが本人所有でない場合 ・登録に失敗した場合 ・更新に失敗した場合
    */
   @Override
   @Transactional(rollbackFor = GalleryException.class)
@@ -421,8 +423,8 @@ public class PhotoServiceImpl implements PhotoService {
    * @param filePath 写真の保存先ディレクトリパス
    * @return 保存した画像ファイルパス
    * @throws GalleryException 以下のいずれかに該当する場合 ・画像ファイルが指定されていない場合 ・許可されていない拡張子のファイルの場合
-   *     ・画像ファイルのContent-Typeが許可されていない場合 ・画像ファイルのマジックバイトが既知の画像フォーマットと一致しない場合 ・画像ファイルのサイズが上限を超えている場合
-   *     ・同じファイル名のファイルが既に保存済みの場合 ・登録に失敗した場合
+   *     ・画像ファイルのContent-Typeが許可されていない場合 ・画像ファイルのマジックバイトが既知の画像フォーマットと一致しない、または構造が壊れている場合
+   *     ・画像ファイルのサイズが上限を超えている場合 ・同じファイル名のファイルが既に保存済みの場合 ・登録に失敗した場合
    */
   private ImageFilePath registPhoto(
       PhotoDetailModel photoDetailModel, PhotoNo newPhotoNo, String filePath)
@@ -432,6 +434,11 @@ public class PhotoServiceImpl implements PhotoService {
     if (!photoFileExtensionPolicy.isAllowedExtension(photoDetailModel.getImageFile())) {
       throw ErrorEnum.INVALID_PHOTO_FILE_EXTENSION.toException();
     }
+
+    // 画像に埋め込まれた撮影場所（EXIFのGPS情報等）は、位置情報を非公開にした写真でも署名付きURLから
+    // 読み取れてしまうため、保存前に取り除く（撮影設定は抽出済みのため表示に影響しない）
+    ImageFile sanitizedImageFile =
+        imageLocationMetadataRemover.remove(photoDetailModel.getImageFile());
 
     // オブジェクトキーはサーバ側で生成する。クライアント送信のファイル名は一切キーに含めない
     // （写真番号はアカウント内で一意、ランダム値で推測・列挙を防止、拡張子は検証済みのものを用いる）
@@ -444,7 +451,7 @@ public class PhotoServiceImpl implements PhotoService {
             + resolveExtension(photoDetailModel.getImageFile());
     Photo photo = Photo.forRegist(photoDetailModel, newPhotoNo, new ImageFilePath(objectKey));
     photoAggregateRepository.regist(photo);
-    fileRepository.save(FileModel.of(photo.getImageFilePath(), photo.getImageFile()));
+    fileRepository.save(FileModel.of(photo.getImageFilePath(), sanitizedImageFile));
     applicationEventPublisher.publishEvent(
         new PhotoRegisteredEvent(photo.getAccountNo(), photo.getPhotoNo()));
     return photo.getImageFilePath();
