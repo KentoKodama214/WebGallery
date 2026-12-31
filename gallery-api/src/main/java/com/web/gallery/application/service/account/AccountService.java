@@ -110,13 +110,13 @@ public interface AccountService {
   /**
    * アカウントを削除する
    *
-   * <p>パスキーによる本人確認（再認証）を行う
+   * <p>パスキーによる本人確認（再認証）を行う。退会によって有効な管理者が0人になる場合は削除しない
    *
    * @param accountNo アカウント番号
    * @param accountId アカウントID
    * @param reauthenticationResponseJson 本人確認用の認証レスポンス（{@link
    *     #createReauthenticationOptions}で発行したチャレンジへの署名）
-   * @throws GalleryException 本人確認に失敗した場合
+   * @throws GalleryException 本人確認に失敗した場合、または有効な管理者が0人になる場合
    */
   void deleteAccount(
       AccountNo accountNo, AccountId accountId, PasskeyResponseJson reauthenticationResponseJson)

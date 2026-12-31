@@ -16,6 +16,7 @@ import com.web.gallery.application.repository.auth.WebAuthnChallengeRepository;
 import com.web.gallery.application.repository.photo.FileRepository;
 import com.web.gallery.application.service.impl.account.AccountServiceImpl;
 import com.web.gallery.domain.enumeration.AuthorityEnum;
+import com.web.gallery.domain.enumeration.ErrorEnum;
 import com.web.gallery.domain.enumeration.ReauthenticationOperationEnum;
 import com.web.gallery.domain.enumeration.SexEnum;
 import com.web.gallery.domain.enumeration.WebAuthnChallengePurposeEnum;
@@ -930,6 +931,58 @@ public class AccountServiceImplIntegrationTest {
               "SELECT COUNT(*) FROM common.inquiry_reply_mst where admin_account_no=1",
               Integer.class);
       assertEquals(0, replyByAccount);
+    }
+
+    @Test
+    @Order(7)
+    @DisplayName("異常系：退会すると有効な管理者が0人になる場合は削除されずBadRequestExceptionをthrowし、本人確認用のチャレンジも消費しない")
+    void deleteAccount_lastAdministrator() throws GalleryException {
+      // account_no=1 以外の管理者を降格し、account_no=1 を唯一の有効な管理者にする
+      jdbcTemplate.update(
+          "UPDATE common.account_authority SET authority_kbn = 'normal-user' WHERE account_no <> 1");
+      PasskeyResponseJson reauthenticationResponseJson =
+          reauthenticate(authenticator, new AccountNo(1L));
+
+      BadRequestException exception =
+          assertThrows(
+              BadRequestException.class,
+              () ->
+                  accountServiceImpl.deleteAccount(
+                      new AccountNo(1L), new AccountId("aaaaaaaa"), reauthenticationResponseJson));
+      assertEquals(
+          ErrorEnum.CANNOT_REMOVE_LAST_ADMINISTRATOR.getErrorCode(), exception.getErrorCode());
+
+      // アカウントが残っていること
+      assertEquals(
+          1,
+          jdbcTemplate.queryForObject(
+              "SELECT COUNT(*) FROM common.account where account_no=1", Integer.class));
+      // 本人確認より前に拒否するため、本人確認用のチャレンジは消費されずに残ること
+      assertEquals(
+          1,
+          jdbcTemplate.queryForObject(
+              "SELECT COUNT(*) FROM common.webauthn_challenge"
+                  + " WHERE purpose_kbn = 'reauthentication' AND account_no = 1",
+              Integer.class));
+    }
+
+    @Test
+    @Order(8)
+    @DisplayName("正常系：他に有効な管理者が残る場合は、管理者でも削除できる")
+    void deleteAccount_administratorWithAnotherAdministrator() throws GalleryException {
+      // account_no=1・2 だけを管理者にする（account_no=1 が退会しても account_no=2 が残る）
+      jdbcTemplate.update(
+          "UPDATE common.account_authority SET authority_kbn = 'normal-user' WHERE account_no NOT IN (1, 2)");
+
+      accountServiceImpl.deleteAccount(
+          new AccountNo(1L),
+          new AccountId("aaaaaaaa"),
+          reauthenticate(authenticator, new AccountNo(1L)));
+
+      assertEquals(
+          0,
+          jdbcTemplate.queryForObject(
+              "SELECT COUNT(*) FROM common.account where account_no=1", Integer.class));
     }
 
     @Test
