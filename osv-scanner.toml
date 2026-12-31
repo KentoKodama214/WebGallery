@@ -69,6 +69,32 @@ id = "GHSA-qxr8-q827-836c"
 ignoreUntil = 2027-01-31
 reason = "修正版はglob 14.0.6以降（新メジャー）のみで、jest 30.5.2（最新）がglob ^13を要求。Jest実行時のみ利用するdevDependencyで、ignoreパターンは自リポジトリのJest設定由来で外部入力を受けないため影響なし。"
 
+# glob（テスト実行時のみ利用するdevDependency）
+#   includeChildMatches:falseの内部ignoreパターンをディレクトリ名をエスケープせずに組み立てるため、
+#   名前にglobの特殊文字を含むディレクトリがあると、子が列挙されたり兄弟ディレクトリが除外されたりする（10.4.0〜15.0.4）。
+#   依存チェーン：jest / ts-jest → @jest/reporters・jest-config・jest-runtime → glob@13.0.7
+#                jest / ts-jest → @jest/transform → babel-plugin-istanbul@8.0.0 → test-exclude@7.0.2 → glob@10.5.0
+#   修正版は新メジャーの15.0.5以降のみ。jest 30.5.2・test-exclude 8.0.0（いずれも最新）がglob ^13、
+#   babel-plugin-istanbul 8.0.0（最新）がtest-exclude ^7（glob ^10）を要求しており、上流を更新しても回避できない。
+#   走査対象は自リポジトリのディレクトリ、globパターンも自リポジトリのJest設定由来で外部入力を受けないため、実際の影響はない。
+[[IgnoredVulns]]
+id = "GHSA-ph72-6qx5-m2gq"
+ignoreUntil = 2027-01-31
+reason = "修正版はglob 15.0.5以降（新メジャー）のみで、jest 30.5.2・test-exclude 8.0.0（いずれも最新）がglob ^13、babel-plugin-istanbul 8.0.0（最新）がtest-exclude ^7（glob ^10）を要求。Jest実行時のみ利用するdevDependencyで、走査対象・globパターンとも外部入力を受けないため影響なし。"
+
+# glob（テスト実行時のみ利用するdevDependency）
+#   GlobWalkerがパターン中のリテラルなパス接頭辞・root起点・**/..の各経路でchildrenIgnored()を確認しないため、
+#   IgnoreLikeやignoreオプションで除外したディレクトリ配下のファイルが返る、または除外ディレクトリを読み込んでしまう（9.2.0〜15.0.13）。
+#   依存チェーン：jest / ts-jest → @jest/reporters・jest-config・jest-runtime → glob@13.0.7
+#                jest / ts-jest → @jest/transform → babel-plugin-istanbul@8.0.0 → test-exclude@7.0.2 → glob@10.5.0
+#   修正版は新メジャーの15.0.14以降のみ。jest 30.5.2・test-exclude 8.0.0（いずれも最新）がglob ^13、
+#   babel-plugin-istanbul 8.0.0（最新）がtest-exclude ^7（glob ^10）を要求しており、上流を更新しても回避できない。
+#   走査対象は自リポジトリのディレクトリ、globパターン・ignoreパターンも自リポジトリのJest設定由来で外部入力を受けないため、実際の影響はない。
+[[IgnoredVulns]]
+id = "GHSA-w4g8-mp59-hhc3"
+ignoreUntil = 2027-01-31
+reason = "修正版はglob 15.0.14以降（新メジャー）のみで、jest 30.5.2・test-exclude 8.0.0（いずれも最新）がglob ^13、babel-plugin-istanbul 8.0.0（最新）がtest-exclude ^7（glob ^10）を要求。Jest実行時のみ利用するdevDependencyで、走査対象・globパターンとも外部入力を受けないため影響なし。"
+
 # minimatch（テスト実行時のみ利用するdevDependency）
 #   optimizationLevel >= 2のとき、**/../ を含むパターンでglobPartsが増殖し、続く二乗オーダーの比較でCPU・メモリを消費するDoS（7.0.0〜11.0.0）。
 #   依存チェーン：jest / ts-jest → @jest/reporters・jest-config・jest-runtime → glob@13.0.7 → minimatch@10.2.6
