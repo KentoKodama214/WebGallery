@@ -38,6 +38,7 @@ import com.web.gallery.application.repository.photo.FileRepository;
 import com.web.gallery.application.service.account.AccountService;
 import com.web.gallery.domain.constant.Consts;
 import com.web.gallery.domain.constant.MessageConst;
+import com.web.gallery.domain.enumeration.AuthorityEnum;
 import com.web.gallery.domain.enumeration.ErrorEnum;
 import com.web.gallery.domain.enumeration.WebAuthnChallengePurposeEnum;
 import com.web.gallery.domain.event.AccountAuthorityChangedEvent;
@@ -52,6 +53,8 @@ import com.web.gallery.domain.exception.PasskeyVerificationException;
 import com.web.gallery.domain.model.account.AccountId;
 import com.web.gallery.domain.model.account.AccountName;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.account.ActiveAdministratorAccountNos;
+import com.web.gallery.domain.model.account.LoginFailureCount;
 import com.web.gallery.domain.model.auth.LastUsedAt;
 import com.web.gallery.domain.model.auth.PasskeyChallenge;
 import com.web.gallery.domain.model.auth.PasskeyName;
@@ -67,6 +70,7 @@ import com.web.gallery.domain.model.common.IpGeoLocation;
 import com.web.gallery.domain.model.common.KbnClassCode;
 import com.web.gallery.domain.model.photo.ImageFilePath;
 import com.web.gallery.domain.model.photo.PhotoNo;
+import com.web.gallery.domain.service.AdministratorRetentionPolicy;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -109,6 +113,7 @@ public class AccountServiceImpl implements UserDetailsService, AccountService {
   private final WebAuthnChallengeRepository webAuthnChallengeRepository;
   private final RecoveryCodeRepository recoveryCodeRepository;
   private final WebAuthnVerifier webAuthnVerifier;
+  private final AdministratorRetentionPolicy administratorRetentionPolicy;
   private final WebAuthnConfig webAuthnConfig;
   private final GeoIpResolver geoIpResolver;
   private final LoginConfig loginConfig;
@@ -343,12 +348,17 @@ public class AccountServiceImpl implements UserDetailsService, AccountService {
    *
    * <p>管理者ロックフラグを立てる（ログイン失敗回数による自動解除の対象外）。 あわせてログイン失敗回数も上限値に設定する（管理画面の表示・判定と整合させるため）
    *
+   * <p>操作者本人のロックと、有効な管理者が0人になるロックは拒否する
+   *
+   * @param operatorAccountNo 操作者（管理者）のアカウント番号
    * @param accountNo アカウント番号
-   * @throws GalleryException 更新に失敗した場合
+   * @throws GalleryException 操作者本人をロックしようとした場合、有効な管理者が0人になる場合、または更新に失敗した場合
    */
   @Override
   @Transactional(rollbackFor = GalleryException.class)
-  public void lockAccount(AccountNo accountNo) throws GalleryException {
+  public void lockAccount(AccountNo operatorAccountNo, AccountNo accountNo)
+      throws GalleryException {
+    verifyAdministratorRetained(operatorAccountNo, accountNo);
     accountRepository.updateLoginFailureCount(
         AccountModel.forLock(accountNo.value(), loginConfig.getFailCount()));
     applicationEventPublisher.publishEvent(new AccountLockedEvent(accountNo));
@@ -357,15 +367,46 @@ public class AccountServiceImpl implements UserDetailsService, AccountService {
   /**
    * 管理者用：アカウントの権限を変更する
    *
+   * <p>管理者以外への変更（降格）の場合は、操作者本人の降格と、有効な管理者が0人になる降格を拒否する
+   *
+   * @param operatorAccountNo 操作者（管理者）のアカウント番号
    * @param accountModel {@link AccountModel}（{@link AccountModel#forAuthorityChange}で生成したもの）
-   * @throws GalleryException 更新に失敗した場合
+   * @throws GalleryException 操作者本人を降格しようとした場合、有効な管理者が0人になる場合、または更新に失敗した場合
    */
   @Override
   @Transactional(rollbackFor = GalleryException.class)
-  public void updateAccountAuthority(AccountModel accountModel) throws GalleryException {
+  public void updateAccountAuthority(AccountNo operatorAccountNo, AccountModel accountModel)
+      throws GalleryException {
+    if (accountModel.getAuthorityKbn() != AuthorityEnum.ADMINISTRATOR) {
+      verifyAdministratorRetained(operatorAccountNo, accountModel.getAccountNo());
+    }
     accountRepository.updateAuthority(accountModel);
     applicationEventPublisher.publishEvent(
         new AccountAuthorityChangedEvent(accountModel.getAccountNo()));
+  }
+
+  /**
+   * 対象アカウントをロック・降格しても、有効な管理者が残ることを確認する
+   *
+   * <p>有効な管理者の行をロックしてから数えるため、複数の管理者が同時にお互いをロック・降格しても、
+   * 後続のトランザクションは先行のコミット結果を踏まえて判定され、管理者が0人になる操作はすり抜けない
+   *
+   * @param operatorAccountNo 操作者（管理者）のアカウント番号
+   * @param targetAccountNo 操作対象のアカウント番号
+   * @throws GalleryException 操作者本人が対象の場合、または有効な管理者が0人になる場合
+   */
+  private void verifyAdministratorRetained(AccountNo operatorAccountNo, AccountNo targetAccountNo)
+      throws GalleryException {
+    if (administratorRetentionPolicy.isSelfOperation(operatorAccountNo, targetAccountNo)) {
+      throw ErrorEnum.CANNOT_LOCK_OR_DEMOTE_OWN_ACCOUNT.toException();
+    }
+    ActiveAdministratorAccountNos activeAdministrators =
+        accountRepository.lockActiveAdministrators(
+            new LoginFailureCount(loginConfig.getFailCount()));
+    if (administratorRetentionPolicy.leavesNoActiveAdministrator(
+        targetAccountNo, activeAdministrators)) {
+      throw ErrorEnum.CANNOT_REMOVE_LAST_ADMINISTRATOR.toException();
+    }
   }
 
   /**

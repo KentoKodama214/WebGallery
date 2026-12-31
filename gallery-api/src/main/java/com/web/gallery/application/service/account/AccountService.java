@@ -90,18 +90,21 @@ public interface AccountService {
   /**
    * 管理者用：アカウントを強制ロックする（ログイン失敗回数を上限超過に設定）
    *
+   * @param operatorAccountNo 操作者（管理者）のアカウント番号
    * @param accountNo アカウント番号
-   * @throws GalleryException 更新に失敗した場合
+   * @throws GalleryException 操作者本人をロックしようとした場合、有効な管理者が0人になる場合、または更新に失敗した場合
    */
-  void lockAccount(AccountNo accountNo) throws GalleryException;
+  void lockAccount(AccountNo operatorAccountNo, AccountNo accountNo) throws GalleryException;
 
   /**
    * 管理者用：アカウントの権限を変更する
    *
+   * @param operatorAccountNo 操作者（管理者）のアカウント番号
    * @param accountModel {@link AccountModel}（{@link AccountModel#forAuthorityChange}で生成したもの）
-   * @throws GalleryException 更新に失敗した場合
+   * @throws GalleryException 操作者本人を降格しようとした場合、有効な管理者が0人になる場合、または更新に失敗した場合
    */
-  void updateAccountAuthority(AccountModel accountModel) throws GalleryException;
+  void updateAccountAuthority(AccountNo operatorAccountNo, AccountModel accountModel)
+      throws GalleryException;
 
   /**
    * アカウントを削除する

@@ -51,6 +51,7 @@ import com.web.gallery.domain.exception.UpdateFailureException;
 import com.web.gallery.domain.model.account.AccountId;
 import com.web.gallery.domain.model.account.AccountName;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.account.ActiveAdministratorAccountNos;
 import com.web.gallery.domain.model.account.BirthplacePrefectureKbnCode;
 import com.web.gallery.domain.model.account.FreeMemo;
 import com.web.gallery.domain.model.account.IsAdminLocked;
@@ -76,6 +77,7 @@ import com.web.gallery.domain.model.common.IsDeleted;
 import com.web.gallery.domain.model.common.KbnClassCode;
 import com.web.gallery.domain.model.photo.ImageFilePath;
 import com.web.gallery.domain.model.photo.PhotoNo;
+import com.web.gallery.domain.service.AdministratorRetentionPolicy;
 import com.web.gallery.infrastructure.persistence.repository.account.AccountAggregateRepositoryImpl;
 import com.web.gallery.infrastructure.persistence.repository.account.AccountRepositoryImpl;
 import com.web.gallery.infrastructure.persistence.repository.account.LoginHistoryRepositoryImpl;
@@ -102,6 +104,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -156,6 +159,8 @@ public class AccountServiceImplTest {
   @Mock private WebAuthnVerifier webAuthnVerifier;
 
   @Mock private WebAuthnConfig webAuthnConfig;
+
+  @Spy private AdministratorRetentionPolicy administratorRetentionPolicy;
 
   /** 本人確認（再認証）用の認証レスポンス */
   private static final PasskeyResponseJson REAUTH_JSON =
@@ -839,11 +844,14 @@ public class AccountServiceImplTest {
     @DisplayName("正常系：管理者ロックフラグが立てられ、ログイン失敗回数も上限値に設定されること")
     void lockAccount_success() throws GalleryException {
       doReturn(10).when(loginConfig).getFailCount();
+      doReturn(new ActiveAdministratorAccountNos(List.of(new AccountNo(5L), new AccountNo(1L))))
+          .when(accountRepositoryImpl)
+          .lockActiveAdministrators(new LoginFailureCount(10));
 
       ArgumentCaptor<AccountModel> captor = ArgumentCaptor.forClass(AccountModel.class);
       doNothing().when(accountRepositoryImpl).updateLoginFailureCount(captor.capture());
 
-      accountServiceImpl.lockAccount(new AccountNo(1L));
+      accountServiceImpl.lockAccount(new AccountNo(5L), new AccountNo(1L));
 
       AccountModel accountModel = captor.getValue();
       assertEquals(new AccountNo(1L), accountModel.getAccountNo());
@@ -861,11 +869,51 @@ public class AccountServiceImplTest {
     @DisplayName("異常系：UpdateFailureExceptionをthrowする")
     void lockAccount_UpdateFailureException() throws GalleryException {
       doReturn(10).when(loginConfig).getFailCount();
+      doReturn(new ActiveAdministratorAccountNos(List.of(new AccountNo(5L))))
+          .when(accountRepositoryImpl)
+          .lockActiveAdministrators(new LoginFailureCount(10));
       doThrow(UpdateFailureException.class)
           .when(accountRepositoryImpl)
           .updateLoginFailureCount(any(AccountModel.class));
       assertThrows(
-          UpdateFailureException.class, () -> accountServiceImpl.lockAccount(new AccountNo(999L)));
+          UpdateFailureException.class,
+          () -> accountServiceImpl.lockAccount(new AccountNo(5L), new AccountNo(999L)));
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("異常系：操作者本人をロックしようとした場合、BadRequestExceptionをthrowし、管理者の行ロックも更新も行わないこと")
+    void lockAccount_self() throws GalleryException {
+      BadRequestException exception =
+          assertThrows(
+              BadRequestException.class,
+              () -> accountServiceImpl.lockAccount(new AccountNo(1L), new AccountNo(1L)));
+      assertEquals(
+          ErrorEnum.CANNOT_LOCK_OR_DEMOTE_OWN_ACCOUNT.getErrorCode(), exception.getErrorCode());
+
+      verify(accountRepositoryImpl, never()).lockActiveAdministrators(any());
+      verify(accountRepositoryImpl, never()).updateLoginFailureCount(any());
+      verify(applicationEventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("異常系：ロックすると有効な管理者が0人になる場合、BadRequestExceptionをthrowし、更新を行わないこと")
+    void lockAccount_lastAdministrator() throws GalleryException {
+      doReturn(10).when(loginConfig).getFailCount();
+      doReturn(new ActiveAdministratorAccountNos(List.of(new AccountNo(1L))))
+          .when(accountRepositoryImpl)
+          .lockActiveAdministrators(new LoginFailureCount(10));
+
+      BadRequestException exception =
+          assertThrows(
+              BadRequestException.class,
+              () -> accountServiceImpl.lockAccount(new AccountNo(5L), new AccountNo(1L)));
+      assertEquals(
+          ErrorEnum.CANNOT_REMOVE_LAST_ADMINISTRATOR.getErrorCode(), exception.getErrorCode());
+
+      verify(accountRepositoryImpl, never()).updateLoginFailureCount(any());
+      verify(applicationEventPublisher, never()).publishEvent(any());
     }
   }
 
@@ -1299,11 +1347,15 @@ public class AccountServiceImplTest {
     @Order(1)
     @DisplayName("正常系：権限が更新され、AccountAuthorityChangedEventが発行されること")
     void updateAccountAuthority_success() throws GalleryException {
+      doReturn(3).when(loginConfig).getFailCount();
+      doReturn(new ActiveAdministratorAccountNos(List.of(new AccountNo(5L))))
+          .when(accountRepositoryImpl)
+          .lockActiveAdministrators(new LoginFailureCount(3));
       ArgumentCaptor<AccountModel> captor = ArgumentCaptor.forClass(AccountModel.class);
       doNothing().when(accountRepositoryImpl).updateAuthority(captor.capture());
 
       AccountModel accountModel = AccountModel.forAuthorityChange(1L, AuthorityEnum.NORMAL);
-      accountServiceImpl.updateAccountAuthority(accountModel);
+      accountServiceImpl.updateAccountAuthority(new AccountNo(5L), accountModel);
 
       AccountModel capturedModel = captor.getValue();
       assertEquals(new AccountNo(1L), capturedModel.getAccountNo());
@@ -1319,6 +1371,10 @@ public class AccountServiceImplTest {
     @Order(2)
     @DisplayName("異常系：UpdateFailureExceptionをthrowする")
     void updateAccountAuthority_UpdateFailureException() throws GalleryException {
+      doReturn(3).when(loginConfig).getFailCount();
+      doReturn(new ActiveAdministratorAccountNos(List.of(new AccountNo(5L))))
+          .when(accountRepositoryImpl)
+          .lockActiveAdministrators(new LoginFailureCount(3));
       doThrow(UpdateFailureException.class)
           .when(accountRepositoryImpl)
           .updateAuthority(any(AccountModel.class));
@@ -1326,7 +1382,59 @@ public class AccountServiceImplTest {
       AccountModel accountModel = AccountModel.forAuthorityChange(999L, AuthorityEnum.NORMAL);
       assertThrows(
           UpdateFailureException.class,
-          () -> accountServiceImpl.updateAccountAuthority(accountModel));
+          () -> accountServiceImpl.updateAccountAuthority(new AccountNo(5L), accountModel));
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("正常系：管理者への変更（昇格）の場合は、本人であっても管理者の人数を確認せずに更新すること")
+    void updateAccountAuthority_promote() throws GalleryException {
+      doNothing().when(accountRepositoryImpl).updateAuthority(any(AccountModel.class));
+
+      accountServiceImpl.updateAccountAuthority(
+          new AccountNo(5L), AccountModel.forAuthorityChange(5L, AuthorityEnum.ADMINISTRATOR));
+
+      verify(accountRepositoryImpl, never()).lockActiveAdministrators(any());
+      verify(accountRepositoryImpl, times(1)).updateAuthority(any(AccountModel.class));
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("異常系：操作者本人を降格しようとした場合、BadRequestExceptionをthrowし、更新を行わないこと")
+    void updateAccountAuthority_selfDemotion() throws GalleryException {
+      AccountModel accountModel = AccountModel.forAuthorityChange(5L, AuthorityEnum.NORMAL);
+
+      BadRequestException exception =
+          assertThrows(
+              BadRequestException.class,
+              () -> accountServiceImpl.updateAccountAuthority(new AccountNo(5L), accountModel));
+      assertEquals(
+          ErrorEnum.CANNOT_LOCK_OR_DEMOTE_OWN_ACCOUNT.getErrorCode(), exception.getErrorCode());
+
+      verify(accountRepositoryImpl, never()).lockActiveAdministrators(any());
+      verify(accountRepositoryImpl, never()).updateAuthority(any());
+      verify(applicationEventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    @Order(5)
+    @DisplayName("異常系：降格すると有効な管理者が0人になる場合、BadRequestExceptionをthrowし、更新を行わないこと")
+    void updateAccountAuthority_lastAdministrator() throws GalleryException {
+      doReturn(3).when(loginConfig).getFailCount();
+      doReturn(new ActiveAdministratorAccountNos(List.of(new AccountNo(1L))))
+          .when(accountRepositoryImpl)
+          .lockActiveAdministrators(new LoginFailureCount(3));
+
+      AccountModel accountModel = AccountModel.forAuthorityChange(1L, AuthorityEnum.SPECIAL);
+      BadRequestException exception =
+          assertThrows(
+              BadRequestException.class,
+              () -> accountServiceImpl.updateAccountAuthority(new AccountNo(5L), accountModel));
+      assertEquals(
+          ErrorEnum.CANNOT_REMOVE_LAST_ADMINISTRATOR.getErrorCode(), exception.getErrorCode());
+
+      verify(accountRepositoryImpl, never()).updateAuthority(any());
+      verify(applicationEventPublisher, never()).publishEvent(any());
     }
   }
 

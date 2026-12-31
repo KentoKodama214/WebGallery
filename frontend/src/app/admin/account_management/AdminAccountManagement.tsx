@@ -298,6 +298,7 @@ export function AdminAccountManagement() {
                 <td className="py-3 px-4 border border-gray-300">
                   <div className="flex items-center gap-2">
                     <span>{authorityLabel(account.authorityKbn)}</span>
+                    {/* 自分自身の降格はできない（バックエンドでも拒否する）ため、本人の行には出さない */}
                     {account.accountNo !== user?.accountNo && (
                       <button
                         onClick={() => {
@@ -350,9 +351,11 @@ export function AdminAccountManagement() {
                         })
                       }
                       className="px-3 py-1 text-sm bg-red-500 text-white rounded hover:bg-red-600 disabled:opacity-50"
+                      // 自分自身はロックさせない（管理者が自分を締め出すのを防ぐ。バックエンドでも拒否する）
                       disabled={
                         account.isDeleted ||
-                        account.loginFailureCount >= LOGIN_FAILURE_LOCK_THRESHOLD
+                        account.loginFailureCount >= LOGIN_FAILURE_LOCK_THRESHOLD ||
+                        account.accountNo === user?.accountNo
                       }
                     >
                       強制ロック

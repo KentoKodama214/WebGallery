@@ -1544,4 +1544,41 @@ public class AccountMapperTest {
       assertTrue(isExist);
     }
   }
+
+  @Nested
+  @Order(7)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  @Sql("/sql/common/cleanup.sql")
+  @Sql("/sql/mapper/AccountMapperTest.sql")
+  class lockActiveAdministrators {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：管理者権限を持ち、削除・ロックされていないアカウントの番号を昇順で取得すること")
+    void lockActiveAdministrators_success() {
+      List<Long> actual = accountMapper.lockActiveAdministrators(3);
+
+      assertEquals(List.of(1L, 2L, 3L, 4L, 5L, 7L, 8L), actual);
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("正常系：ログイン失敗回数が上限以上の管理者は除外すること")
+    void lockActiveAdministrators_excludeFailureLocked() {
+      List<Long> actual = accountMapper.lockActiveAdministrators(2);
+
+      assertEquals(List.of(1L, 2L, 3L, 4L, 5L, 7L), actual);
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("正常系：管理者ロック中・削除済みの管理者は除外すること")
+    void lockActiveAdministrators_excludeAdminLockedAndDeleted() {
+      jdbcTemplate.update("UPDATE common.account SET is_admin_locked = true WHERE account_no = 2");
+      jdbcTemplate.update("UPDATE common.account SET is_deleted = true WHERE account_no = 3");
+
+      List<Long> actual = accountMapper.lockActiveAdministrators(3);
+
+      assertEquals(List.of(1L, 4L, 5L, 7L, 8L), actual);
+    }
+  }
 }

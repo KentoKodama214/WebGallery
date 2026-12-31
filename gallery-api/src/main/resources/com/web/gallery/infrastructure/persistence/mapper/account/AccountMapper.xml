@@ -240,4 +240,23 @@
 		)
 		SELECT 1 FROM advisory_lock
 	</select>
+
+	<select id="lockActiveAdministrators" resultType="Long">
+		<!-- FOR UPDATE は account・account_authority の両方の行をロックする。ロック待ちの後は先行トランザクションの
+		     更新後の値で WHERE を再評価するため、同時に行われたロック・降格の結果を反映した一覧になる。
+		     ロック順序をアカウント番号の昇順に揃え、管理者同士の同時操作でデッドロックしないようにする -->
+		SELECT
+			a.account_no
+		FROM
+			common.account a
+			INNER JOIN common.account_authority aa ON aa.account_no = a.account_no
+		WHERE
+			aa.authority_kbn = 'administrator'::common.authority_enum
+			AND a.is_deleted = false
+			AND a.is_admin_locked = false
+			AND a.login_failure_count &lt; #{failCount}
+		ORDER BY
+			a.account_no
+		FOR UPDATE
+	</select>
 </mapper>

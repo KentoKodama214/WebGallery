@@ -197,6 +197,20 @@ RP ID とoriginの整合性は全プロファイルで `WebAuthnConfigImpl` が�
 | Actuatorヘルスチェック（`GET /actuator/health`） | 公開 |
 | Actuatorメトリクス（`GET /actuator/metrics/**`） | 認証必須（ADMINロール。コネクション数等の内部情報を含むため） |
 | 管理者用写真一覧（`GET /api/v1/admin/photos`）・写真の公開状態変更（`PUT /api/v1/admin/photos/{accountNo}/{photoNo}/visibility`） | 認証必須（ADMINロール。`/api/v1/admin/**`の`hasRole("ADMIN")`と`@RequireAdminAuthority`の二重チェック） |
+| 管理者用アカウント一覧・ロック解除・強制ロック・権限変更（`/api/v1/admin/accounts/**`） | 認証必須（ADMINロール。二重チェックは同上）。強制ロック・降格には管理者の不在を防ぐ制限あり（詳細は下記） |
+
+### 管理者によるアカウントのロック・降格の制限
+
+パスキーのみの認証のため、有効な管理者が0人になると、ロック解除や権限付与をDBの直接操作以外で行えなくなる。
+そのため、強制ロック（`PUT /api/v1/admin/accounts/{accountNo}/lock`）と、管理者以外への権限変更（降格、
+`PUT /api/v1/admin/accounts/{accountNo}/authority`）では、次の操作を400で拒否する（判定は`AdministratorRetentionPolicy`）。
+
+- 操作者本人のロック・降格（`E-C-0013`）。管理画面でも、本人の行の「強制ロック」ボタンを無効にし、権限の「編集」ボタンを出さない
+- ロック・降格によって**有効な管理者**（管理者権限を持ち、削除・管理者ロック・ログイン失敗回数によるロックのいずれにも該当しない）が
+  0人になる操作（`E-C-0014`）
+
+有効な管理者の行（`account`・`account_authority`）を`SELECT ... FOR UPDATE`でロックしてから数えるため、複数の管理者が同時にお互いを
+ロック・降格しても、後続のトランザクションは先行のコミット結果を踏まえて判定され、管理者が0人になる操作はすり抜けない。
 
 ### 管理者による写真の非公開
 
