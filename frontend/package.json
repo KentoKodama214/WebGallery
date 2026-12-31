@@ -34,12 +34,12 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.5.1",
+    "eslint-config-next": "16.5.3",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "pg": "^8.23.1",
     "tailwindcss": "^4",
-    "ts-jest": "^29.4.15",
+    "ts-jest": "^29.4.16",
     "typescript": "^5"
   }
 }
