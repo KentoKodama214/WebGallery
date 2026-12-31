@@ -5,6 +5,7 @@ import com.web.gallery.domain.enumeration.WebAuthnChallengePurposeEnum;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.auth.PasskeyChallenge;
 import com.web.gallery.domain.model.auth.PasskeyUserHandle;
+import com.web.gallery.domain.model.auth.RecoveryCodeNo;
 import com.web.gallery.domain.model.common.ExpiresAt;
 import lombok.Builder;
 import lombok.NonNull;
@@ -28,6 +29,9 @@ public class WebAuthnChallengeModel {
 
   /** 対象操作区分（本人確認用のみ。発行時に指定した重要操作。それ以外はnull） */
   private ReauthenticationOperationEnum operationKbn;
+
+  /** リカバリーコードNo（復旧用のみ。本人確認に使ったリカバリーコード。それ以外はnull） */
+  private RecoveryCodeNo recoveryCodeNo;
 
   /** アカウント番号（認証用・新規登録用はアカウントが未確定（未作成）のためnull） */
   private AccountNo accountNo;
@@ -81,6 +85,32 @@ public class WebAuthnChallengeModel {
         .purposeKbn(WebAuthnChallengePurposeEnum.REAUTHENTICATION)
         .operationKbn(operationKbn)
         .accountNo(accountNo)
+        .expiresAt(expiresAt)
+        .build();
+  }
+
+  /**
+   * リカバリーコードによる復旧用のWebAuthnChallengeModelを生成する
+   *
+   * <p>本人確認に使ったリカバリーコードを保持し、復旧の完了時にそのコードを使用済みにする
+   * （オプション発行の時点で消費すると、パスキー作成のキャンセルや通信断など本人に責任のない失敗でもコードが失われるため）
+   *
+   * @param challenge チャレンジ
+   * @param accountNo アカウント番号
+   * @param recoveryCodeNo 本人確認に使ったリカバリーコードNo
+   * @param expiresAt 有効期限
+   * @return {@link WebAuthnChallengeModel}
+   */
+  public static WebAuthnChallengeModel forRecovery(
+      PasskeyChallenge challenge,
+      AccountNo accountNo,
+      RecoveryCodeNo recoveryCodeNo,
+      ExpiresAt expiresAt) {
+    return WebAuthnChallengeModel.builder()
+        .challenge(challenge)
+        .purposeKbn(WebAuthnChallengePurposeEnum.RECOVERY)
+        .accountNo(accountNo)
+        .recoveryCodeNo(recoveryCodeNo)
         .expiresAt(expiresAt)
         .build();
   }

@@ -48,6 +48,7 @@ import com.web.gallery.domain.model.auth.PasskeyResponseJson;
 import com.web.gallery.domain.model.auth.PasskeyTransports;
 import com.web.gallery.domain.model.auth.PasskeyUserHandle;
 import com.web.gallery.domain.model.auth.RecoveryCode;
+import com.web.gallery.domain.model.auth.RecoveryCodeNo;
 import com.web.gallery.domain.model.auth.RefreshTokenValue;
 import com.web.gallery.domain.model.auth.SignCount;
 import com.web.gallery.domain.model.common.ExpiresAt;
@@ -826,11 +827,13 @@ class AuthServiceImplTest {
 
     @Test
     @Order(1)
-    @DisplayName("正常系：リカバリーコードが一致した場合、コードを消費し、アカウントに紐づく復旧用チャレンジで登録オプションを返すこと")
+    @DisplayName("正常系：リカバリーコードが一致した場合、コードは消費せず、アカウントとコードに紐づく復旧用チャレンジで登録オプションを返すこと")
     void createRecoveryOptions_success() {
       doReturn(account(0, false, false)).when(accountRepositoryImpl).getByAccountId(ACCOUNT_ID);
       doReturn(3).when(loginConfig).getFailCount();
-      doReturn(true).when(recoveryCodeRepositoryImpl).consume(new AccountNo(1L), CODE);
+      doReturn(new RecoveryCodeNo(7L))
+          .when(recoveryCodeRepositoryImpl)
+          .findRecoveryCodeNo(new AccountNo(1L), CODE);
       PasskeyChallenge challenge = new PasskeyChallenge("challenge-1");
       doReturn(challenge).when(webAuthnVerifier).generateChallenge();
       doReturn(300).when(webAuthnConfig).getChallengeTimeoutSeconds();
@@ -856,6 +859,9 @@ class AuthServiceImplTest {
       verify(webAuthnChallengeRepositoryImpl).save(captor.capture());
       assertEquals(WebAuthnChallengePurposeEnum.RECOVERY, captor.getValue().getPurposeKbn());
       assertEquals(new AccountNo(1L), captor.getValue().getAccountNo());
+      assertEquals(new RecoveryCodeNo(7L), captor.getValue().getRecoveryCodeNo());
+      // コードは復旧の完了時に消費する（キャンセル・通信断などでコードを失わせない）
+      verify(recoveryCodeRepositoryImpl, never()).consume(any(), any());
     }
 
     @Test
@@ -867,7 +873,7 @@ class AuthServiceImplTest {
       assertThrows(
           InvalidRecoveryCodeException.class,
           () -> authServiceImpl.createRecoveryOptions(ACCOUNT_ID, CODE));
-      verify(recoveryCodeRepositoryImpl, never()).consume(any(), any());
+      verify(recoveryCodeRepositoryImpl, never()).findRecoveryCodeNo(any(), any());
       verify(webAuthnChallengeRepositoryImpl, never()).save(any());
     }
 
@@ -877,7 +883,7 @@ class AuthServiceImplTest {
     void createRecoveryOptions_codeMismatch() throws Exception {
       doReturn(account(0, false, false)).when(accountRepositoryImpl).getByAccountId(ACCOUNT_ID);
       doReturn(3).when(loginConfig).getFailCount();
-      doReturn(false).when(recoveryCodeRepositoryImpl).consume(new AccountNo(1L), CODE);
+      doReturn(null).when(recoveryCodeRepositoryImpl).findRecoveryCodeNo(new AccountNo(1L), CODE);
 
       assertThrows(
           InvalidRecoveryCodeException.class,
@@ -895,7 +901,7 @@ class AuthServiceImplTest {
 
       assertThrows(
           LockedException.class, () -> authServiceImpl.createRecoveryOptions(ACCOUNT_ID, CODE));
-      verify(recoveryCodeRepositoryImpl, never()).consume(any(), any());
+      verify(recoveryCodeRepositoryImpl, never()).findRecoveryCodeNo(any(), any());
     }
 
     @Test
@@ -908,7 +914,7 @@ class AuthServiceImplTest {
       assertThrows(
           InvalidRecoveryCodeException.class,
           () -> authServiceImpl.createRecoveryOptions(ACCOUNT_ID, CODE));
-      verify(recoveryCodeRepositoryImpl, never()).consume(any(), any());
+      verify(recoveryCodeRepositoryImpl, never()).findRecoveryCodeNo(any(), any());
     }
   }
 
@@ -957,10 +963,10 @@ class AuthServiceImplTest {
     }
 
     private WebAuthnChallengeModel recoveryChallenge() {
-      return WebAuthnChallengeModel.of(
+      return WebAuthnChallengeModel.forRecovery(
           CHALLENGE,
-          WebAuthnChallengePurposeEnum.RECOVERY,
           new AccountNo(1L),
+          new RecoveryCodeNo(7L),
           new ExpiresAt(OffsetDateTime.now(clock).plusMinutes(5)));
     }
 
@@ -974,6 +980,9 @@ class AuthServiceImplTest {
       doReturn(null)
           .when(passkeyCredentialRepositoryImpl)
           .findByCredentialId(new CredentialId("credential-new"));
+      doReturn(true)
+          .when(recoveryCodeRepositoryImpl)
+          .consume(new AccountNo(1L), new RecoveryCodeNo(7L));
       doReturn("access-token").when(jwtTokenProvider).generateAccessToken(any());
       doReturn("refresh-token").when(jwtTokenProvider).generateRefreshToken();
       doReturn(7).when(jwtConfig).getRefreshTokenExpirationDays();
@@ -983,6 +992,8 @@ class AuthServiceImplTest {
 
       assertEquals("access-token", actual.getAccessToken().value());
       verify(accountRepositoryImpl).lockForLoginAttempt(new AccountId("testuser1"));
+      // チャレンジに紐づくリカバリーコードを、復旧の完了時に使用済みにする
+      verify(recoveryCodeRepositoryImpl).consume(new AccountNo(1L), new RecoveryCodeNo(7L));
 
       ArgumentCaptor<PasskeyCredentialModel> credentialCaptor =
           ArgumentCaptor.forClass(PasskeyCredentialModel.class);
@@ -1059,6 +1070,30 @@ class AuthServiceImplTest {
       assertEquals(ErrorEnum.DUPLICATE_PASSKEY.getErrorCode(), exception.getErrorCode());
       verify(passkeyCredentialRepositoryImpl, never()).save(any());
       verify(refreshTokenRepositoryImpl, never()).save(any());
+      verify(recoveryCodeRepositoryImpl, never()).consume(any(), any());
+    }
+
+    @Test
+    @Order(6)
+    @DisplayName(
+        "異常系：チャレンジに紐づくリカバリーコードが使用済み・再発行で無効の場合、PasskeyVerificationExceptionをスローしパスキーを登録しないこと")
+    void loginWithRecoveryCode_codeAlreadyUsed() throws Exception {
+      stubVerification(recoveryChallenge());
+      doReturn(account(0, false)).when(accountRepositoryImpl).getByAccountNo(new AccountNo(1L));
+      doReturn(3).when(loginConfig).getFailCount();
+      doReturn(null)
+          .when(passkeyCredentialRepositoryImpl)
+          .findByCredentialId(new CredentialId("credential-new"));
+      doReturn(false)
+          .when(recoveryCodeRepositoryImpl)
+          .consume(new AccountNo(1L), new RecoveryCodeNo(7L));
+
+      assertThrows(
+          PasskeyVerificationException.class,
+          () -> authServiceImpl.loginWithRecoveryCode(JSON, NAME, IP));
+      verify(passkeyCredentialRepositoryImpl, never()).save(any());
+      verify(refreshTokenRepositoryImpl, never()).save(any());
+      verify(applicationEventPublisher, never()).publishEvent(any());
     }
   }
 }

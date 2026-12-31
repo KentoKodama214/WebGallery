@@ -94,6 +94,7 @@ public class WebAuthnChallengeMapperTest {
       assertEquals("challenge-reg", actual.getFirst().getChallenge());
       assertEquals(WebAuthnChallengePurposeEnum.REGISTRATION, actual.getFirst().getPurposeKbn());
       assertEquals(ReauthenticationOperationEnum.NONE, actual.getFirst().getOperationKbn());
+      assertEquals(0L, actual.getFirst().getRecoveryCodeNo());
       assertEquals(1L, actual.getFirst().getAccountNo());
       assertEquals(
           OffsetDateTime.of(2099, 1, 1, 9, 0, 0, 0, ZoneOffset.ofHours(9))
@@ -169,6 +170,7 @@ public class WebAuthnChallengeMapperTest {
               .challenge("challenge-reauth")
               .purposeKbn(WebAuthnChallengePurposeEnum.REAUTHENTICATION)
               .operationKbn(ReauthenticationOperationEnum.RECOVERY_CODE_REGENERATION)
+              .recoveryCodeNo(0L)
               .accountNo(1L)
               .expiresAt(OffsetDateTime.of(2099, 6, 1, 0, 0, 0, 0, ZoneOffset.ofHours(9)))
               .createdBy(1L)
@@ -186,6 +188,37 @@ public class WebAuthnChallengeMapperTest {
       assertEquals(
           ReauthenticationOperationEnum.RECOVERY_CODE_REGENERATION,
           actual.getFirst().getOperationKbn());
+    }
+  }
+
+  @Nested
+  @Order(6)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  @Sql("/sql/common/cleanup.sql")
+  @Sql("/sql/mapper/WebAuthnChallengeMapperTest.sql")
+  class recoveryCodeNo {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：復旧用チャレンジのリカバリーコードNoを登録し、消費時に返すこと")
+    void insertAndConsume_withRecoveryCodeNo() {
+      webAuthnChallengeMapper.insert(
+          WebAuthnChallenge.builder()
+              .challenge("challenge-recovery")
+              .purposeKbn(WebAuthnChallengePurposeEnum.RECOVERY)
+              .operationKbn(ReauthenticationOperationEnum.NONE)
+              .recoveryCodeNo(7L)
+              .accountNo(1L)
+              .expiresAt(OffsetDateTime.of(2099, 6, 1, 0, 0, 0, 0, ZoneOffset.ofHours(9)))
+              .createdBy(1L)
+              .build());
+
+      List<WebAuthnChallenge> actual =
+          webAuthnChallengeMapper.consume(
+              WebAuthnChallengeCondition.byChallengeAndPurpose(
+                  "challenge-recovery", WebAuthnChallengePurposeEnum.RECOVERY));
+
+      assertEquals(1, actual.size());
+      assertEquals(7L, actual.getFirst().getRecoveryCodeNo());
     }
   }
 

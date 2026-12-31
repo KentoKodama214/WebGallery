@@ -33,7 +33,23 @@
 		</where>
 	</select>
 
-	<!-- コードハッシュを指定した場合は、照合と削除を1文で行い同じコードの再利用・並行使用を防ぐ -->
+	<!-- 照合のみ行い、コードは消費しない（消費は復旧の完了時に recovery_code_no を指定して行う） -->
+	<select id="selectRecoveryCodeNo" parameterType="com.web.gallery.infrastructure.persistence.entity.auth.RecoveryCodeCondition" resultType="java.lang.Long">
+		SELECT
+			recovery_code_no
+		FROM
+			common.recovery_code
+		<where>
+			<if test="accountNo == null or codeHash == null"> AND 1 = 0</if>
+			<if test="accountNo != null"> AND account_no = #{accountNo}</if>
+			<if test="codeHash != null"> AND code_hash = #{codeHash}</if>
+		</where>
+		ORDER BY
+			recovery_code_no
+		LIMIT 1
+	</select>
+
+	<!-- コードハッシュ・リカバリーコードNoを指定した場合は、照合と削除を1文で行い同じコードの再利用・並行使用を防ぐ -->
 	<delete id="delete" parameterType="com.web.gallery.infrastructure.persistence.entity.auth.RecoveryCodeCondition">
 		DELETE FROM
 			common.recovery_code
@@ -41,6 +57,7 @@
 			<if test="accountNo == null"> AND 1 = 0</if>
 			<if test="accountNo != null"> AND account_no = #{accountNo}</if>
 			<if test="codeHash != null"> AND code_hash = #{codeHash}</if>
+			<if test="recoveryCodeNo != null"> AND recovery_code_no = #{recoveryCodeNo}</if>
 		</where>
 	</delete>
 

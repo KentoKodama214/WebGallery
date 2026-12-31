@@ -108,7 +108,7 @@ describe("RecoveryForm", () => {
     expect(screen.getByLabelText("リカバリーコード")).toHaveValue("wrong");
   });
 
-  it("パスキーの作成をキャンセルした場合は、使用済みのコードを消し、別のコードでのやり直しを促すこと", async () => {
+  it("パスキーの作成をキャンセルした場合は、コードは使用済みにならないため入力を残し、同じコードでのやり直しを促すこと", async () => {
     mockCreatePasskeyCredential.mockRejectedValueOnce(new PasskeyCancelledError());
     const user = userEvent.setup();
     render(<RecoveryForm />);
@@ -117,8 +117,10 @@ describe("RecoveryForm", () => {
     await user.type(screen.getByLabelText("リカバリーコード"), "abcd-efgh-jkmn-pqrs");
     await user.click(screen.getByRole("button", { name: "新しいパスキーを登録してログイン" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("別のコードでやり直してください");
-    expect(screen.getByLabelText("リカバリーコード")).toHaveValue("");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "リカバリーコードは使用済みになっていないため、もう一度お試しください"
+    );
+    expect(screen.getByLabelText("リカバリーコード")).toHaveValue("abcd-efgh-jkmn-pqrs");
     expect(mockLoginWithRecoveryCode).not.toHaveBeenCalled();
   });
 

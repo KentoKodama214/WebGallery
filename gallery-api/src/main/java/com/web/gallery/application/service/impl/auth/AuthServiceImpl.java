@@ -42,6 +42,7 @@ import com.web.gallery.domain.model.auth.PasskeyResponseJson;
 import com.web.gallery.domain.model.auth.PasskeyTimeoutMillis;
 import com.web.gallery.domain.model.auth.PasskeyUserHandle;
 import com.web.gallery.domain.model.auth.RecoveryCode;
+import com.web.gallery.domain.model.auth.RecoveryCodeNo;
 import com.web.gallery.domain.model.auth.RefreshTokenValue;
 import com.web.gallery.domain.model.auth.RelyingPartyId;
 import com.web.gallery.domain.model.auth.RelyingPartyName;
@@ -216,8 +217,9 @@ public class AuthServiceImpl implements AuthService {
   /**
    * リカバリーコードで本人確認し、新しいパスキーを作成するためのオプション（チャレンジ等）を発行する
    *
-   * <p>照合したリカバリーコードはこの時点で使用済み（削除）にする。発行したチャレンジは当該アカウントに紐づき、 有効期間内に1度だけ{@link
-   * #loginWithRecoveryCode}で使用できる。
+   * <p>この時点ではリカバリーコードを照合するだけで、使用済みにはしない。発行したチャレンジは当該アカウントと照合したコードに紐づき、 有効期間内に1度だけ{@link
+   * #loginWithRecoveryCode}で使用できる。コードは復旧の完了時に使用済み（削除）にする
+   * （パスキー作成のキャンセル・タイムアウト・通信断など、本人に責任のない失敗でコードを失わせないため）。
    *
    * <p>管理者ロック中・ログイン失敗回数の上限到達中のアカウントは、パスキーでのログインと同じく拒否する。
    * コードは80ビットの乱数でオンラインの総当たりは成立しないため、照合の失敗はログイン失敗回数に加算しない
@@ -245,16 +247,18 @@ public class AuthServiceImpl implements AuthService {
     }
 
     AccountNo accountNo = accountModel.getAccountNo();
-    if (!recoveryCodeRepository.consume(accountNo, recoveryCode)) {
+    RecoveryCodeNo recoveryCodeNo =
+        recoveryCodeRepository.findRecoveryCodeNo(accountNo, recoveryCode);
+    if (recoveryCodeNo == null) {
       throw new InvalidRecoveryCodeException("Recovery code mismatch");
     }
 
     PasskeyChallenge challenge = webAuthnVerifier.generateChallenge();
     webAuthnChallengeRepository.save(
-        WebAuthnChallengeModel.of(
+        WebAuthnChallengeModel.forRecovery(
             challenge,
-            WebAuthnChallengePurposeEnum.RECOVERY,
             accountNo,
+            recoveryCodeNo,
             new ExpiresAt(
                 OffsetDateTime.now(clock)
                     .plusSeconds(webAuthnConfig.getChallengeTimeoutSeconds()))));
@@ -276,14 +280,15 @@ public class AuthServiceImpl implements AuthService {
   /**
    * 復旧用のパスキーの登録レスポンスを検証してパスキーを登録し、トークンを発行する
    *
-   * <p>チャレンジは{@link #createRecoveryOptions}で発行され、未使用かつ有効期限内である必要がある。 復旧を妨げないよう、パスキーの登録数の上限（{@link
-   * Consts#PASSKEY_MAX_COUNT}）は適用しない。 ログイン履歴にはリカバリーコードによる復旧として記録する
+   * <p>チャレンジは{@link #createRecoveryOptions}で発行され、未使用かつ有効期限内である必要がある。
+   * チャレンジに紐づくリカバリーコードはこの時点で使用済み（削除）にし、使用済み・再発行で無効になっていた場合は復旧させない （同じコードで発行した別のチャレンジでの二重の復旧もここで弾く）。
+   * 復旧を妨げないよう、パスキーの登録数の上限（{@link Consts#PASSKEY_MAX_COUNT}）は適用しない。 ログイン履歴にはリカバリーコードによる復旧として記録する
    *
    * @param registrationResponseJson 登録レスポンス（{@code PublicKeyCredential#toJSON()}の形式）
    * @param passkeyName パスキー名
    * @param ipAddress 送信元IPアドレス（ログイン履歴に記録する）
    * @return {@link AuthTokenModel}
-   * @throws PasskeyVerificationException 登録レスポンスの検証に失敗した場合
+   * @throws PasskeyVerificationException 登録レスポンスの検証に失敗した場合、またはチャレンジに紐づくリカバリーコードが使用済み・無効の場合
    * @throws LockedException アカウントがロックされている場合
    * @throws DisabledException アカウントが無効の場合
    * @throws GalleryException 登録済みのパスキーの場合
@@ -322,6 +327,13 @@ public class AuthServiceImpl implements AuthService {
 
     if (passkeyCredentialRepository.findByCredentialId(attestation.getCredentialId()) != null) {
       throw ErrorEnum.DUPLICATE_PASSKEY.toException();
+    }
+    // リカバリーコードはチャレンジの消費と同じトランザクションで使用済みにする。以降で失敗してロールバックした場合は、
+    // チャレンジもコードも未使用に戻る
+    if (storedChallenge.getRecoveryCodeNo() == null
+        || !recoveryCodeRepository.consume(
+            accountModel.getAccountNo(), storedChallenge.getRecoveryCodeNo())) {
+      throw new PasskeyVerificationException("Recovery code is no longer available");
     }
     passkeyCredentialRepository.save(
         PasskeyCredentialModel.forRegist(accountModel.getAccountNo(), attestation, passkeyName));
