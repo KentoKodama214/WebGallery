@@ -112,11 +112,19 @@ Spring SecurityによるJWT（JSON Web Token）認証を採用しています。
 パスキーによる署名（生体認証・PIN）を必須とする（トークン漏洩・共有端末・誤操作時の被害を限定するため）。
 
 1. `POST /api/v1/accounts/{id}/reauthentication-options` で本人確認用のチャレンジを発行する
-   （アカウントに紐づけ、`allowCredentials` を本人のパスキーに限定する）
+   （アカウントに紐づけ、`allowCredentials` を本人のパスキーに限定する）。リクエストボディの `operation` で対象操作
+   （`passkey_registration`・`passkey_deletion`・`account_deletion`・`recovery_code_regeneration`）を指定し、
+   チャレンジ（`webauthn_challenge.operation_kbn`）に保存する
 2. ブラウザが本人のパスキーで署名し、その認証レスポンスを各操作のリクエストボディ（`credential`）に添える
 3. サーバ（`AccountServiceImpl#verifyReauthentication`）は、署名したパスキーが当該アカウントのものであること、
-   チャレンジが当該アカウント向けの `reauthentication` 用で未使用・有効期限内であること、署名・origin・RP ID・
+   チャレンジが当該アカウント・**当該操作**向けの `reauthentication` 用で未使用・有効期限内であること、署名・origin・RP ID・
    ユーザー検証・署名カウンタを検証する。いずれかに失敗すると403（`E-C-0005`）
+
+チャレンジの消費と署名カウンタの更新は、重要操作と同じトランザクションで行う。本人確認の後で業務エラーになり
+ロールバックすると、チャレンジの消費も取り消され、同じ認証レスポンスを有効期限内に再び使えるようになる。そのため、
+業務上の前提条件（退会不可・パスキーの登録数上限・最後のパスキー・存在しないパスキー）は**本人確認より前に**検証し、
+本人確認の後には業務エラーで失敗させない。万一ロールバックされても、チャレンジは対象操作に紐づいているため、
+別の重要操作（例：退会のための署名をリカバリーコードの再発行）には流用できない。
 
 失敗回数は `ReauthenticationThrottle`（アカウント単位のインメモリカウンタ）で数え、上限
 （`auth.reauth.max-failures`、既定5）に達したアカウントは一定時間（`auth.reauth.lockout-minutes`、既定15分）

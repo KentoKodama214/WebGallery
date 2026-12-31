@@ -39,6 +39,7 @@ import com.web.gallery.application.service.account.AccountService;
 import com.web.gallery.domain.constant.Consts;
 import com.web.gallery.domain.constant.MessageConst;
 import com.web.gallery.domain.enumeration.ErrorEnum;
+import com.web.gallery.domain.enumeration.ReauthenticationOperationEnum;
 import com.web.gallery.domain.enumeration.WebAuthnChallengePurposeEnum;
 import com.web.gallery.domain.event.AccountAuthorityChangedEvent;
 import com.web.gallery.domain.event.AccountDeletedEvent;
@@ -59,6 +60,7 @@ import com.web.gallery.domain.model.auth.PasskeyNo;
 import com.web.gallery.domain.model.auth.PasskeyResponseJson;
 import com.web.gallery.domain.model.auth.PasskeyTimeoutMillis;
 import com.web.gallery.domain.model.auth.PasskeyUserHandle;
+import com.web.gallery.domain.model.auth.ReauthenticationOperation;
 import com.web.gallery.domain.model.auth.RecoveryCode;
 import com.web.gallery.domain.model.auth.RelyingPartyId;
 import com.web.gallery.domain.model.auth.RelyingPartyName;
@@ -390,12 +392,17 @@ public class AccountServiceImpl implements UserDetailsService, AccountService {
   public void deleteAccount(
       AccountNo accountNo, AccountId accountId, PasskeyResponseJson reauthenticationResponseJson)
       throws GalleryException {
-    verifyReauthentication(
-        accountNo, accountRepository.getByAccountNo(accountNo), reauthenticationResponseJson);
-
+    // 業務上の前提条件は本人確認より前に検証する（本人確認の後で失敗してロールバックすると、
+    // チャレンジの消費も取り消され、同じ認証レスポンスを再び使えてしまうため）
     if (inquiryReplyMstRepository.existsReplyToOthersInquiry(accountNo)) {
       throw ErrorEnum.CANNOT_DELETE_ACCOUNT_WITH_ADMIN_REPLY.toException();
     }
+
+    verifyReauthentication(
+        accountNo,
+        accountRepository.getByAccountNo(accountNo),
+        reauthenticationResponseJson,
+        ReauthenticationOperationEnum.ACCOUNT_DELETION);
 
     Account account = Account.forDelete(accountNo);
     accountAggregateRepository.delete(account);
@@ -414,22 +421,21 @@ public class AccountServiceImpl implements UserDetailsService, AccountService {
   /**
    * 重要操作の前の本人確認に使う、認証オプション（チャレンジ等）を発行する
    *
-   * <p>発行したチャレンジは呼び出したアカウントに紐づき、有効期間内に1度だけ本人確認に使用できる。
-   * allowCredentialsを本人のパスキーに限定し、別アカウントのパスキーを選ばせない
+   * <p>発行したチャレンジは呼び出したアカウントと対象操作に紐づき、有効期間内に1度だけ、その操作の本人確認に使用できる
+   * （ある操作のために署名した認証レスポンスを、別の重要操作へ流用させない）。 allowCredentialsを本人のパスキーに限定し、別アカウントのパスキーを選ばせない
    *
    * @param accountNo アカウント番号（セッション由来）
+   * @param operation 本人確認の対象操作
    * @return {@link PasskeyAuthenticationOptionsModel}
    */
   @Override
   @Transactional
-  public PasskeyAuthenticationOptionsModel createReauthenticationOptions(AccountNo accountNo) {
+  public PasskeyAuthenticationOptionsModel createReauthenticationOptions(
+      AccountNo accountNo, ReauthenticationOperation operation) {
     PasskeyChallenge challenge = webAuthnVerifier.generateChallenge();
     webAuthnChallengeRepository.save(
-        WebAuthnChallengeModel.of(
-            challenge,
-            WebAuthnChallengePurposeEnum.REAUTHENTICATION,
-            accountNo,
-            challengeExpiresAt()));
+        WebAuthnChallengeModel.forReauthentication(
+            challenge, operation.value(), accountNo, challengeExpiresAt()));
 
     return PasskeyAuthenticationOptionsModel.builder()
         .challenge(challenge)
@@ -457,11 +463,17 @@ public class AccountServiceImpl implements UserDetailsService, AccountService {
       AccountNo accountNo, PasskeyResponseJson reauthenticationResponseJson)
       throws GalleryException {
     AccountModel accountModel = accountRepository.getByAccountNo(accountNo);
-    verifyReauthentication(accountNo, accountModel, reauthenticationResponseJson);
-
+    // 業務上の前提条件は本人確認より前に検証する（本人確認の後で失敗してロールバックすると、
+    // チャレンジの消費も取り消され、同じ認証レスポンスを再び使えてしまうため）
     if (passkeyCredentialRepository.countByAccountNo(accountNo) >= Consts.PASSKEY_MAX_COUNT) {
       throw ErrorEnum.REACHED_PASSKEY_LIMIT.toException();
     }
+
+    verifyReauthentication(
+        accountNo,
+        accountModel,
+        reauthenticationResponseJson,
+        ReauthenticationOperationEnum.PASSKEY_REGISTRATION);
 
     PasskeyChallenge challenge = webAuthnVerifier.generateChallenge();
     webAuthnChallengeRepository.save(
@@ -576,11 +588,10 @@ public class AccountServiceImpl implements UserDetailsService, AccountService {
   public void deletePasskey(
       AccountNo accountNo, PasskeyNo passkeyNo, PasskeyResponseJson reauthenticationResponseJson)
       throws GalleryException {
-    verifyReauthentication(
-        accountNo, accountRepository.getByAccountNo(accountNo), reauthenticationResponseJson);
-
     // 同一アカウントの削除を直列化し、並行した削除で最後の1件まで消えないようにする
     accountRepository.lockForUpdate(accountNo);
+    // 業務上の前提条件は本人確認より前に検証する（本人確認の後で失敗してロールバックすると、
+    // チャレンジの消費も取り消され、同じ認証レスポンスを再び使えてしまうため）
     PasskeyCredentialModelList passkeys = passkeyCredentialRepository.findByAccountNo(accountNo);
     if (passkeys.stream().noneMatch(passkey -> passkeyNo.equals(passkey.getPasskeyNo()))) {
       throw ErrorEnum.PASSKEY_NOT_FOUND.toException();
@@ -588,6 +599,12 @@ public class AccountServiceImpl implements UserDetailsService, AccountService {
     if (passkeys.size() <= 1) {
       throw ErrorEnum.CANNOT_DELETE_LAST_PASSKEY.toException();
     }
+
+    verifyReauthentication(
+        accountNo,
+        accountRepository.getByAccountNo(accountNo),
+        reauthenticationResponseJson,
+        ReauthenticationOperationEnum.PASSKEY_DELETION);
     if (passkeyCredentialRepository.delete(accountNo, passkeyNo) == 0) {
       throw ErrorEnum.PASSKEY_NOT_FOUND.toException();
     }
@@ -621,7 +638,10 @@ public class AccountServiceImpl implements UserDetailsService, AccountService {
       AccountNo accountNo, PasskeyResponseJson reauthenticationResponseJson)
       throws GalleryException {
     verifyReauthentication(
-        accountNo, accountRepository.getByAccountNo(accountNo), reauthenticationResponseJson);
+        accountNo,
+        accountRepository.getByAccountNo(accountNo),
+        reauthenticationResponseJson,
+        ReauthenticationOperationEnum.RECOVERY_CODE_REGENERATION);
 
     recoveryCodeRepository.deleteByAccountNo(accountNo);
     return issueRecoveryCodes(accountNo);
@@ -654,8 +674,8 @@ public class AccountServiceImpl implements UserDetailsService, AccountService {
    *
    * <ul>
    *   <li>署名したパスキーが当該アカウントのものであること
-   *   <li>チャレンジが{@link #createReauthenticationOptions}で当該アカウントに発行され、未使用かつ有効期限内であること
-   *       （ログイン用など別用途のチャレンジは使えない）
+   *   <li>チャレンジが{@link #createReauthenticationOptions}で当該アカウント・当該操作向けに発行され、未使用かつ有効期限内であること
+   *       （ログイン用など別用途のチャレンジや、別の重要操作向けのチャレンジは使えない）
    *   <li>署名・origin・RP ID・ユーザー検証・署名カウンタの検証を通ること
    * </ul>
    *
@@ -663,15 +683,22 @@ public class AccountServiceImpl implements UserDetailsService, AccountService {
    * 上限に達したアカウントは一定時間ロックアウトする。加えて、ログイン失敗回数の上限到達 （{@code auth.login.failCount}）
    * または管理者ロック中のアカウントも本人確認を通さない。本人確認に成功したら失敗カウンタをリセットする。
    *
+   * <p>チャレンジの消費と署名カウンタの更新は呼び出し元のトランザクションで行うため、本人確認の後で業務エラーになると
+   * ロールバックされ、同じ認証レスポンスを再び使えるようになる。そのため呼び出し元は、業務上の前提条件
+   * （退会不可・パスキーの登録数上限・最後のパスキーなど）を本人確認より前に検証し、本人確認の後には業務エラーで失敗させないこと。
+   * あわせてチャレンジを対象操作に紐づけ、万一ロールバックされても別の重要操作へは流用できないようにしている。
+   *
    * @param accountNo アカウント番号
    * @param accountModel 当該アカウントの{@link AccountModel}（取得済み。null可）
    * @param reauthenticationResponseJson 本人確認用の認証レスポンス
+   * @param operation 本人確認の対象操作（チャレンジ発行時に指定した操作と一致する必要がある）
    * @throws GalleryException 本人確認に失敗した場合、またはロック中の場合
    */
   private void verifyReauthentication(
       AccountNo accountNo,
       AccountModel accountModel,
-      PasskeyResponseJson reauthenticationResponseJson)
+      PasskeyResponseJson reauthenticationResponseJson,
+      ReauthenticationOperationEnum operation)
       throws GalleryException {
     boolean throttleLockedOut = reauthenticationThrottle.isLockedOut(accountNo.value());
     if (throttleLockedOut || (accountModel != null && isReauthLocked(accountModel))) {
@@ -703,6 +730,10 @@ public class AccountServiceImpl implements UserDetailsService, AccountService {
       if (storedChallenge == null || !accountNo.equals(storedChallenge.getAccountNo())) {
         throw new PasskeyVerificationException(
             "Passkey re-authentication challenge is not available for this account");
+      }
+      if (storedChallenge.getOperationKbn() != operation) {
+        throw new PasskeyVerificationException(
+            "Passkey re-authentication challenge was issued for another operation");
       }
 
       PasskeyAssertionResultModel result =

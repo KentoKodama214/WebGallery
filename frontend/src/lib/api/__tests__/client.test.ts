@@ -1124,7 +1124,7 @@ describe("api/client", () => {
         makeResponse({ challenge: "c", allowCredentials: [{ id: "a", type: "public-key" }] })
       );
 
-      const actual = await client.getReauthenticationOptions("testuser1");
+      const actual = await client.getReauthenticationOptions("testuser1", "account_deletion");
 
       expect(actual.allowCredentials).toEqual([{ id: "a", type: "public-key" }]);
       expect(fetchMock.mock.calls[0][0]).toContain(
@@ -1134,6 +1134,10 @@ describe("api/client", () => {
       expect(new Headers(fetchMock.mock.calls[0][1].headers).get("Authorization")).toBe(
         "Bearer token-1"
       );
+      // 対象操作をボディで送る（チャレンジはその操作の本人確認にしか使えない）
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+        operation: "account_deletion",
+      });
     });
 
     it("登録オプションの発行は本人確認の認証レスポンスをボディで送る", async () => {

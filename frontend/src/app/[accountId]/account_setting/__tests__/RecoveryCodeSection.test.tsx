@@ -87,7 +87,7 @@ describe("RecoveryCodeSection", () => {
     await user.click(within(confirm).getByRole("button", { name: "再発行" }));
 
     const codesDialog = await screen.findByRole("dialog", { name: "新しいリカバリーコード" });
-    expect(mockReauthenticate).toHaveBeenCalledWith("testuser1");
+    expect(mockReauthenticate).toHaveBeenCalledWith("testuser1", "recovery_code_regeneration");
     expect(mockRegenerateRecoveryCodes).toHaveBeenCalledWith("testuser1", '{"id":"reauth"}');
     const list = within(codesDialog).getByRole("list", { name: "リカバリーコード" });
     expect(list).toHaveTextContent("ABCD-EFGH-JKMN-PQRS");

@@ -74,7 +74,7 @@ export function RecoveryCodeSection({ accountId }: RecoveryCodeSectionProps) {
     setIsProcessing(true);
     setDialogError("");
     try {
-      const credential = await reauthenticateWithPasskey(accountId);
+      const credential = await reauthenticateWithPasskey(accountId, "recovery_code_regeneration");
       const codes = await regenerateRecoveryCodes(accountId, credential);
       setDialog({ kind: "codes", codes });
     } catch (err) {

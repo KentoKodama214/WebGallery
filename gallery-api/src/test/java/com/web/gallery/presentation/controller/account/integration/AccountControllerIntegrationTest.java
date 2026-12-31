@@ -165,7 +165,9 @@ public class AccountControllerIntegrationTest {
             .perform(
                 post("/api/v1/accounts/aaaaaaaa/reauthentication-options")
                     .with(SecurityMockMvcRequestPostProcessors.authentication(authentication))
-                    .with(csrf()))
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"operation\": \"account_deletion\"}"))
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()

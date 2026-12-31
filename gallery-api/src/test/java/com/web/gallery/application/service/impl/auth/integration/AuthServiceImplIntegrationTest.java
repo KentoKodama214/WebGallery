@@ -13,6 +13,7 @@ import com.web.gallery.application.repository.auth.RefreshTokenRepository;
 import com.web.gallery.application.service.account.AccountService;
 import com.web.gallery.application.service.impl.auth.AuthServiceImpl;
 import com.web.gallery.domain.constant.MessageConst;
+import com.web.gallery.domain.enumeration.ReauthenticationOperationEnum;
 import com.web.gallery.domain.exception.GalleryException;
 import com.web.gallery.domain.exception.InvalidRecoveryCodeException;
 import com.web.gallery.domain.exception.InvalidRefreshTokenException;
@@ -22,6 +23,7 @@ import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.account.LoginFailureCount;
 import com.web.gallery.domain.model.auth.PasskeyName;
 import com.web.gallery.domain.model.auth.PasskeyResponseJson;
+import com.web.gallery.domain.model.auth.ReauthenticationOperation;
 import com.web.gallery.domain.model.auth.RecoveryCode;
 import com.web.gallery.domain.model.auth.RefreshTokenValue;
 import com.web.gallery.domain.model.common.IpAddress;
@@ -117,11 +119,13 @@ public class AuthServiceImplIntegrationTest {
   /**
    * テストアカウントのパスキーで本人確認（再認証）用の認証レスポンスを作る
    *
+   * @param operation 本人確認の対象操作
    * @return 本人確認用の認証レスポンス
    */
-  private PasskeyResponseJson reauthenticate() {
+  private PasskeyResponseJson reauthenticate(ReauthenticationOperationEnum operation) {
     PasskeyAuthenticationOptionsModel options =
-        accountServiceImpl.createReauthenticationOptions(new AccountNo(1L));
+        accountServiceImpl.createReauthenticationOptions(
+            new AccountNo(1L), new ReauthenticationOperation(operation));
     return new PasskeyResponseJson(
         authenticator.createAuthenticationResponseJson(
             PasskeyTestAuthenticator.RP_ID, options.getChallenge().value()));
@@ -391,7 +395,9 @@ public class AuthServiceImplIntegrationTest {
 
       // アカウントを削除（deleteAccount内でリフレッシュトークンも失効される）
       accountServiceImpl.deleteAccount(
-          new AccountNo(1L), new AccountId(TEST_ACCOUNT_ID), reauthenticate());
+          new AccountNo(1L),
+          new AccountId(TEST_ACCOUNT_ID),
+          reauthenticate(ReauthenticationOperationEnum.ACCOUNT_DELETION));
 
       InvalidRefreshTokenException exception =
           assertThrows(
@@ -554,7 +560,9 @@ public class AuthServiceImplIntegrationTest {
     @DisplayName("異常系：リカバリーコードの再発行後は、以前のコードは使えない")
     void loginWithRecoveryCode_old_codes_invalid_after_regeneration() throws GalleryException {
       RecoveryCodeList regenerated =
-          accountServiceImpl.regenerateRecoveryCodes(new AccountNo(1L), reauthenticate());
+          accountServiceImpl.regenerateRecoveryCodes(
+              new AccountNo(1L),
+              reauthenticate(ReauthenticationOperationEnum.RECOVERY_CODE_REGENERATION));
 
       assertThrows(
           InvalidRecoveryCodeException.class,

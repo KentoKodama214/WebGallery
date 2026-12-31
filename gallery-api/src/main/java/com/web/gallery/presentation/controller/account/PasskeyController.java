@@ -4,17 +4,20 @@ import com.web.gallery.application.service.account.AccountService;
 import com.web.gallery.domain.constant.ApiRoutes;
 import com.web.gallery.domain.constant.Consts;
 import com.web.gallery.domain.enumeration.ErrorEnum;
+import com.web.gallery.domain.enumeration.ReauthenticationOperationEnum;
 import com.web.gallery.domain.exception.GalleryException;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.auth.PasskeyName;
 import com.web.gallery.domain.model.auth.PasskeyNo;
 import com.web.gallery.domain.model.auth.PasskeyResponseJson;
+import com.web.gallery.domain.model.auth.ReauthenticationOperation;
 import com.web.gallery.infrastructure.security.SessionHelper;
 import com.web.gallery.infrastructure.web.ValidationErrorLogger;
 import com.web.gallery.presentation.request.account.PasskeyDeleteRequest;
 import com.web.gallery.presentation.request.account.PasskeyRegistRequest;
 import com.web.gallery.presentation.request.account.PasskeyRegistrationOptionsRequest;
 import com.web.gallery.presentation.request.account.PasskeyUpdateRequest;
+import com.web.gallery.presentation.request.account.ReauthenticationOptionsRequest;
 import com.web.gallery.presentation.response.account.PasskeyListResponse;
 import com.web.gallery.presentation.response.account.PasskeyRegistrationOptionsResponse;
 import com.web.gallery.presentation.response.account.PasskeyResponse;
@@ -75,27 +78,43 @@ public class PasskeyController {
   /**
    * 本人確認オプションの発行
    *
-   * <p>パスキーの登録・削除、退会、リカバリーコードの再発行の前に呼び出し、返したチャレンジに本人のパスキーで署名させる
+   * <p>パスキーの登録・削除、退会、リカバリーコードの再発行の前に呼び出し、返したチャレンジに本人のパスキーで署名させる。 チャレンジはリクエストで指定した対象操作の本人確認にしか使えない
    *
    * @param accountId アカウントID
+   * @param request {@link ReauthenticationOptionsRequest}
+   * @param result ReauthenticationOptionsRequestのバインディング結果
    * @return {@link PasskeyAuthenticationOptionsResponse}
-   * @throws GalleryException 本人以外がアクセスした場合
+   * @throws GalleryException 本人以外がアクセスした場合、またはリクエストパラメータが不正な場合
    */
   @Operation(
       summary = "本人確認オプション発行",
       description =
           "重要操作（パスキーの登録・削除、退会、リカバリーコードの再発行）の前にパスキーで本人確認するための"
-              + "チャレンジ等（PublicKeyCredentialRequestOptionsJSON）を発行する。allowCredentialsは本人のパスキー")
+              + "チャレンジ等（PublicKeyCredentialRequestOptionsJSON）を発行する。allowCredentialsは本人のパスキー。"
+              + "チャレンジは指定した対象操作の本人確認にしか使えない")
   @ApiResponse(responseCode = "200", description = "発行成功")
+  @ApiResponse(responseCode = "400", description = "リクエストパラメータ不正", content = @Content)
   @ApiResponse(responseCode = "403", description = "本人以外のアクセス", content = @Content)
   @PostMapping(ApiRoutes.API_REAUTHENTICATION_OPTIONS)
   public ResponseEntity<PasskeyAuthenticationOptionsResponse> createReauthenticationOptions(
-      @PathVariable String accountId) throws GalleryException {
+      @PathVariable String accountId,
+      @RequestBody @Validated ReauthenticationOptionsRequest request,
+      BindingResult result)
+      throws GalleryException {
     verifySelf(accountId);
+    if (result.hasErrors()) {
+      ValidationErrorLogger.logFieldErrors(log, result);
+      throw ErrorEnum.INVALID_INPUT.toException();
+    }
+    // noneは本人確認用以外のチャレンジを表すDB保存用の値のため、クライアントからは指定させない
+    if (request.getOperation() == ReauthenticationOperationEnum.NONE) {
+      throw ErrorEnum.INVALID_INPUT.toException();
+    }
     return ResponseEntity.ok(
         PasskeyAuthenticationOptionsResponse.from(
             accountService.createReauthenticationOptions(
-                new AccountNo(sessionHelper.getAccountNo()))));
+                new AccountNo(sessionHelper.getAccountNo()),
+                new ReauthenticationOperation(request.getOperation()))));
   }
 
   /**

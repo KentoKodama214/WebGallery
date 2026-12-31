@@ -8,6 +8,7 @@
 		<result property="challengeNo" column="challenge_no"/>
 		<result property="challenge" column="challenge"/>
 		<result property="purposeKbn" column="purpose_kbn" typeHandler="com.web.gallery.infrastructure.persistence.type_handler.WebAuthnChallengePurposeEnumTypeHandler"/>
+		<result property="operationKbn" column="operation_kbn" typeHandler="com.web.gallery.infrastructure.persistence.type_handler.ReauthenticationOperationEnumTypeHandler"/>
 		<result property="accountNo" column="account_no"/>
 		<result property="userHandle" column="user_handle"/>
 		<result property="expiresAt" column="expires_at"/>
@@ -19,6 +20,7 @@
 		INSERT INTO common.webauthn_challenge (
 			challenge,
 			purpose_kbn,
+			operation_kbn,
 			account_no,
 			user_handle,
 			expires_at,
@@ -27,6 +29,7 @@
 		) VALUES (
 			#{challenge},
 			#{purposeKbn}::common.webauthn_challenge_purpose_enum,
+			COALESCE(#{operationKbn}, 'none')::common.reauthentication_operation_enum,
 			#{accountNo},
 			COALESCE(#{userHandle}, ''),
 			#{expiresAt},
@@ -50,6 +53,7 @@
 			challenge_no,
 			challenge,
 			purpose_kbn,
+			operation_kbn,
 			account_no,
 			user_handle,
 			expires_at,

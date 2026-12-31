@@ -15,6 +15,7 @@ import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.auth.PasskeyName;
 import com.web.gallery.domain.model.auth.PasskeyNo;
 import com.web.gallery.domain.model.auth.PasskeyResponseJson;
+import com.web.gallery.domain.model.auth.ReauthenticationOperation;
 
 /** アカウントに関するビジネスロジックを行うServiceクラス */
 public interface AccountService {
@@ -121,10 +122,14 @@ public interface AccountService {
   /**
    * 重要操作（パスキーの登録・削除、退会、リカバリーコードの再発行）の前の本人確認に使う、認証オプション（チャレンジ等）を発行する
    *
+   * <p>発行したチャレンジは、指定した対象操作の本人確認にしか使えない
+   *
    * @param accountNo アカウント番号
+   * @param operation 本人確認の対象操作
    * @return {@link PasskeyAuthenticationOptionsModel}（allowCredentialsは本人のパスキー）
    */
-  PasskeyAuthenticationOptionsModel createReauthenticationOptions(AccountNo accountNo);
+  PasskeyAuthenticationOptionsModel createReauthenticationOptions(
+      AccountNo accountNo, ReauthenticationOperation operation);
 
   /**
    * パスキー登録の開始時に、クライアントへ渡すオプション（チャレンジ等）を発行する

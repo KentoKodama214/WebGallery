@@ -2,6 +2,7 @@ package com.web.gallery.infrastructure.persistence.mapper.auth;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.web.gallery.domain.enumeration.ReauthenticationOperationEnum;
 import com.web.gallery.domain.enumeration.WebAuthnChallengePurposeEnum;
 import com.web.gallery.infrastructure.persistence.entity.auth.WebAuthnChallenge;
 import com.web.gallery.infrastructure.persistence.entity.auth.WebAuthnChallengeCondition;
@@ -54,6 +55,7 @@ public class WebAuthnChallengeMapperTest {
               WebAuthnChallenge.builder()
                   .challenge("challenge-new")
                   .purposeKbn(WebAuthnChallengePurposeEnum.REGISTRATION)
+                  .operationKbn(ReauthenticationOperationEnum.NONE)
                   .accountNo(2L)
                   .expiresAt(expiresAt)
                   .createdBy(2L)
@@ -62,8 +64,8 @@ public class WebAuthnChallengeMapperTest {
       assertEquals(
           1,
           count(
-              "challenge = 'challenge-new' AND purpose_kbn = 'registration' AND account_no = 2"
-                  + " AND created_by = 2"));
+              "challenge = 'challenge-new' AND purpose_kbn = 'registration'"
+                  + " AND operation_kbn = 'none' AND account_no = 2 AND created_by = 2"));
       assertEquals(
           transactionNow,
           jdbcTemplate.queryForObject(
@@ -91,6 +93,7 @@ public class WebAuthnChallengeMapperTest {
       assertEquals(1L, actual.getFirst().getChallengeNo());
       assertEquals("challenge-reg", actual.getFirst().getChallenge());
       assertEquals(WebAuthnChallengePurposeEnum.REGISTRATION, actual.getFirst().getPurposeKbn());
+      assertEquals(ReauthenticationOperationEnum.NONE, actual.getFirst().getOperationKbn());
       assertEquals(1L, actual.getFirst().getAccountNo());
       assertEquals(
           OffsetDateTime.of(2099, 1, 1, 9, 0, 0, 0, ZoneOffset.ofHours(9))
@@ -148,6 +151,41 @@ public class WebAuthnChallengeMapperTest {
               .consume(WebAuthnChallengeCondition.builder().challenge("challenge-reg").build())
               .isEmpty());
       assertEquals(3, count("1 = 1"));
+    }
+  }
+
+  @Nested
+  @Order(5)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  @Sql("/sql/common/cleanup.sql")
+  @Sql("/sql/mapper/WebAuthnChallengeMapperTest.sql")
+  class reauthenticationOperation {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：本人確認用チャレンジの対象操作をEnum型に変換して登録し、消費時に対象操作を返すこと")
+    void insertAndConsume_withOperation() {
+      webAuthnChallengeMapper.insert(
+          WebAuthnChallenge.builder()
+              .challenge("challenge-reauth")
+              .purposeKbn(WebAuthnChallengePurposeEnum.REAUTHENTICATION)
+              .operationKbn(ReauthenticationOperationEnum.RECOVERY_CODE_REGENERATION)
+              .accountNo(1L)
+              .expiresAt(OffsetDateTime.of(2099, 6, 1, 0, 0, 0, 0, ZoneOffset.ofHours(9)))
+              .createdBy(1L)
+              .build());
+      assertEquals(
+          1,
+          count("challenge = 'challenge-reauth' AND operation_kbn = 'recovery_code_regeneration'"));
+
+      List<WebAuthnChallenge> actual =
+          webAuthnChallengeMapper.consume(
+              WebAuthnChallengeCondition.byChallengeAndPurpose(
+                  "challenge-reauth", WebAuthnChallengePurposeEnum.REAUTHENTICATION));
+
+      assertEquals(1, actual.size());
+      assertEquals(
+          ReauthenticationOperationEnum.RECOVERY_CODE_REGENERATION,
+          actual.getFirst().getOperationKbn());
     }
   }
 

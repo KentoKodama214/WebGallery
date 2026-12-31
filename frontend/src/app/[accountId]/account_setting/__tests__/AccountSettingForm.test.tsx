@@ -204,7 +204,7 @@ describe("AccountSettingForm", () => {
     await user.click(dialog.getByRole("button", { name: "はい" }));
 
     await waitFor(() => {
-      expect(mockReauthenticate).toHaveBeenCalledWith("testuser1");
+      expect(mockReauthenticate).toHaveBeenCalledWith("testuser1", "account_deletion");
       expect(mockDeleteAccount).toHaveBeenCalledWith("testuser1", '{"id":"reauth"}');
       expect(mockLogout).toHaveBeenCalled();
     });
