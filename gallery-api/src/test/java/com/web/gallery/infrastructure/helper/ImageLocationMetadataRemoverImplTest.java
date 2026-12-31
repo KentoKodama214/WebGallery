@@ -242,6 +242,69 @@ class ImageLocationMetadataRemoverImplTest {
 
     @Test
     @Order(5)
+    @DisplayName("正常系：主画像のEOIより後ろに連結されたデータ（副画像のEXIF・動画）とMPFを取り除くこと")
+    void remove_jpeg_trailingData() {
+      byte[] primary =
+          concat(
+              new byte[] {(byte) 0xFF, (byte) 0xD8},
+              jpegSegment(0xE0, ascii("JFIF\0")),
+              jpegSegment(0xE2, concat(ascii("MPF\0"), new byte[] {'I', 'I', '*', 0})),
+              jpegSegment(0xDA, new byte[] {1, 1, 0, 0, 0x3F, 0}),
+              new byte[] {0x12, 0x34, (byte) 0xFF, (byte) 0xD9});
+      // MPFの副画像（GPS付きのEXIFを持つJPEG）と、Motion Photoの動画（位置情報のアトム）を連結する
+      byte[] secondary =
+          concat(
+              new byte[] {(byte) 0xFF, (byte) 0xD8},
+              jpegSegment(0xE1, concat(ascii("Exif\0\0"), buildTiffWithGps())),
+              new byte[] {(byte) 0xFF, (byte) 0xD9});
+      byte[] video = concat(ascii("ftypmp42"), ascii("©xyz+35.6812+139.7671/"));
+      byte[] original = concat(primary, secondary, video);
+
+      byte[] actual = remover.remove(original);
+
+      assertFalse(containsLatitudeValue(actual));
+      assertFalse(contains(actual, "+35.6812+139.7671/"));
+      assertFalse(contains(actual, "MPF"));
+      assertTrue(contains(actual, "JFIF"));
+      // 主画像の画像データとEOIまでは残り、そこで終わる
+      byte[] tail = {0x12, 0x34, (byte) 0xFF, (byte) 0xD9};
+      for (int i = 0; i < tail.length; i++) {
+        assertEquals(tail[i], actual[actual.length - tail.length + i]);
+      }
+    }
+
+    @Test
+    @Order(6)
+    @DisplayName("正常系：プログレッシブJPEGのスキャンの間にあるEXIFのGPS情報を取り除き、各スキャンの圧縮データは残すこと")
+    void remove_jpeg_multipleScans() throws Exception {
+      // 1つ目のスキャンの圧縮データは、バイトスタッフィング（FF 00）とRST0（FF D0）を含む
+      byte[] firstScan = {0x11, (byte) 0xFF, 0x00, 0x22, (byte) 0xFF, (byte) 0xD0, 0x33};
+      byte[] secondScan = {0x44, (byte) 0xFF, 0x00, 0x55};
+      byte[] original =
+          concat(
+              new byte[] {(byte) 0xFF, (byte) 0xD8},
+              jpegSegment(0xDA, new byte[] {1, 1, 0, 0, 0x3F, 0}),
+              firstScan,
+              jpegSegment(0xE1, concat(ascii("Exif\0\0"), buildTiffWithGps())),
+              jpegSegment(0xDA, new byte[] {1, 1, 0, 0, 0x3F, 0}),
+              secondScan,
+              new byte[] {(byte) 0xFF, (byte) 0xD9});
+
+      byte[] actual = remover.remove(original);
+
+      assertFalse(containsLatitudeValue(actual));
+      Metadata after = ImageMetadataReader.readMetadata(new ByteArrayInputStream(actual));
+      GpsDirectory gps = after.getFirstDirectoryOfType(GpsDirectory.class);
+      assertTrue(gps == null || !gps.containsTag(GpsDirectory.TAG_LATITUDE));
+      // GPS以外は書き換えないため、長さは変わらない（スキャンの圧縮データを取りこぼさない）
+      assertEquals(original.length, actual.length);
+      String actualText = new String(actual, StandardCharsets.ISO_8859_1);
+      assertTrue(actualText.contains(new String(firstScan, StandardCharsets.ISO_8859_1)));
+      assertTrue(actualText.contains(new String(secondScan, StandardCharsets.ISO_8859_1)));
+    }
+
+    @Test
+    @Order(7)
     @DisplayName("正常系：eXIfのGPS情報を取り除いてCRCを計算し直し、XMP・Raw profileテキストを取り除くこと")
     void remove_png() throws Exception {
       byte[] ihdr =
@@ -276,7 +339,7 @@ class ImageLocationMetadataRemoverImplTest {
     }
 
     @Test
-    @Order(6)
+    @Order(8)
     @DisplayName("正常系：EXIFのGPS情報を取り除き、XMPチャンクを取り除いてRIFFのサイズとVP8XのXMPフラグを更新すること")
     void remove_webp() {
       byte[] vp8x = {(byte) (0x08 | 0x04), 0, 0, 0, 0, 0, 0, 0, 0, 0};
@@ -308,7 +371,7 @@ class ImageLocationMetadataRemoverImplTest {
     }
 
     @Test
-    @Order(7)
+    @Order(9)
     @DisplayName("正常系：GIFなど対象外の形式は、内容を変えないこと")
     void remove_gif() {
       byte[] original = ascii("GIF89a....");
@@ -317,7 +380,7 @@ class ImageLocationMetadataRemoverImplTest {
     }
 
     @Test
-    @Order(8)
+    @Order(10)
     @DisplayName("正常系：画像ファイルから除去した内容を、ファイル名・Content-Typeを保ったまま返すこと")
     void remove_imageFile() throws Exception {
       MockMultipartFile original =
