@@ -6,6 +6,8 @@ import com.web.gallery.application.model.account.AccountPageModel;
 import com.web.gallery.domain.exception.GalleryException;
 import com.web.gallery.domain.model.account.AccountId;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.account.ActiveAdministratorAccountNos;
+import com.web.gallery.domain.model.account.LoginFailureCount;
 
 /** アカウントデータを永続化するRepositoryクラス */
 public interface AccountRepository {
@@ -125,4 +127,15 @@ public interface AccountRepository {
    * @param accountId アカウントID
    */
   void lockForLoginAttempt(AccountId accountId);
+
+  /**
+   * 有効な管理者（管理者権限を持ち、削除・管理者ロック・ログイン失敗回数によるロックのいずれにも該当しない）の 行ロックを取得し、そのアカウント番号一覧を返す
+   *
+   * <p>管理者のロック・降格で有効な管理者が0人になるのを防ぐ判定に使用する。行ロックにより、同時に行われる
+   * 別の管理者のロック・降格は先行のトランザクションの終了まで待たされ、その結果を踏まえた一覧を返す
+   *
+   * @param failCount ログイン失敗回数の上限（この回数以上はロック中とみなす）
+   * @return {@link ActiveAdministratorAccountNos}
+   */
+  ActiveAdministratorAccountNos lockActiveAdministrators(LoginFailureCount failCount);
 }

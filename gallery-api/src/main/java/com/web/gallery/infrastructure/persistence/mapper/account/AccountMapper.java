@@ -104,4 +104,14 @@ public interface AccountMapper {
    * @return 常に1（ロック取得の完了を表す）
    */
   public Integer lockForLoginAttempt(@Param("accountId") String accountId);
+
+  /**
+   * 有効な管理者（管理者権限を持ち、削除・管理者ロック・ログイン失敗回数によるロックのいずれにも該当しない）の 行ロックを取得し、そのアカウント番号一覧を取得する
+   *
+   * <p>accountとaccount_authorityの両方の行をロックする。ロック待ちの後は、先行トランザクションの更新後の値で 条件を再評価した結果を返す
+   *
+   * @param failCount ログイン失敗回数の上限（この回数以上はロック中とみなす）
+   * @return 有効な管理者のアカウント番号一覧（アカウント番号の昇順）
+   */
+  public List<Long> lockActiveAdministrators(@Param("failCount") Integer failCount);
 }

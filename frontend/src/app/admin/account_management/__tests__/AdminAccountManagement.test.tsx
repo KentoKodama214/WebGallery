@@ -338,6 +338,35 @@ describe("AdminAccountManagement", () => {
     expect(screen.getAllByRole("button", { name: "編集" })).toHaveLength(1);
   });
 
+  it("自身の管理者アカウントの行の「強制ロック」ボタンは無効になること", async () => {
+    mockUseAuth.mockReturnValue({
+      isAuthenticated: true,
+      user: { accountId: "admin1", accountNo: 1, role: "ROLE_ADMIN" },
+      isLoading: false,
+      login: jest.fn(),
+      logout: jest.fn(),
+    });
+    mockGetAdminAccountList.mockResolvedValue({
+      isLast: true,
+      accountList: [
+        sampleAccount,
+        { ...sampleAccount, accountNo: 2, accountId: "user2", accountName: "ユーザー2" },
+      ],
+    });
+
+    render(<AdminAccountManagement />);
+
+    await waitFor(() => {
+      expect(screen.getByText("user2")).toBeInTheDocument();
+    });
+
+    // 自身の行（accountNo=1）は無効、他者の行（accountNo=2）は有効
+    const lockButtons = screen.getAllByRole("button", { name: "強制ロック" });
+    expect(lockButtons).toHaveLength(2);
+    expect(lockButtons[0]).toBeDisabled();
+    expect(lockButtons[1]).toBeEnabled();
+  });
+
   it("権限編集ダイアログで権限を選択し「登録」を押すとAPIが呼ばれ一覧が再取得されること", async () => {
     mockGetAdminAccountList.mockResolvedValue({
       isLast: true,
