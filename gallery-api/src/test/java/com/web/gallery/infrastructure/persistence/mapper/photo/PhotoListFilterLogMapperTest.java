@@ -85,7 +85,7 @@ public class PhotoListFilterLogMapperTest {
 
       OffsetDateTime transactionNow =
           jdbcTemplate.queryForObject("SELECT NOW()", OffsetDateTime.class);
-      Integer actualCount = photoListFilterLogMapper.insert(insertLog);
+      Integer actualCount = photoListFilterLogMapper.insert(insertLog, 30);
       assertEquals(1, actualCount);
 
       List<PhotoListFilterLog> actualData = getPhotoListFilterLogList("photo_account_no=1");
@@ -123,7 +123,7 @@ public class PhotoListFilterLogMapperTest {
               .createdBy(1L)
               .build();
 
-      Integer actualCount = photoListFilterLogMapper.insert(insertLog);
+      Integer actualCount = photoListFilterLogMapper.insert(insertLog, 30);
       assertEquals(1, actualCount);
 
       List<PhotoListFilterLog> actualData = getPhotoListFilterLogList("photo_account_no=1");
@@ -132,6 +132,32 @@ public class PhotoListFilterLogMapperTest {
       assertEquals("", actualData.getFirst().getReferer());
       assertEquals("", actualData.getFirst().getCountry());
       assertEquals("", actualData.getFirst().getRegion());
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("正常系：同じギャラリー・送信元IP・閲覧者・絞り込み条件の記録が時間幅内にある場合は登録せず、条件が異なれば登録すること")
+    void insert_dedup() {
+      insertAccount();
+      PhotoListFilterLog.PhotoListFilterLogBuilder base =
+          PhotoListFilterLog.builder()
+              .photoAccountNo(1L)
+              .accountNo(0L)
+              .directionKbn(DirectionEnum.VERTICAL)
+              .isFavorite(false)
+              .tagList("風景")
+              .sortBy(SortPhotoEnum.FAVORITE)
+              .ipAddress("203.0.113.9")
+              .createdBy(1L);
+
+      assertEquals(1, photoListFilterLogMapper.insert(base.build(), 30));
+      assertEquals(0, photoListFilterLogMapper.insert(base.build(), 30));
+      assertEquals(1, photoListFilterLogMapper.insert(base.tagList("夜景").build(), 30));
+
+      jdbcTemplate.update(
+          "UPDATE photo.photo_list_filter_log SET created_at = NOW() - interval '31 minutes'");
+      assertEquals(1, photoListFilterLogMapper.insert(base.tagList("風景").build(), 30));
+      assertEquals(3, getPhotoListFilterLogList("photo_account_no=1").size());
     }
   }
 
@@ -155,6 +181,51 @@ public class PhotoListFilterLogMapperTest {
 
       List<PhotoListFilterLog> actualRestData = getPhotoListFilterLogList("photo_account_no<>1");
       assertEquals(1, actualRestData.size());
+    }
+  }
+
+  @Nested
+  @Order(3)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  @Sql("/sql/common/cleanup.sql")
+  class deleteExpired {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：保持日数を過ぎたログだけを削除し、削除件数を返すこと")
+    void deleteExpired_success() {
+      insertAccount();
+      PhotoListFilterLog.PhotoListFilterLogBuilder base =
+          PhotoListFilterLog.builder()
+              .photoAccountNo(1L)
+              .accountNo(0L)
+              .directionKbn(DirectionEnum.VERTICAL)
+              .isFavorite(false)
+              .sortBy(SortPhotoEnum.FAVORITE)
+              .createdBy(1L);
+      photoListFilterLogMapper.insert(base.ipAddress("203.0.113.9").build(), 30);
+      photoListFilterLogMapper.insert(base.ipAddress("203.0.113.10").build(), 30);
+      jdbcTemplate.update(
+          "UPDATE photo.photo_list_filter_log SET created_at = NOW() - interval '400 days'"
+              + " WHERE ip_address = '203.0.113.9'");
+
+      assertEquals(1, photoListFilterLogMapper.deleteExpired(395));
+
+      List<PhotoListFilterLog> actual = getPhotoListFilterLogList("photo_account_no=1");
+      assertEquals(1, actual.size());
+      assertEquals("203.0.113.10", actual.getFirst().getIpAddress());
+    }
+  }
+
+  @Nested
+  @Order(4)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class lockForDedup {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：アドバイザリロックを取得し1を返すこと")
+    void lockForDedup_success() {
+      assertEquals(
+          1, photoListFilterLogMapper.lockForDedup("photo_list_filter_log:1:203.0.113.9:0"));
     }
   }
 }

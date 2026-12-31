@@ -13,6 +13,8 @@ import com.web.gallery.application.repository.photo.PortfolioViewLogRepository;
 import com.web.gallery.domain.model.account.AccountId;
 import com.web.gallery.domain.model.account.AccountName;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.common.AccessLogDedupWindowMinutes;
+import com.web.gallery.domain.model.common.AccessLogRetentionDays;
 import com.web.gallery.domain.model.common.Country;
 import com.web.gallery.domain.model.photo.PortfolioNo;
 import com.web.gallery.domain.model.photo.PortfolioTheme;
@@ -39,10 +41,31 @@ import org.springframework.stereotype.Repository;
 public class PortfolioViewLogRepositoryImpl implements PortfolioViewLogRepository {
   private final PortfolioViewLogMapper portfolioViewLogMapper;
 
+  /**
+   * {@inheritDoc}
+   *
+   * <p>重複排除の判定とINSERTの間に同じ記録が割り込まないよう、アドバイザリロックで直列化してから登録する
+   */
   @Override
-  public Boolean saveIfPublished(PortfolioViewLogModel portfolioViewLogModel) {
-    return portfolioViewLogMapper.insertIfPublished(PortfolioViewLog.from(portfolioViewLogModel))
+  public Boolean saveIfPublished(
+      PortfolioViewLogModel portfolioViewLogModel, AccessLogDedupWindowMinutes dedupWindowMinutes) {
+    PortfolioViewLog portfolioViewLog = PortfolioViewLog.from(portfolioViewLogModel);
+    portfolioViewLogMapper.lockForDedup(
+        "portfolio_view_log:"
+            + portfolioViewLog.getPortfolioAccountNo()
+            + ":"
+            + portfolioViewLog.getPortfolioNo()
+            + ":"
+            + portfolioViewLog.getIpAddress()
+            + ":"
+            + portfolioViewLog.getAccountNo());
+    return portfolioViewLogMapper.insertIfPublished(portfolioViewLog, dedupWindowMinutes.value())
         > 0;
+  }
+
+  @Override
+  public Integer deleteExpired(AccessLogRetentionDays retentionDays) {
+    return portfolioViewLogMapper.deleteExpired(retentionDays.value());
   }
 
   /**

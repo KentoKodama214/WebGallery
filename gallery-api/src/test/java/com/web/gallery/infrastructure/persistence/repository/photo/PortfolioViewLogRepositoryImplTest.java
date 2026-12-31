@@ -11,6 +11,8 @@ import com.web.gallery.application.model.photo.PortfolioViewStatisticsModel;
 import com.web.gallery.application.model.photo.ViewStatisticsGetModel;
 import com.web.gallery.domain.constant.Consts;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.common.AccessLogDedupWindowMinutes;
+import com.web.gallery.domain.model.common.AccessLogRetentionDays;
 import com.web.gallery.domain.model.common.Country;
 import com.web.gallery.domain.model.common.IpAddress;
 import com.web.gallery.domain.model.common.IpGeoLocation;
@@ -63,10 +65,11 @@ public class PortfolioViewLogRepositoryImplTest {
     @DisplayName("正常系：必須項目のみ指定した場合、未ログイン閲覧者アカウント番号は0、国・地域は空文字へ変換して登録し、trueを返すこと")
     void saveIfPublished_requiredFieldsOnly() {
       ArgumentCaptor<PortfolioViewLog> captor = ArgumentCaptor.forClass(PortfolioViewLog.class);
-      doReturn(1).when(portfolioViewLogMapper).insertIfPublished(captor.capture());
+      doReturn(1).when(portfolioViewLogMapper).insertIfPublished(captor.capture(), eq(30));
 
       Boolean actual =
-          portfolioViewLogRepositoryImpl.saveIfPublished(requiredFieldsBuilder().build());
+          portfolioViewLogRepositoryImpl.saveIfPublished(
+              requiredFieldsBuilder().build(), new AccessLogDedupWindowMinutes(30));
 
       assertTrue(actual);
       PortfolioViewLog entity = captor.getValue();
@@ -85,14 +88,15 @@ public class PortfolioViewLogRepositoryImplTest {
     @DisplayName("正常系：全項目指定した場合、そのままEntityへ変換して登録すること")
     void saveIfPublished_allFieldsSet() {
       ArgumentCaptor<PortfolioViewLog> captor = ArgumentCaptor.forClass(PortfolioViewLog.class);
-      doReturn(1).when(portfolioViewLogMapper).insertIfPublished(captor.capture());
+      doReturn(1).when(portfolioViewLogMapper).insertIfPublished(captor.capture(), eq(30));
 
       portfolioViewLogRepositoryImpl.saveIfPublished(
           requiredFieldsBuilder()
               .accountNo(new AccountNo(3L))
               .referer(new Referer("https://example.com/"))
               .geoLocation(new IpGeoLocation(new Country("JP"), new Region("Tokyo")))
-              .build());
+              .build(),
+          new AccessLogDedupWindowMinutes(30));
 
       PortfolioViewLog entity = captor.getValue();
       assertEquals(3L, entity.getAccountNo());
@@ -105,9 +109,13 @@ public class PortfolioViewLogRepositoryImplTest {
     @Order(3)
     @DisplayName("正常系：公開中でなく登録されなかった（登録件数0）場合、falseを返すこと")
     void saveIfPublished_not_published() {
-      doReturn(0).when(portfolioViewLogMapper).insertIfPublished(any(PortfolioViewLog.class));
+      doReturn(0)
+          .when(portfolioViewLogMapper)
+          .insertIfPublished(any(PortfolioViewLog.class), eq(30));
 
-      assertFalse(portfolioViewLogRepositoryImpl.saveIfPublished(requiredFieldsBuilder().build()));
+      assertFalse(
+          portfolioViewLogRepositoryImpl.saveIfPublished(
+              requiredFieldsBuilder().build(), new AccessLogDedupWindowMinutes(30)));
     }
   }
 
@@ -214,6 +222,22 @@ public class PortfolioViewLogRepositoryImplTest {
       assertTrue(actual.getAccountRanking().isEmpty());
       assertTrue(actual.getAccountPortfolioBreakdown().isEmpty());
       assertTrue(actual.getCountryRanking().isEmpty());
+    }
+  }
+
+  @Nested
+  @Order(3)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class deleteExpired {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：保持日数を渡してMapperで削除し、削除件数を返すこと")
+    void deleteExpired_success() {
+      doReturn(5).when(portfolioViewLogMapper).deleteExpired(395);
+
+      assertEquals(
+          5, portfolioViewLogRepositoryImpl.deleteExpired(new AccessLogRetentionDays(395)));
+      verify(portfolioViewLogMapper, times(1)).deleteExpired(395);
     }
   }
 }

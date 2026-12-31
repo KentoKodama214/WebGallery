@@ -119,14 +119,15 @@ test.describe("ポートフォリオの閲覧ログ", () => {
     const anonymousContext = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
     const viewerContext = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
     try {
-      await test.step("未ログインで外部サイトから公開ページを開くと、閲覧者0・遷移元付きで記録される", async () => {
+      await test.step("未ログインで外部サイトから公開ページを開くと、閲覧者0・遷移元（オリジン）付きで記録される", async () => {
         const anonymous = await anonymousContext.newPage();
         await openPublicPage(anonymous, publicUrl, theme, "https://example.com/from-sns");
 
         await expect.poll(() => selectViewLogs(ownerId, portfolioNo), { timeout: 10000 }).toHaveLength(1);
         const [log] = await selectViewLogs(ownerId, portfolioNo);
         expect(log.account_no).toBe("0");
-        expect(log.referer).toBe("https://example.com/from-sns");
+        // 遷移元はオリジンだけに正規化して記録する（パス・クエリ文字列は保存しない）
+        expect(log.referer).toBe("https://example.com");
         expect(log.ip_address).not.toBe("");
       });
 

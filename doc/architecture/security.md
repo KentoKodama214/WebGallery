@@ -249,6 +249,7 @@ RP ID とoriginの整合性は全プロファイルで `WebAuthnConfigImpl` が�
 |---|---|---|---|
 | `AUTH` | `POST /api/v1/auth/passkey/options`、`POST /api/v1/auth/passkey/login`、`POST /api/v1/auth/recovery/options`、`POST /api/v1/auth/recovery/login`（同じ枠を共有） | 30 回 / 60 秒 | `RATE_LIMIT_AUTH_*` |
 | `REGISTER` | `POST /api/v1/accounts`、`POST /api/v1/accounts/signup-options`（同じ枠を共有） | 10 回 / 3600 秒 | `RATE_LIMIT_REGISTER_*` |
+| `VIEW_LOG` | `POST /api/v1/accounts/{id}/portfolios/{portfolioNo}/views`（未ログインで閲覧ログを書き込めるため別枠） | 60 回 / 60 秒 | `RATE_LIMIT_VIEW_LOG_*` |
 | `GENERAL` | 上記以外の `/api/**`（リフレッシュ・アップロード等） | 300 回 / 60 秒 | `RATE_LIMIT_GENERAL_*` |
 
 - 送信元 IP は `HttpServletRequest#getRemoteAddr()`（Tomcat `RemoteIpValve` が `X-Forwarded-For` を
@@ -258,6 +259,24 @@ RP ID とoriginの整合性は全プロファイルで `WebAuthnConfigImpl` が�
   複数インスタンス構成では実効しきい値がインスタンス数倍になる。
 - IP 単位のため共有 NAT（CGNAT・社内 NAT）配下では誤検知しうる。厳密な制御は前段の WAF に委ねる。
 - `app.rate-limit.enabled=false`（`RATE_LIMIT_ENABLED`）で無効化できる（`test` プロファイル・E2E は無効）。
+
+### 閲覧ログ・絞り込みログの記録範囲と保持期間
+
+写真詳細の閲覧ログ（`photo.photo_view_log`）・ポートフォリオ公開ページの閲覧ログ（`photo.portfolio_view_log`）・
+写真一覧の絞り込みログ（`photo.photo_list_filter_log`）は未ログインでも書き込まれ、IP アドレス・国・地域を含む。
+統計の水増し・ログ表の肥大化・個人に関わる情報の無期限の保持を防ぐため、次のように扱う。
+
+- **重複排除**：同じ対象（写真・ポートフォリオ。絞り込みログはギャラリーと絞り込み条件）・送信元 IP・閲覧者の記録は、
+  `app.access-log.dedup-window-minutes`（`APP_ACCESS_LOG_DEDUP_WINDOW_MINUTES`、既定30分）以内なら1回だけ残す。
+  判定と登録の間に同じ記録が割り込まないよう、対象・送信元 IP・閲覧者をキーにしたアドバイザリロック
+  （`pg_advisory_xact_lock`）で直列化してから、`INSERT ... WHERE NOT EXISTS` で登録する。
+  そのため管理者用アクセス解析の閲覧数は「時間幅ごとの閲覧者（送信元 IP）数」に近い値になる
+- **遷移元**：`Referer` はオリジン（スキーム・ホスト・ポート）だけに正規化して保存する（`Referer#toOrigin`）。
+  パス・クエリ文字列には検索語やトークンなど閲覧者に関わる情報が含まれうるため。http(s) 以外・解釈できない値は空文字にする
+- **保持期間**：`app.access-log.retention-days`（`APP_ACCESS_LOG_RETENTION_DAYS`、既定395日＝約13か月）を過ぎた行は、
+  定期実行タスク（`AccessLogCleanupScheduler`、毎日 4:30 JST）で削除する。`app.scheduler.access-log-cleanup-enabled=false` で
+  インスタンス個別に無効化できる
+- **レート制限**：ポートフォリオ閲覧記録は専用の枠（`VIEW_LOG`）で絞る（上表）
 
 ### アカウントID（ログインID）の露出抑制
 

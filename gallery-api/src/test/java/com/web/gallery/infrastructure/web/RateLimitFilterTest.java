@@ -40,7 +40,8 @@ class RateLimitFilterTest {
         enabled,
         new RateLimitConfig.Bucket(10, 60),
         new RateLimitConfig.Bucket(5, 3600),
-        new RateLimitConfig.Bucket(240, 60));
+        new RateLimitConfig.Bucket(240, 60),
+        new RateLimitConfig.Bucket(60, 60));
   }
 
   @BeforeEach
@@ -135,6 +136,26 @@ class RateLimitFilterTest {
           request("POST", "/api/v1/accounts"), response, new MockFilterChain());
 
       verify(rateLimiter).tryAcquire(eq("203.0.113.9|REGISTER"), any());
+    }
+
+    @Test
+    @Order(5)
+    @DisplayName("ポートフォリオ閲覧記録POSTは VIEW_LOG カテゴリのキーで判定し、閲覧記録以外のポートフォリオAPIは GENERAL で判定する")
+    void portfolioViewUsesViewLogCategory() throws Exception {
+      when(rateLimiter.tryAcquire(eq("203.0.113.9|VIEW_LOG"), any())).thenReturn(true);
+      when(rateLimiter.tryAcquire(eq("203.0.113.9|GENERAL"), any())).thenReturn(true);
+
+      rateLimitFilter.doFilter(
+          request("POST", "/api/v1/accounts/aaaaaaaa/portfolios/3/views"),
+          new MockHttpServletResponse(),
+          new MockFilterChain());
+      rateLimitFilter.doFilter(
+          request("GET", "/api/v1/accounts/aaaaaaaa/portfolios/3"),
+          new MockHttpServletResponse(),
+          new MockFilterChain());
+
+      verify(rateLimiter).tryAcquire(eq("203.0.113.9|VIEW_LOG"), any());
+      verify(rateLimiter).tryAcquire(eq("203.0.113.9|GENERAL"), any());
     }
 
     @Test

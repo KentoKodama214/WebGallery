@@ -13,6 +13,8 @@ import com.web.gallery.application.repository.photo.PhotoViewLogRepository;
 import com.web.gallery.domain.model.account.AccountId;
 import com.web.gallery.domain.model.account.AccountName;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.common.AccessLogDedupWindowMinutes;
+import com.web.gallery.domain.model.common.AccessLogRetentionDays;
 import com.web.gallery.domain.model.common.Country;
 import com.web.gallery.domain.model.photo.PhotoJapaneseTitle;
 import com.web.gallery.domain.model.photo.PhotoNo;
@@ -45,13 +47,29 @@ public class PhotoViewLogRepositoryImpl implements PhotoViewLogRepository {
   /**
    * {@inheritDoc}
    *
-   * <p>呼び出し元（写真詳細取得）は{@code readOnly = true}のトランザクションで実行されるため、 REQUIRES_NEWで独立した書き込みトランザクションとして保存する
+   * <p>呼び出し元（写真詳細取得）は{@code readOnly = true}のトランザクションで実行されるため、
+   * REQUIRES_NEWで独立した書き込みトランザクションとして保存する。 重複排除の判定とINSERTの間に同じ記録が割り込まないよう、アドバイザリロックで直列化してから登録する
    */
   @Override
   @Transactional(propagation = Propagation.REQUIRES_NEW)
-  public void save(PhotoViewLogModel photoViewLogModel) {
+  public void save(
+      PhotoViewLogModel photoViewLogModel, AccessLogDedupWindowMinutes dedupWindowMinutes) {
     PhotoViewLog photoViewLog = PhotoViewLog.from(photoViewLogModel);
-    photoViewLogMapper.insert(photoViewLog);
+    photoViewLogMapper.lockForDedup(
+        "photo_view_log:"
+            + photoViewLog.getPhotoAccountNo()
+            + ":"
+            + photoViewLog.getPhotoNo()
+            + ":"
+            + photoViewLog.getIpAddress()
+            + ":"
+            + photoViewLog.getAccountNo());
+    photoViewLogMapper.insert(photoViewLog, dedupWindowMinutes.value());
+  }
+
+  @Override
+  public Integer deleteExpired(AccessLogRetentionDays retentionDays) {
+    return photoViewLogMapper.deleteExpired(retentionDays.value());
   }
 
   @Override

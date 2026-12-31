@@ -3,6 +3,7 @@ package com.web.gallery.infrastructure.persistence.mapper.photo;
 import com.web.gallery.infrastructure.persistence.entity.photo.PhotoListFilterLog;
 import com.web.gallery.infrastructure.persistence.entity.photo.PhotoListFilterLogCondition;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 /**
  * 写真一覧絞り込みログテーブルのMapperクラス
@@ -17,9 +18,30 @@ public interface PhotoListFilterLogMapper {
    * 写真一覧絞り込みログを登録する
    *
    * @param photoListFilterLog {@link PhotoListFilterLog}
-   * @return 登録件数
+   * @param dedupWindowMinutes 重複排除の時間幅（分）
+   * @return 登録件数（重複排除の時間幅内に同じ記録がある場合は0）
    */
-  public Integer insert(PhotoListFilterLog photoListFilterLog);
+  public Integer insert(
+      @Param("log") PhotoListFilterLog photoListFilterLog,
+      @Param("dedupWindowMinutes") Integer dedupWindowMinutes);
+
+  /**
+   * 重複排除の判定を直列化するためのトランザクションレベルのアドバイザリロックを取得する
+   *
+   * <p>トランザクション終了時に自動で解放される
+   *
+   * @param lockKey ロックキー（対象・送信元IP・閲覧者を連結した文字列）
+   * @return 常に1（ロック取得の完了を表す）
+   */
+  public Integer lockForDedup(@Param("lockKey") String lockKey);
+
+  /**
+   * 保持期間を過ぎたログを削除する
+   *
+   * @param retentionDays 保持日数
+   * @return 削除件数
+   */
+  public Integer deleteExpired(@Param("retentionDays") Integer retentionDays);
 
   /**
    * 指定アカウントが「閲覧者」として残したログを匿名化する

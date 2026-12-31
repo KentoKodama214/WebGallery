@@ -13,7 +13,7 @@ CREATE TABLE photo.portfolio_view_log
 	portfolio_no bigint NOT NULL,
 	-- 閲覧者のアカウント番号（ログイン中の場合のみ設定。未ログインの場合は0。センチネル値のため外部キー制約なし）
 	account_no bigint NOT NULL,
-	-- リファラ（遷移元URL、取得できない場合は空文字）
+	-- リファラ（遷移元のオリジン。パス・クエリ文字列は保存しない。取得できない場合は空文字）
 	referer varchar(2048) NOT NULL DEFAULT '',
 	-- 送信元IPアドレス
 	ip_address varchar(45) NOT NULL,
@@ -53,7 +53,7 @@ COMMENT ON COLUMN photo.portfolio_view_log.portfolio_view_log_no IS 'ポート�
 COMMENT ON COLUMN photo.portfolio_view_log.portfolio_account_no IS 'ポートフォリオアカウント番号（閲覧対象ポートフォリオの所有者）';
 COMMENT ON COLUMN photo.portfolio_view_log.portfolio_no IS 'ポートフォリオ番号';
 COMMENT ON COLUMN photo.portfolio_view_log.account_no IS '閲覧者のアカウント番号（ログイン中の場合のみ設定。未ログインの場合は0。センチネル値のため外部キー制約なし）';
-COMMENT ON COLUMN photo.portfolio_view_log.referer IS 'リファラ（遷移元URL、取得できない場合は空文字）';
+COMMENT ON COLUMN photo.portfolio_view_log.referer IS 'リファラ（遷移元のオリジン。パス・クエリ文字列は保存しない。取得できない場合は空文字）';
 COMMENT ON COLUMN photo.portfolio_view_log.ip_address IS '送信元IPアドレス';
 COMMENT ON COLUMN photo.portfolio_view_log.country IS '国: ISO 3166-1 alpha-2コード。未解決時は空文字';
 COMMENT ON COLUMN photo.portfolio_view_log.region IS '地域: 都道府県等のサブディビジョン名。未解決時は空文字';

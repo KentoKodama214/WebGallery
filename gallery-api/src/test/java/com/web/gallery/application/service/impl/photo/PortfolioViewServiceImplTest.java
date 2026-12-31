@@ -4,12 +4,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.web.gallery.application.config.AccessLogConfig;
 import com.web.gallery.application.helper.GeoIpResolver;
 import com.web.gallery.application.model.account.AccountModel;
 import com.web.gallery.application.model.photo.PortfolioViewLogModel;
 import com.web.gallery.application.model.photo.PortfolioViewModel;
 import com.web.gallery.domain.model.account.AccountId;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.common.AccessLogDedupWindowMinutes;
 import com.web.gallery.domain.model.common.Country;
 import com.web.gallery.domain.model.common.IpAddress;
 import com.web.gallery.domain.model.common.IpGeoLocation;
@@ -18,6 +20,7 @@ import com.web.gallery.domain.model.common.Region;
 import com.web.gallery.domain.model.photo.PortfolioNo;
 import com.web.gallery.infrastructure.persistence.repository.account.AccountRepositoryImpl;
 import com.web.gallery.infrastructure.persistence.repository.photo.PortfolioViewLogRepositoryImpl;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Nested;
@@ -42,6 +45,13 @@ class PortfolioViewServiceImplTest {
   @Mock private PortfolioViewLogRepositoryImpl portfolioViewLogRepositoryImpl;
 
   @Mock private GeoIpResolver geoIpResolver;
+
+  @Mock private AccessLogConfig accessLogConfig;
+
+  @BeforeEach
+  void setUpAccessLogConfig() {
+    lenient().doReturn(30).when(accessLogConfig).getDedupWindowMinutes();
+  }
 
   private static final AccountId OWNER_ID = new AccountId("aaaaaaaa");
 
@@ -68,18 +78,20 @@ class PortfolioViewServiceImplTest {
           .getByAccountId(OWNER_ID);
       IpGeoLocation geoLocation = new IpGeoLocation(new Country("JP"), new Region("Tokyo"));
       doReturn(geoLocation).when(geoIpResolver).resolve(new IpAddress("203.0.113.1"));
-      doReturn(true).when(portfolioViewLogRepositoryImpl).saveIfPublished(any());
+      doReturn(true).when(portfolioViewLogRepositoryImpl).saveIfPublished(any(), any());
 
       portfolioViewServiceImpl.recordView(viewModel(new AccountNo(3L)));
 
       ArgumentCaptor<PortfolioViewLogModel> captor =
           ArgumentCaptor.forClass(PortfolioViewLogModel.class);
-      verify(portfolioViewLogRepositoryImpl).saveIfPublished(captor.capture());
+      verify(portfolioViewLogRepositoryImpl)
+          .saveIfPublished(captor.capture(), eq(new AccessLogDedupWindowMinutes(30)));
       PortfolioViewLogModel actual = captor.getValue();
       assertEquals(new AccountNo(1L), actual.getPortfolioAccountNo());
       assertEquals(new PortfolioNo(2L), actual.getPortfolioNo());
       assertEquals(new AccountNo(3L), actual.getAccountNo());
-      assertEquals(new Referer("https://example.com/"), actual.getReferer());
+      // 遷移元はオリジンだけに正規化して記録する
+      assertEquals(new Referer("https://example.com"), actual.getReferer());
       assertEquals(new IpAddress("203.0.113.1"), actual.getIpAddress());
       assertEquals(geoLocation, actual.getGeoLocation());
     }
@@ -92,13 +104,14 @@ class PortfolioViewServiceImplTest {
           .when(accountRepositoryImpl)
           .getByAccountId(OWNER_ID);
       doReturn(IpGeoLocation.empty()).when(geoIpResolver).resolve(any());
-      doReturn(true).when(portfolioViewLogRepositoryImpl).saveIfPublished(any());
+      doReturn(true).when(portfolioViewLogRepositoryImpl).saveIfPublished(any(), any());
 
       portfolioViewServiceImpl.recordView(viewModel(null));
 
       ArgumentCaptor<PortfolioViewLogModel> captor =
           ArgumentCaptor.forClass(PortfolioViewLogModel.class);
-      verify(portfolioViewLogRepositoryImpl).saveIfPublished(captor.capture());
+      verify(portfolioViewLogRepositoryImpl)
+          .saveIfPublished(captor.capture(), eq(new AccessLogDedupWindowMinutes(30)));
       assertNull(captor.getValue().getAccountNo());
       assertEquals(IpGeoLocation.empty(), captor.getValue().getGeoLocation());
     }
@@ -111,7 +124,7 @@ class PortfolioViewServiceImplTest {
           .when(accountRepositoryImpl)
           .getByAccountId(OWNER_ID);
       doReturn(IpGeoLocation.empty()).when(geoIpResolver).resolve(any());
-      doReturn(false).when(portfolioViewLogRepositoryImpl).saveIfPublished(any());
+      doReturn(false).when(portfolioViewLogRepositoryImpl).saveIfPublished(any(), any());
 
       assertDoesNotThrow(() -> portfolioViewServiceImpl.recordView(viewModel(null)));
     }

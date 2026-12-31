@@ -6,9 +6,10 @@
 
 	<!--
 		公開中のポートフォリオの場合に限り登録する。閲覧記録APIは未ログインでも呼び出せるため、
-		下書き・存在しないポートフォリオに対するログが作られないよう、公開状態の確認と登録を単一のSQLで行う
+		下書き・存在しないポートフォリオに対するログが作られないよう、公開状態の確認と登録を単一のSQLで行う。
+		同じポートフォリオ・送信元IP・閲覧者の記録が重複排除の時間幅（分）内にあれば登録しない
 	-->
-	<insert id="insertIfPublished" parameterType="com.web.gallery.infrastructure.persistence.entity.photo.PortfolioViewLog">
+	<insert id="insertIfPublished">
 		INSERT INTO photo.portfolio_view_log (
 			portfolio_account_no,
 			portfolio_no,
@@ -23,20 +24,50 @@
 		SELECT
 			pm.account_no,
 			pm.portfolio_no,
-			#{accountNo},
-			COALESCE(#{referer}, ''),
-			#{ipAddress},
-			COALESCE(#{country}, ''),
-			COALESCE(#{region}, ''),
-			#{createdBy},
-			COALESCE(#{createdAt}, NOW())
+			#{log.accountNo},
+			COALESCE(#{log.referer}, ''),
+			#{log.ipAddress},
+			COALESCE(#{log.country}, ''),
+			COALESCE(#{log.region}, ''),
+			#{log.createdBy},
+			COALESCE(#{log.createdAt}, NOW())
 		FROM
 			photo.portfolio_mst pm
 		WHERE
-			pm.account_no = #{portfolioAccountNo}
-			AND pm.portfolio_no = #{portfolioNo}
+			pm.account_no = #{log.portfolioAccountNo}
+			AND pm.portfolio_no = #{log.portfolioNo}
 			AND pm.status_kbn = 'published'
+			AND NOT EXISTS (
+				SELECT
+					1
+				FROM
+					photo.portfolio_view_log
+				WHERE
+					portfolio_account_no = #{log.portfolioAccountNo}
+					AND portfolio_no = #{log.portfolioNo}
+					AND ip_address = #{log.ipAddress}
+					AND account_no = #{log.accountNo}
+					AND created_at &gt; NOW() - make_interval(mins =&gt; #{dedupWindowMinutes})
+			)
 	</insert>
+	<!-- 重複排除の判定（直後のINSERT）を、同じ送信元IP・閲覧者・対象の記録の間で直列化する。
+	     判定とINSERTを別の文にすることで、ロック待ちの後のINSERTが先行のコミット結果を参照できる（READ COMMITTED）。
+	     トランザクション終了時に自動で解放される -->
+	<select id="lockForDedup" resultType="java.lang.Integer">
+		WITH advisory_lock AS (
+			SELECT pg_advisory_xact_lock(hashtextextended(#{lockKey}, 0))
+		)
+		SELECT 1 FROM advisory_lock
+	</select>
+
+	<!-- 保持期間を過ぎたログを削除する（created_at のインデックスを使う） -->
+	<delete id="deleteExpired" parameterType="java.lang.Integer">
+		DELETE FROM
+			photo.portfolio_view_log
+		WHERE
+			created_at &lt; NOW() - make_interval(days =&gt; #{retentionDays})
+	</delete>
+
 
 	<!--
 		退会したアカウントが「閲覧者」として残したログを匿名化する。account_no（閲覧者）は

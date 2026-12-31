@@ -2,6 +2,7 @@ package com.web.gallery.application.service.impl.photo;
 
 import com.web.gallery.application.aggregate.Photo;
 import com.web.gallery.application.aggregate.Portfolio;
+import com.web.gallery.application.config.AccessLogConfig;
 import com.web.gallery.application.config.PhotoConfig;
 import com.web.gallery.application.helper.GeoIpResolver;
 import com.web.gallery.application.helper.ImageLocationMetadataRemover;
@@ -51,6 +52,7 @@ import com.web.gallery.domain.event.PhotoRegisteredEvent;
 import com.web.gallery.domain.event.PhotoUpdatedEvent;
 import com.web.gallery.domain.exception.GalleryException;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.common.AccessLogDedupWindowMinutes;
 import com.web.gallery.domain.model.common.GeoLocation;
 import com.web.gallery.domain.model.common.IpGeoLocation;
 import com.web.gallery.domain.model.photo.ImageFile;
@@ -101,6 +103,7 @@ public class PhotoServiceImpl implements PhotoService {
   private final PhotoViewLogRepository photoViewLogRepository;
   private final GeoIpResolver geoIpResolver;
   private final PhotoConfig photoConfig;
+  private final AccessLogConfig accessLogConfig;
   private final PhotoQuotaPolicy photoQuotaPolicy;
   private final ImageFileValidationPolicy imageFileValidationPolicy;
   private final PhotoFileExtensionPolicy photoFileExtensionPolicy;
@@ -184,6 +187,7 @@ public class PhotoServiceImpl implements PhotoService {
    *
    * <p>このメソッド自体は{@code getPhotoList}の{@code readOnly = true}トランザクション内で実行されるが、 実際の書き込みは{@link
    * PhotoListFilterLogRepository#save}がREQUIRES_NEWで独立したトランザクションとして行う。
+   * 同じギャラリー・送信元IP・閲覧者・絞り込み条件の記録は、重複排除の時間幅（{@code app.access-log.dedup-window-minutes}）内なら1回だけ残す。
    * ログ記録に失敗しても写真一覧の取得という主機能を妨げないよう、例外は握りつぶす
    *
    * @param photoListGetModel {@link PhotoListGetModel}
@@ -201,10 +205,12 @@ public class PhotoServiceImpl implements PhotoService {
               .isFavoriteOnly(photoListGetModel.getIsFavoriteOnly())
               .tagList(String.join(",", photoListGetModel.getTagList()))
               .sortBy(photoListGetModel.getSortBy())
-              .referer(photoListGetModel.getReferer())
+              // 遷移元はオリジンだけを残す（パス・クエリ文字列は閲覧者に関わる情報を含みうるため）
+              .referer(photoListGetModel.getReferer().toOrigin())
               .ipAddress(photoListGetModel.getIpAddress())
               .geoLocation(geoLocation)
-              .build());
+              .build(),
+          new AccessLogDedupWindowMinutes(accessLogConfig.getDedupWindowMinutes()));
     } catch (RuntimeException e) {
       log.warn(
           "Failed to record photo list filter log. (photoAccountNo: {})",
@@ -217,8 +223,8 @@ public class PhotoServiceImpl implements PhotoService {
    * 写真詳細閲覧ログを記録する
    *
    * <p>このメソッド自体は{@code getPhotoDetail}の{@code readOnly = true}トランザクション内で実行されるが、 実際の書き込みは{@link
-   * PhotoViewLogRepository#save}がREQUIRES_NEWで独立したトランザクションとして行う。
-   * ログ記録に失敗しても写真詳細の取得という主機能を妨げないよう、例外は握りつぶす
+   * PhotoViewLogRepository#save}がREQUIRES_NEWで独立したトランザクションとして行う。 同じ写真・送信元IP・閲覧者の記録は、重複排除の時間幅（{@code
+   * app.access-log.dedup-window-minutes}）内なら1回だけ残す。 ログ記録に失敗しても写真詳細の取得という主機能を妨げないよう、例外は握りつぶす
    *
    * @param photoDetailGetModel {@link PhotoDetailGetModel}
    * @param photoAccountNo 写真アカウント番号
@@ -232,10 +238,12 @@ public class PhotoServiceImpl implements PhotoService {
               .photoAccountNo(photoAccountNo)
               .accountNo(photoDetailGetModel.getAccountNo())
               .photoNo(photoDetailGetModel.getPhotoNo())
-              .referer(photoDetailGetModel.getReferer())
+              // 遷移元はオリジンだけを残す（パス・クエリ文字列は閲覧者に関わる情報を含みうるため）
+              .referer(photoDetailGetModel.getReferer().toOrigin())
               .ipAddress(photoDetailGetModel.getIpAddress())
               .geoLocation(geoLocation)
-              .build());
+              .build(),
+          new AccessLogDedupWindowMinutes(accessLogConfig.getDedupWindowMinutes()));
     } catch (RuntimeException e) {
       log.warn("Failed to record photo view log. (photoAccountNo: {})", photoAccountNo.value(), e);
     }
