@@ -138,6 +138,13 @@ just db-up
 
 開発用データベース（`web_gallery`、ポート5432）とテスト用データベース（`web_gallery_test`、ポート5433）、および画像ストレージの MinIO（S3 互換、API ポート9000／コンソール http://localhost:9001 、認証情報 `minioadmin` / `minioadmin`）が起動します。データベースの初期化は `db/` 配下のSQLスクリプトにより、MinIO のバケット（アプリ用の `web-gallery-local` と、`FileRepositoryImplIntegrationTest` が実接続する `test-bucket`）作成は `minio-setup` コンテナにより自動的に行われます。
 
+初期化スクリプトはDBコンテナの作成時にだけ実行されるため、`db/` 配下のSQLを変更した後は、コンテナを作り直してスキーマを最新にしてください（未リリースのため、既存データを残したままスキーマを更新する移行SQLは用意していません）。DBのデータは消えるため、必要に応じて [ローカル動作確認用のダミーデータ](#ローカル動作確認用のダミーデータ投入任意) を投入し直してください。
+
+```bash
+just db-down
+just db-up
+```
+
 ### 2. 環境変数の設定
 
 ```bash

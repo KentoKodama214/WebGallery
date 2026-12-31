@@ -1,4 +1,7 @@
-import { getReauthenticationOptions } from "@/lib/api/client";
+import {
+  getReauthenticationOptions,
+  type ReauthenticationOperation,
+} from "@/lib/api/client";
 import { getPasskeyCredential } from "@/lib/auth/passkey";
 
 /**
@@ -8,10 +11,14 @@ import { getPasskeyCredential } from "@/lib/auth/passkey";
  * その認証レスポンスを返す。返り値は各操作のリクエストにそのまま添える（1度しか使えない）。
  *
  * @param accountId ログイン中のアカウントID
+ * @param operation 本人確認の対象操作（署名した認証レスポンスはこの操作にしか使えない）
  * @returns 本人確認用の認証レスポンス（`PublicKeyCredential#toJSON()` の形式の JSON 文字列）
  * @throws {PasskeyCancelledError} 利用者がパスキーの操作をキャンセルした場合
  */
-export async function reauthenticateWithPasskey(accountId: string): Promise<string> {
-  const options = await getReauthenticationOptions(accountId);
+export async function reauthenticateWithPasskey(
+  accountId: string,
+  operation: ReauthenticationOperation
+): Promise<string> {
+  const options = await getReauthenticationOptions(accountId, operation);
   return getPasskeyCredential(options);
 }

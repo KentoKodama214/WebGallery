@@ -16,6 +16,7 @@ import com.web.gallery.application.repository.auth.WebAuthnChallengeRepository;
 import com.web.gallery.application.repository.photo.FileRepository;
 import com.web.gallery.application.service.impl.account.AccountServiceImpl;
 import com.web.gallery.domain.enumeration.AuthorityEnum;
+import com.web.gallery.domain.enumeration.ReauthenticationOperationEnum;
 import com.web.gallery.domain.enumeration.SexEnum;
 import com.web.gallery.domain.enumeration.WebAuthnChallengePurposeEnum;
 import com.web.gallery.domain.exception.BadRequestException;
@@ -32,6 +33,7 @@ import com.web.gallery.domain.model.account.ResidentPrefectureKbnCode;
 import com.web.gallery.domain.model.auth.PasskeyChallenge;
 import com.web.gallery.domain.model.auth.PasskeyName;
 import com.web.gallery.domain.model.auth.PasskeyResponseJson;
+import com.web.gallery.domain.model.auth.ReauthenticationOperation;
 import com.web.gallery.domain.model.auth.RecoveryCode;
 import com.web.gallery.domain.model.common.ExpiresAt;
 import com.web.gallery.domain.model.photo.ImageFilePath;
@@ -157,7 +159,12 @@ public class AccountServiceImplIntegrationTest {
     return new PasskeyResponseJson(
         authenticator.createAuthenticationResponseJson(
             PasskeyTestAuthenticator.RP_ID,
-            accountServiceImpl.createReauthenticationOptions(accountNo).getChallenge().value()));
+            accountServiceImpl
+                .createReauthenticationOptions(
+                    accountNo,
+                    new ReauthenticationOperation(ReauthenticationOperationEnum.ACCOUNT_DELETION))
+                .getChallenge()
+                .value()));
   }
 
   @Nested
@@ -936,7 +943,10 @@ public class AccountServiceImplIntegrationTest {
                   .createAuthenticationResponseJson(
                       PasskeyTestAuthenticator.RP_ID,
                       accountServiceImpl
-                          .createReauthenticationOptions(new AccountNo(1L))
+                          .createReauthenticationOptions(
+                              new AccountNo(1L),
+                              new ReauthenticationOperation(
+                                  ReauthenticationOperationEnum.ACCOUNT_DELETION))
                           .getChallenge()
                           .value()));
 

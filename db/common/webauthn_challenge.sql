@@ -16,6 +16,13 @@ CREATE TABLE common.webauthn_challenge
 	-- reauthentication:重要操作前の本人確認
 	-- recovery:リカバリーコードによる復旧
 	purpose_kbn common.webauthn_challenge_purpose_enum NOT NULL,
+	-- 対象操作区分: 本人確認用（reauthentication）のチャレンジで、発行時に指定した重要操作。使用時に照合し、別の操作へ流用させない
+	-- none:本人確認用以外のチャレンジ
+	-- passkey_registration:パスキーの登録
+	-- passkey_deletion:パスキーの削除
+	-- account_deletion:退会
+	-- recovery_code_regeneration:リカバリーコードの再発行
+	operation_kbn common.reauthentication_operation_enum DEFAULT 'none' NOT NULL,
 	-- アカウント番号: 対象アカウントの番号。認証用・新規登録用はアカウントが未確定（未作成）のため0
 	account_no bigint NOT NULL,
 	-- ユーザーハンドル: 新規登録用のみ、登録オプションで払い出したWebAuthnのuser.id（base64url）。それ以外は空文字
@@ -42,6 +49,7 @@ COMMENT ON TABLE common.webauthn_challenge IS 'WebAuthnチャレンジ（パス�
 COMMENT ON COLUMN common.webauthn_challenge.challenge_no IS 'チャレンジNo';
 COMMENT ON COLUMN common.webauthn_challenge.challenge IS 'チャレンジ: サーバ生成の32バイト乱数（base64url）。検証時に1度だけ消費（削除）する';
 COMMENT ON COLUMN common.webauthn_challenge.purpose_kbn IS '用途区分: registration(パスキー追加登録)、authentication(パスキー認証)、signup(アカウント新規登録)、reauthentication(重要操作前の本人確認)、recovery(リカバリーコードによる復旧)';
+COMMENT ON COLUMN common.webauthn_challenge.operation_kbn IS '対象操作区分: 本人確認用のチャレンジで、発行時に指定した重要操作。none(本人確認用以外)、passkey_registration(パスキーの登録)、passkey_deletion(パスキーの削除)、account_deletion(退会)、recovery_code_regeneration(リカバリーコードの再発行)';
 COMMENT ON COLUMN common.webauthn_challenge.account_no IS 'アカウント番号: 対象アカウントの番号。認証用・新規登録用はアカウントが未確定（未作成）のため0（外部キーなし）';
 COMMENT ON COLUMN common.webauthn_challenge.user_handle IS 'ユーザーハンドル: 新規登録用のみ、登録オプションで払い出したWebAuthnのuser.id（base64url）。それ以外は空文字';
 COMMENT ON COLUMN common.webauthn_challenge.expires_at IS '有効期限';

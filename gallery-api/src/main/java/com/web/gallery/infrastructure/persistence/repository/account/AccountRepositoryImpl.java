@@ -10,6 +10,7 @@ import com.web.gallery.domain.exception.GalleryException;
 import com.web.gallery.domain.model.account.AccountId;
 import com.web.gallery.domain.model.account.AccountName;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.account.ActiveAdministratorAccountNos;
 import com.web.gallery.domain.model.account.BirthDate;
 import com.web.gallery.domain.model.account.BirthplacePrefectureKbnCode;
 import com.web.gallery.domain.model.account.FreeMemo;
@@ -264,6 +265,20 @@ public class AccountRepositoryImpl implements AccountRepository {
   @Override
   public void lockForLoginAttempt(AccountId accountId) {
     accountMapper.lockForLoginAttempt(accountId.value());
+  }
+
+  /**
+   * 有効な管理者の行ロックを取得し、そのアカウント番号一覧を返す
+   *
+   * @param failCount ログイン失敗回数の上限（この回数以上はロック中とみなす）
+   * @return {@link ActiveAdministratorAccountNos}
+   */
+  @Override
+  public ActiveAdministratorAccountNos lockActiveAdministrators(LoginFailureCount failCount) {
+    return new ActiveAdministratorAccountNos(
+        accountMapper.lockActiveAdministrators(failCount.value()).stream()
+            .map(AccountNo::new)
+            .toList());
   }
 
   /**

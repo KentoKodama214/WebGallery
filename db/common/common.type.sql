@@ -18,3 +18,7 @@ COMMENT ON TYPE common.login_method_enum IS 'ログイン方式を管理するEn
 -- WebAuthnチャレンジの用途
 CREATE TYPE common.webauthn_challenge_purpose_enum AS ENUM ('registration', 'authentication', 'signup', 'reauthentication', 'recovery');
 COMMENT ON TYPE common.webauthn_challenge_purpose_enum IS 'WebAuthnチャレンジの用途を管理するEnum型: registration(パスキー追加登録)、authentication(パスキー認証)、signup(アカウント新規登録)、reauthentication(重要操作前の本人確認)、recovery(リカバリーコードによる復旧)';
+
+-- 本人確認（再認証）の対象操作
+CREATE TYPE common.reauthentication_operation_enum AS ENUM ('none', 'passkey_registration', 'passkey_deletion', 'account_deletion', 'recovery_code_regeneration');
+COMMENT ON TYPE common.reauthentication_operation_enum IS '本人確認（再認証）の対象操作を管理するEnum型: none(本人確認用以外のチャレンジ)、passkey_registration(パスキーの登録)、passkey_deletion(パスキーの削除)、account_deletion(退会)、recovery_code_regeneration(リカバリーコードの再発行)';

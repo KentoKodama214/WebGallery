@@ -2,6 +2,7 @@ package com.web.gallery.infrastructure.persistence.entity.auth;
 
 import com.web.gallery.application.model.auth.WebAuthnChallengeModel;
 import com.web.gallery.domain.constant.Consts;
+import com.web.gallery.domain.enumeration.ReauthenticationOperationEnum;
 import com.web.gallery.domain.enumeration.WebAuthnChallengePurposeEnum;
 import java.time.OffsetDateTime;
 import lombok.Builder;
@@ -25,6 +26,9 @@ public class WebAuthnChallenge {
 
   /** 用途区分 */
   private WebAuthnChallengePurposeEnum purposeKbn;
+
+  /** 対象操作区分（本人確認用のみ。それ以外はnone） */
+  private ReauthenticationOperationEnum operationKbn;
 
   /** アカウント番号 */
   private Long accountNo;
@@ -51,6 +55,10 @@ public class WebAuthnChallenge {
     return WebAuthnChallenge.builder()
         .challenge(model.getChallenge().value())
         .purposeKbn(model.getPurposeKbn())
+        .operationKbn(
+            model.getOperationKbn() != null
+                ? model.getOperationKbn()
+                : ReauthenticationOperationEnum.NONE)
         .accountNo(accountNoOf(model))
         .userHandle(
             model.getUserHandle() != null ? model.getUserHandle().value() : Consts.STRING_EMPTY)

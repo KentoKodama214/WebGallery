@@ -11,6 +11,7 @@ import com.web.gallery.application.model.auth.PasskeyCredentialModelList;
 import com.web.gallery.application.model.auth.PasskeyRegistrationOptionsModel;
 import com.web.gallery.application.service.account.AccountService;
 import com.web.gallery.domain.enumeration.ErrorEnum;
+import com.web.gallery.domain.enumeration.ReauthenticationOperationEnum;
 import com.web.gallery.domain.model.account.AccountId;
 import com.web.gallery.domain.model.account.AccountName;
 import com.web.gallery.domain.model.account.AccountNo;
@@ -26,6 +27,7 @@ import com.web.gallery.domain.model.auth.PasskeyResponseJson;
 import com.web.gallery.domain.model.auth.PasskeyTimeoutMillis;
 import com.web.gallery.domain.model.auth.PasskeyTransports;
 import com.web.gallery.domain.model.auth.PasskeyUserHandle;
+import com.web.gallery.domain.model.auth.ReauthenticationOperation;
 import com.web.gallery.domain.model.auth.RelyingPartyId;
 import com.web.gallery.domain.model.auth.RelyingPartyName;
 import com.web.gallery.domain.model.auth.SignCount;
@@ -41,6 +43,8 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -520,10 +524,15 @@ public class PasskeyControllerTest {
                   .timeoutMillis(new PasskeyTimeoutMillis(300_000L))
                   .build())
           .when(accountService)
-          .createReauthenticationOptions(ACCOUNT_NO);
+          .createReauthenticationOptions(
+              ACCOUNT_NO,
+              new ReauthenticationOperation(ReauthenticationOperationEnum.PASSKEY_DELETION));
 
       mockMvc
-          .perform(post("/api/v1/accounts/" + SELF + "/reauthentication-options"))
+          .perform(
+              post("/api/v1/accounts/" + SELF + "/reauthentication-options")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"operation\": \"passkey_deletion\"}"))
           .andExpect(status().isOk())
           .andExpect(jsonPath("$.challenge").value("reauth-challenge"))
           .andExpect(jsonPath("$.rpId").value("localhost"))
@@ -537,10 +546,28 @@ public class PasskeyControllerTest {
     @DisplayName("異常系：本人以外のアカウントIDの場合、403を返すこと")
     void createReauthenticationOptions_otherAccount() throws Exception {
       mockMvc
-          .perform(post("/api/v1/accounts/" + OTHER + "/reauthentication-options"))
+          .perform(
+              post("/api/v1/accounts/" + OTHER + "/reauthentication-options")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"operation\": \"passkey_deletion\"}"))
           .andExpect(status().isForbidden());
 
-      verify(accountService, times(0)).createReauthenticationOptions(any());
+      verify(accountService, times(0)).createReauthenticationOptions(any(), any());
+    }
+
+    @ParameterizedTest
+    @Order(3)
+    @ValueSource(strings = {"{}", "{\"operation\": \"unknown\"}", "{\"operation\": \"none\"}"})
+    @DisplayName("異常系：対象操作が未指定・不正・noneの場合、400を返しチャレンジを発行しないこと")
+    void createReauthenticationOptions_invalidOperation(String body) throws Exception {
+      mockMvc
+          .perform(
+              post("/api/v1/accounts/" + SELF + "/reauthentication-options")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(body))
+          .andExpect(status().isBadRequest());
+
+      verify(accountService, times(0)).createReauthenticationOptions(any(), any());
     }
   }
 }

@@ -16,6 +16,7 @@ import com.web.gallery.domain.exception.UpdateFailureException;
 import com.web.gallery.domain.model.account.AccountId;
 import com.web.gallery.domain.model.account.AccountName;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.account.ActiveAdministratorAccountNos;
 import com.web.gallery.domain.model.account.BirthDate;
 import com.web.gallery.domain.model.account.BirthplacePrefectureKbnCode;
 import com.web.gallery.domain.model.account.FreeMemo;
@@ -1104,6 +1105,24 @@ public class AccountRepositoryImplTest {
 
       assertThrows(
           UpdateFailureException.class, () -> accountRepositoryImpl.updateAuthority(accountModel));
+    }
+  }
+
+  @Nested
+  @Order(20)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class lockActiveAdministrators {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：ログイン失敗回数の上限を渡して取得したアカウント番号一覧を値オブジェクトに変換すること")
+    void lockActiveAdministrators_success() {
+      doReturn(List.of(1L, 4L)).when(accountMapper).lockActiveAdministrators(3);
+
+      ActiveAdministratorAccountNos actual =
+          accountRepositoryImpl.lockActiveAdministrators(new LoginFailureCount(3));
+
+      assertEquals(List.of(new AccountNo(1L), new AccountNo(4L)), actual.values());
+      verify(accountMapper, times(1)).lockActiveAdministrators(3);
     }
   }
 }

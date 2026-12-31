@@ -200,6 +200,35 @@ public enum ErrorEnum {
   },
 
   /**
+   * エラーコード：E-C-0013
+   *
+   * <p>エラーメッセージ：{@value MessageConst#ERR_CANNOT_LOCK_OR_DEMOTE_OWN_ACCOUNT}
+   *
+   * <p>管理者が自分自身をロック・降格すると、自分の操作で管理画面を使えなくなるため禁止する
+   */
+  CANNOT_LOCK_OR_DEMOTE_OWN_ACCOUNT(
+      "E-C-0013", MessageConst.ERR_CANNOT_LOCK_OR_DEMOTE_OWN_ACCOUNT) {
+    @Override
+    public GalleryException toException() {
+      return new BadRequestException(this);
+    }
+  },
+
+  /**
+   * エラーコード：E-C-0014
+   *
+   * <p>エラーメッセージ：{@value MessageConst#ERR_CANNOT_REMOVE_LAST_ADMINISTRATOR}
+   *
+   * <p>ロック・降格によって有効な管理者が0人になると、ロック解除や権限付与ができなくなり、 DBを直接操作しない限り復旧できなくなるため禁止する
+   */
+  CANNOT_REMOVE_LAST_ADMINISTRATOR("E-C-0014", MessageConst.ERR_CANNOT_REMOVE_LAST_ADMINISTRATOR) {
+    @Override
+    public GalleryException toException() {
+      return new BadRequestException(this);
+    }
+  },
+
+  /**
    * エラーコード：E-I-0001
    *
    * <p>エラーメッセージ：{@value MessageConst#ERR_FAIL_TO_REGIST_INQUIRY}

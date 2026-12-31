@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import com.web.gallery.application.model.auth.WebAuthnChallengeModel;
+import com.web.gallery.domain.enumeration.ReauthenticationOperationEnum;
 import com.web.gallery.domain.enumeration.WebAuthnChallengePurposeEnum;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.auth.PasskeyChallenge;
@@ -44,6 +45,7 @@ class WebAuthnChallengeRepositoryImplTest {
         .challengeNo(1L)
         .challenge("challenge-1")
         .purposeKbn(purpose)
+        .operationKbn(ReauthenticationOperationEnum.NONE)
         .accountNo(accountNo)
         .expiresAt(EXPIRES_AT)
         .createdBy(accountNo)
@@ -123,6 +125,8 @@ class WebAuthnChallengeRepositoryImplTest {
       assertEquals(new AccountNo(1L), actual.getAccountNo());
       // 新規登録用以外はユーザーハンドルを持たない（空文字はnullへ変換する）
       assertNull(actual.getUserHandle());
+      // 本人確認用以外は対象操作を持たない（noneはnullへ変換する）
+      assertNull(actual.getOperationKbn());
       assertEquals(EXPIRES_AT, actual.getExpiresAt().value());
     }
   }
@@ -148,6 +152,32 @@ class WebAuthnChallengeRepositoryImplTest {
       assertEquals(WebAuthnChallengePurposeEnum.SIGNUP, captor.getValue().getPurposeKbn());
       assertNull(actual.getAccountNo());
       assertEquals(new PasskeyUserHandle("handle-1"), actual.getUserHandle());
+    }
+  }
+
+  @Nested
+  @Order(6)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class consumeForReauthentication {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：本人確認用の用途区分で消費し、対象操作をModelへ変換すること")
+    void consumeForReauthentication_found() {
+      WebAuthnChallenge reauth = entity(WebAuthnChallengePurposeEnum.REAUTHENTICATION, 1L);
+      reauth.setOperationKbn(ReauthenticationOperationEnum.ACCOUNT_DELETION);
+      doReturn(List.of(reauth)).when(webAuthnChallengeMapper).consume(any());
+
+      WebAuthnChallengeModel actual =
+          webAuthnChallengeRepositoryImpl.consumeForReauthentication(
+              new PasskeyChallenge("challenge-1"));
+
+      ArgumentCaptor<WebAuthnChallengeCondition> captor =
+          ArgumentCaptor.forClass(WebAuthnChallengeCondition.class);
+      verify(webAuthnChallengeMapper).consume(captor.capture());
+      assertEquals(
+          WebAuthnChallengePurposeEnum.REAUTHENTICATION, captor.getValue().getPurposeKbn());
+      assertEquals(ReauthenticationOperationEnum.ACCOUNT_DELETION, actual.getOperationKbn());
+      assertEquals(new AccountNo(1L), actual.getAccountNo());
     }
   }
 

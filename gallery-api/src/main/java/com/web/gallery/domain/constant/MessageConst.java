@@ -69,6 +69,8 @@ public final class MessageConst {
   public static final String ERR_REACHED_PASSKEY_LIMIT = "パスキーの登録数が上限に達しています。";
   public static final String ERR_CANNOT_DELETE_LAST_PASSKEY = "最後のパスキーは削除できません。先に別のパスキーを登録してください。";
   public static final String ERR_DUPLICATE_ACCOUNT_ID = "このアカウントIDは既に使われています。";
+  public static final String ERR_CANNOT_LOCK_OR_DEMOTE_OWN_ACCOUNT = "自分自身のアカウントはロック・降格できません。";
+  public static final String ERR_CANNOT_REMOVE_LAST_ADMINISTRATOR = "有効な管理者がいなくなるため、この操作はできません。";
   public static final String ERR_INVALID_RECOVERY_CODE = "アカウントIDまたはリカバリーコードが正しくありません。";
   public static final String ERR_IMAGE_FILE_REQUIRED = "新規登録時は画像ファイルの指定が必須です。";
   public static final String ERR_UNSUPPORTED_IMAGE_CONTENT_TYPE = "許可されていないファイル形式です。";

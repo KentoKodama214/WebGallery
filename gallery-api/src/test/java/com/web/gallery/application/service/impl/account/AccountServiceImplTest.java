@@ -33,6 +33,7 @@ import com.web.gallery.domain.constant.Consts;
 import com.web.gallery.domain.enumeration.AuthorityEnum;
 import com.web.gallery.domain.enumeration.ErrorEnum;
 import com.web.gallery.domain.enumeration.LoginMethodEnum;
+import com.web.gallery.domain.enumeration.ReauthenticationOperationEnum;
 import com.web.gallery.domain.enumeration.WebAuthnChallengePurposeEnum;
 import com.web.gallery.domain.event.AccountAuthorityChangedEvent;
 import com.web.gallery.domain.event.AccountDeletedEvent;
@@ -51,6 +52,7 @@ import com.web.gallery.domain.exception.UpdateFailureException;
 import com.web.gallery.domain.model.account.AccountId;
 import com.web.gallery.domain.model.account.AccountName;
 import com.web.gallery.domain.model.account.AccountNo;
+import com.web.gallery.domain.model.account.ActiveAdministratorAccountNos;
 import com.web.gallery.domain.model.account.BirthplacePrefectureKbnCode;
 import com.web.gallery.domain.model.account.FreeMemo;
 import com.web.gallery.domain.model.account.IsAdminLocked;
@@ -67,6 +69,7 @@ import com.web.gallery.domain.model.auth.PasskeyNo;
 import com.web.gallery.domain.model.auth.PasskeyResponseJson;
 import com.web.gallery.domain.model.auth.PasskeyTransports;
 import com.web.gallery.domain.model.auth.PasskeyUserHandle;
+import com.web.gallery.domain.model.auth.ReauthenticationOperation;
 import com.web.gallery.domain.model.auth.RecoveryCode;
 import com.web.gallery.domain.model.auth.SignCount;
 import com.web.gallery.domain.model.common.ExpiresAt;
@@ -76,6 +79,7 @@ import com.web.gallery.domain.model.common.IsDeleted;
 import com.web.gallery.domain.model.common.KbnClassCode;
 import com.web.gallery.domain.model.photo.ImageFilePath;
 import com.web.gallery.domain.model.photo.PhotoNo;
+import com.web.gallery.domain.service.AdministratorRetentionPolicy;
 import com.web.gallery.infrastructure.persistence.repository.account.AccountAggregateRepositoryImpl;
 import com.web.gallery.infrastructure.persistence.repository.account.AccountRepositoryImpl;
 import com.web.gallery.infrastructure.persistence.repository.account.LoginHistoryRepositoryImpl;
@@ -102,6 +106,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -156,6 +161,8 @@ public class AccountServiceImplTest {
   @Mock private WebAuthnVerifier webAuthnVerifier;
 
   @Mock private WebAuthnConfig webAuthnConfig;
+
+  @Spy private AdministratorRetentionPolicy administratorRetentionPolicy;
 
   /** 本人確認（再認証）用の認証レスポンス */
   private static final PasskeyResponseJson REAUTH_JSON =
@@ -839,11 +846,14 @@ public class AccountServiceImplTest {
     @DisplayName("正常系：管理者ロックフラグが立てられ、ログイン失敗回数も上限値に設定されること")
     void lockAccount_success() throws GalleryException {
       doReturn(10).when(loginConfig).getFailCount();
+      doReturn(new ActiveAdministratorAccountNos(List.of(new AccountNo(5L), new AccountNo(1L))))
+          .when(accountRepositoryImpl)
+          .lockActiveAdministrators(new LoginFailureCount(10));
 
       ArgumentCaptor<AccountModel> captor = ArgumentCaptor.forClass(AccountModel.class);
       doNothing().when(accountRepositoryImpl).updateLoginFailureCount(captor.capture());
 
-      accountServiceImpl.lockAccount(new AccountNo(1L));
+      accountServiceImpl.lockAccount(new AccountNo(5L), new AccountNo(1L));
 
       AccountModel accountModel = captor.getValue();
       assertEquals(new AccountNo(1L), accountModel.getAccountNo());
@@ -861,11 +871,51 @@ public class AccountServiceImplTest {
     @DisplayName("異常系：UpdateFailureExceptionをthrowする")
     void lockAccount_UpdateFailureException() throws GalleryException {
       doReturn(10).when(loginConfig).getFailCount();
+      doReturn(new ActiveAdministratorAccountNos(List.of(new AccountNo(5L))))
+          .when(accountRepositoryImpl)
+          .lockActiveAdministrators(new LoginFailureCount(10));
       doThrow(UpdateFailureException.class)
           .when(accountRepositoryImpl)
           .updateLoginFailureCount(any(AccountModel.class));
       assertThrows(
-          UpdateFailureException.class, () -> accountServiceImpl.lockAccount(new AccountNo(999L)));
+          UpdateFailureException.class,
+          () -> accountServiceImpl.lockAccount(new AccountNo(5L), new AccountNo(999L)));
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("異常系：操作者本人をロックしようとした場合、BadRequestExceptionをthrowし、管理者の行ロックも更新も行わないこと")
+    void lockAccount_self() throws GalleryException {
+      BadRequestException exception =
+          assertThrows(
+              BadRequestException.class,
+              () -> accountServiceImpl.lockAccount(new AccountNo(1L), new AccountNo(1L)));
+      assertEquals(
+          ErrorEnum.CANNOT_LOCK_OR_DEMOTE_OWN_ACCOUNT.getErrorCode(), exception.getErrorCode());
+
+      verify(accountRepositoryImpl, never()).lockActiveAdministrators(any());
+      verify(accountRepositoryImpl, never()).updateLoginFailureCount(any());
+      verify(applicationEventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("異常系：ロックすると有効な管理者が0人になる場合、BadRequestExceptionをthrowし、更新を行わないこと")
+    void lockAccount_lastAdministrator() throws GalleryException {
+      doReturn(10).when(loginConfig).getFailCount();
+      doReturn(new ActiveAdministratorAccountNos(List.of(new AccountNo(1L))))
+          .when(accountRepositoryImpl)
+          .lockActiveAdministrators(new LoginFailureCount(10));
+
+      BadRequestException exception =
+          assertThrows(
+              BadRequestException.class,
+              () -> accountServiceImpl.lockAccount(new AccountNo(5L), new AccountNo(1L)));
+      assertEquals(
+          ErrorEnum.CANNOT_REMOVE_LAST_ADMINISTRATOR.getErrorCode(), exception.getErrorCode());
+
+      verify(accountRepositoryImpl, never()).updateLoginFailureCount(any());
+      verify(applicationEventPublisher, never()).publishEvent(any());
     }
   }
 
@@ -883,7 +933,7 @@ public class AccountServiceImplTest {
       AccountModel storedAccount =
           AccountModel.builder().accountNo(new AccountNo(accountNo)).build();
       doReturn(storedAccount).when(accountRepositoryImpl).getByAccountNo(new AccountNo(accountNo));
-      stubReauthSuccess();
+      stubReauthSuccess(ReauthenticationOperationEnum.ACCOUNT_DELETION);
 
       doAnswer(
               invocation -> {
@@ -941,7 +991,8 @@ public class AccountServiceImplTest {
     void deleteAccount_reauthentication_failed() {
       AccountModel storedAccount = AccountModel.builder().accountNo(new AccountNo(1L)).build();
       doReturn(storedAccount).when(accountRepositoryImpl).getByAccountNo(new AccountNo(1L));
-      stubReauthLookup(new AccountNo(1L), new AccountNo(1L));
+      stubReauthLookup(
+          new AccountNo(1L), new AccountNo(1L), ReauthenticationOperationEnum.ACCOUNT_DELETION);
       doThrow(new PasskeyVerificationException("invalid signature"))
           .when(webAuthnVerifier)
           .verifyAuthentication(eq(REAUTH_JSON), eq(REAUTH_CHALLENGE), any());
@@ -1005,9 +1056,6 @@ public class AccountServiceImplTest {
     @Order(4)
     @DisplayName("異常系：管理者として他ユーザーのお問い合わせへ投稿した返信が残っている場合はBadRequestExceptionをthrowし、削除しない")
     void deleteAccount_with_admin_reply() {
-      AccountModel storedAccount = AccountModel.builder().accountNo(new AccountNo(1L)).build();
-      doReturn(storedAccount).when(accountRepositoryImpl).getByAccountNo(new AccountNo(1L));
-      stubReauthSuccess();
       doReturn(true)
           .when(inquiryReplyMstRepositoryImpl)
           .existsReplyToOthersInquiry(new AccountNo(1L));
@@ -1023,7 +1071,9 @@ public class AccountServiceImplTest {
       verify(accountAggregateRepositoryImpl, never()).delete(any(Account.class));
       verify(fileRepository, never()).deleteByPrefix(any(ImageFilePath.class));
       verify(applicationEventPublisher, never()).publishEvent(any());
-      // 本人確認には成功しているため、再認証の失敗としては記録しない
+      // 業務上の前提条件は本人確認より前に検証し、本人確認用のチャレンジを消費しない
+      // （本人確認の後で拒否してロールバックすると、同じ認証レスポンスを再び使えてしまうため）
+      verify(webAuthnChallengeRepositoryImpl, never()).consumeForReauthentication(any());
       verify(reauthenticationThrottle, never()).recordFailure(1L);
     }
   }
@@ -1203,7 +1253,7 @@ public class AccountServiceImplTest {
     @Order(2)
     @DisplayName("正常系：本人確認に成功するとスロットルの失敗カウンタをリセットし、署名カウンタ等を更新する")
     void reauth_success_resets_throttle() throws GalleryException {
-      stubAccountForReauth();
+      stubAccountForReauth(ReauthenticationOperationEnum.RECOVERY_CODE_REGENERATION);
       accountServiceImpl.regenerateRecoveryCodes(new AccountNo(1L), REAUTH_JSON);
 
       verify(reauthenticationThrottle, times(1)).reset(1L);
@@ -1275,9 +1325,9 @@ public class AccountServiceImplTest {
     void reauth_challenge_of_other_account() {
       stubAccountForReauthLookupOnly();
       doReturn(
-              WebAuthnChallengeModel.of(
+              WebAuthnChallengeModel.forReauthentication(
                   REAUTH_CHALLENGE,
-                  WebAuthnChallengePurposeEnum.REAUTHENTICATION,
+                  ReauthenticationOperationEnum.RECOVERY_CODE_REGENERATION,
                   new AccountNo(2L),
                   new ExpiresAt(OffsetDateTime.now(clock).plusMinutes(5))))
           .when(webAuthnChallengeRepositoryImpl)
@@ -1289,6 +1339,29 @@ public class AccountServiceImplTest {
 
       verify(webAuthnVerifier, never()).verifyAuthentication(any(), any(), any());
     }
+
+    @Test
+    @Order(7)
+    @DisplayName("異常系：別の重要操作向けに発行された本人確認用チャレンジの場合は本人確認を通さない（署名済みレスポンスを別の操作へ流用させない）")
+    void reauth_challenge_of_other_operation() {
+      stubAccountForReauthLookupOnly();
+      doReturn(
+              WebAuthnChallengeModel.forReauthentication(
+                  REAUTH_CHALLENGE,
+                  ReauthenticationOperationEnum.ACCOUNT_DELETION,
+                  new AccountNo(1L),
+                  new ExpiresAt(OffsetDateTime.now(clock).plusMinutes(5))))
+          .when(webAuthnChallengeRepositoryImpl)
+          .consumeForReauthentication(REAUTH_CHALLENGE);
+
+      assertThrows(
+          ForbiddenAccountException.class,
+          () -> accountServiceImpl.regenerateRecoveryCodes(new AccountNo(1L), REAUTH_JSON));
+
+      verify(webAuthnVerifier, never()).verifyAuthentication(any(), any(), any());
+      verify(recoveryCodeRepositoryImpl, never()).deleteByAccountNo(any());
+      verify(reauthenticationThrottle, times(1)).recordFailure(1L);
+    }
   }
 
   @Nested
@@ -1299,11 +1372,15 @@ public class AccountServiceImplTest {
     @Order(1)
     @DisplayName("正常系：権限が更新され、AccountAuthorityChangedEventが発行されること")
     void updateAccountAuthority_success() throws GalleryException {
+      doReturn(3).when(loginConfig).getFailCount();
+      doReturn(new ActiveAdministratorAccountNos(List.of(new AccountNo(5L))))
+          .when(accountRepositoryImpl)
+          .lockActiveAdministrators(new LoginFailureCount(3));
       ArgumentCaptor<AccountModel> captor = ArgumentCaptor.forClass(AccountModel.class);
       doNothing().when(accountRepositoryImpl).updateAuthority(captor.capture());
 
       AccountModel accountModel = AccountModel.forAuthorityChange(1L, AuthorityEnum.NORMAL);
-      accountServiceImpl.updateAccountAuthority(accountModel);
+      accountServiceImpl.updateAccountAuthority(new AccountNo(5L), accountModel);
 
       AccountModel capturedModel = captor.getValue();
       assertEquals(new AccountNo(1L), capturedModel.getAccountNo());
@@ -1319,6 +1396,10 @@ public class AccountServiceImplTest {
     @Order(2)
     @DisplayName("異常系：UpdateFailureExceptionをthrowする")
     void updateAccountAuthority_UpdateFailureException() throws GalleryException {
+      doReturn(3).when(loginConfig).getFailCount();
+      doReturn(new ActiveAdministratorAccountNos(List.of(new AccountNo(5L))))
+          .when(accountRepositoryImpl)
+          .lockActiveAdministrators(new LoginFailureCount(3));
       doThrow(UpdateFailureException.class)
           .when(accountRepositoryImpl)
           .updateAuthority(any(AccountModel.class));
@@ -1326,18 +1407,71 @@ public class AccountServiceImplTest {
       AccountModel accountModel = AccountModel.forAuthorityChange(999L, AuthorityEnum.NORMAL);
       assertThrows(
           UpdateFailureException.class,
-          () -> accountServiceImpl.updateAccountAuthority(accountModel));
+          () -> accountServiceImpl.updateAccountAuthority(new AccountNo(5L), accountModel));
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("正常系：管理者への変更（昇格）の場合は、本人であっても管理者の人数を確認せずに更新すること")
+    void updateAccountAuthority_promote() throws GalleryException {
+      doNothing().when(accountRepositoryImpl).updateAuthority(any(AccountModel.class));
+
+      accountServiceImpl.updateAccountAuthority(
+          new AccountNo(5L), AccountModel.forAuthorityChange(5L, AuthorityEnum.ADMINISTRATOR));
+
+      verify(accountRepositoryImpl, never()).lockActiveAdministrators(any());
+      verify(accountRepositoryImpl, times(1)).updateAuthority(any(AccountModel.class));
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("異常系：操作者本人を降格しようとした場合、BadRequestExceptionをthrowし、更新を行わないこと")
+    void updateAccountAuthority_selfDemotion() throws GalleryException {
+      AccountModel accountModel = AccountModel.forAuthorityChange(5L, AuthorityEnum.NORMAL);
+
+      BadRequestException exception =
+          assertThrows(
+              BadRequestException.class,
+              () -> accountServiceImpl.updateAccountAuthority(new AccountNo(5L), accountModel));
+      assertEquals(
+          ErrorEnum.CANNOT_LOCK_OR_DEMOTE_OWN_ACCOUNT.getErrorCode(), exception.getErrorCode());
+
+      verify(accountRepositoryImpl, never()).lockActiveAdministrators(any());
+      verify(accountRepositoryImpl, never()).updateAuthority(any());
+      verify(applicationEventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    @Order(5)
+    @DisplayName("異常系：降格すると有効な管理者が0人になる場合、BadRequestExceptionをthrowし、更新を行わないこと")
+    void updateAccountAuthority_lastAdministrator() throws GalleryException {
+      doReturn(3).when(loginConfig).getFailCount();
+      doReturn(new ActiveAdministratorAccountNos(List.of(new AccountNo(1L))))
+          .when(accountRepositoryImpl)
+          .lockActiveAdministrators(new LoginFailureCount(3));
+
+      AccountModel accountModel = AccountModel.forAuthorityChange(1L, AuthorityEnum.SPECIAL);
+      BadRequestException exception =
+          assertThrows(
+              BadRequestException.class,
+              () -> accountServiceImpl.updateAccountAuthority(new AccountNo(5L), accountModel));
+      assertEquals(
+          ErrorEnum.CANNOT_REMOVE_LAST_ADMINISTRATOR.getErrorCode(), exception.getErrorCode());
+
+      verify(accountRepositoryImpl, never()).updateAuthority(any());
+      verify(applicationEventPublisher, never()).publishEvent(any());
     }
   }
 
   /**
    * パスキー関連テスト用の、本人確認（再認証）に成功するアカウントをスタブする
    *
+   * @param operation 本人確認の対象操作（チャレンジ発行時の操作として返す）
    * @return スタブしたアカウント
    */
-  private AccountModel stubAccountForReauth() {
+  private AccountModel stubAccountForReauth(ReauthenticationOperationEnum operation) {
     AccountModel storedAccount = stubAccount();
-    stubReauthSuccess();
+    stubReauthSuccess(operation);
     return storedAccount;
   }
 
@@ -1383,7 +1517,8 @@ public class AccountServiceImplTest {
    * @param passkeyOwner 署名したパスキーの所有者
    * @param challengeOwner 本人確認用チャレンジの発行先
    */
-  private void stubReauthLookup(AccountNo passkeyOwner, AccountNo challengeOwner) {
+  private void stubReauthLookup(
+      AccountNo passkeyOwner, AccountNo challengeOwner, ReauthenticationOperationEnum operation) {
     doReturn(
             PasskeyAssertionModel.builder()
                 .credentialId(new CredentialId("credential-reauth"))
@@ -1408,18 +1543,22 @@ public class AccountServiceImplTest {
         .when(passkeyCredentialRepositoryImpl)
         .findByCredentialIdForUpdate(new CredentialId("credential-reauth"));
     doReturn(
-            WebAuthnChallengeModel.of(
+            WebAuthnChallengeModel.forReauthentication(
                 REAUTH_CHALLENGE,
-                WebAuthnChallengePurposeEnum.REAUTHENTICATION,
+                operation,
                 challengeOwner,
                 new ExpiresAt(OffsetDateTime.now(clock).plusMinutes(5))))
         .when(webAuthnChallengeRepositoryImpl)
         .consumeForReauthentication(REAUTH_CHALLENGE);
   }
 
-  /** アカウント番号1の本人確認（再認証）が成功するようスタブする */
-  private void stubReauthSuccess() {
-    stubReauthLookup(new AccountNo(1L), new AccountNo(1L));
+  /**
+   * アカウント番号1の本人確認（再認証）が成功するようスタブする
+   *
+   * @param operation 本人確認の対象操作（チャレンジ発行時の操作として返す）
+   */
+  private void stubReauthSuccess(ReauthenticationOperationEnum operation) {
+    stubReauthLookup(new AccountNo(1L), new AccountNo(1L), operation);
     doReturn(
             PasskeyAssertionResultModel.builder()
                 .signCount(new SignCount(6L))
@@ -1466,7 +1605,7 @@ public class AccountServiceImplTest {
     @Order(1)
     @DisplayName("正常系：本人確認に成功した場合、登録用チャレンジを保存し、登録済みのクレデンシャルを除外対象として返すこと")
     void createPasskeyRegistrationOptions_success() throws GalleryException {
-      stubAccountForReauth();
+      stubAccountForReauth(ReauthenticationOperationEnum.PASSKEY_REGISTRATION);
       doReturn(1).when(passkeyCredentialRepositoryImpl).countByAccountNo(new AccountNo(1L));
       PasskeyChallenge challenge = new PasskeyChallenge("challenge-1");
       doReturn(challenge).when(webAuthnVerifier).generateChallenge();
@@ -1504,7 +1643,7 @@ public class AccountServiceImplTest {
     @Order(2)
     @DisplayName("正常系：ユーザーハンドルが未発行の場合、発行して保存したものを返すこと")
     void createPasskeyRegistrationOptions_issueUserHandle() throws GalleryException {
-      stubAccountForReauth();
+      stubAccountForReauth(ReauthenticationOperationEnum.PASSKEY_REGISTRATION);
       doReturn(0).when(passkeyCredentialRepositoryImpl).countByAccountNo(new AccountNo(1L));
       doReturn(new PasskeyChallenge("challenge-1")).when(webAuthnVerifier).generateChallenge();
       PasskeyUserHandle generated = new PasskeyUserHandle("generated-handle");
@@ -1547,7 +1686,7 @@ public class AccountServiceImplTest {
     @Order(4)
     @DisplayName("異常系：パスキーの登録数が上限に達している場合、BadRequestExceptionをスローし、チャレンジを発行しないこと")
     void createPasskeyRegistrationOptions_reachedLimit() {
-      stubAccountForReauth();
+      stubAccount();
       doReturn(Consts.PASSKEY_MAX_COUNT)
           .when(passkeyCredentialRepositoryImpl)
           .countByAccountNo(new AccountNo(1L));
@@ -1560,6 +1699,8 @@ public class AccountServiceImplTest {
                       new AccountNo(1L), REAUTH_JSON));
       assertEquals(ErrorEnum.REACHED_PASSKEY_LIMIT.getErrorCode(), exception.getErrorCode());
       verify(webAuthnChallengeRepositoryImpl, never()).save(any());
+      // 業務上の前提条件は本人確認より前に検証し、本人確認用のチャレンジを消費しない
+      verify(webAuthnChallengeRepositoryImpl, never()).consumeForReauthentication(any());
     }
   }
 
@@ -1775,7 +1916,7 @@ public class AccountServiceImplTest {
     @Order(1)
     @DisplayName("正常系：本人確認に成功した場合、自身のパスキーを削除すること")
     void deletePasskey_success() throws GalleryException {
-      stubAccountForReauth();
+      stubAccountForReauth(ReauthenticationOperationEnum.PASSKEY_DELETION);
       doReturn(
               PasskeyCredentialModelList.of(
                   List.of(passkey(1L, "credential-reauth"), passkey(5L, "credential-5"))))
@@ -1797,6 +1938,11 @@ public class AccountServiceImplTest {
     @DisplayName("異常系：パスキーによる本人確認に失敗した場合、ForbiddenAccountExceptionをスローし、削除しないこと")
     void deletePasskey_reauthenticationFailed() {
       stubAccountForReauthLookupOnly();
+      doReturn(
+              PasskeyCredentialModelList.of(
+                  List.of(passkey(1L, "credential-reauth"), passkey(5L, "credential-5"))))
+          .when(passkeyCredentialRepositoryImpl)
+          .findByAccountNo(new AccountNo(1L));
       doReturn(null)
           .when(webAuthnChallengeRepositoryImpl)
           .consumeForReauthentication(REAUTH_CHALLENGE);
@@ -1812,7 +1958,6 @@ public class AccountServiceImplTest {
     @Order(3)
     @DisplayName("異常系：自身のパスキーとして存在しない場合、PasskeyNotFoundExceptionをスローすること")
     void deletePasskey_notFound() {
-      stubAccountForReauth();
       doReturn(
               PasskeyCredentialModelList.of(
                   List.of(passkey(1L, "credential-reauth"), passkey(5L, "credential-5"))))
@@ -1824,13 +1969,13 @@ public class AccountServiceImplTest {
           () ->
               accountServiceImpl.deletePasskey(new AccountNo(1L), new PasskeyNo(99L), REAUTH_JSON));
       verify(passkeyCredentialRepositoryImpl, never()).delete(any(), any());
+      verify(webAuthnChallengeRepositoryImpl, never()).consumeForReauthentication(any());
     }
 
     @Test
     @Order(4)
     @DisplayName("異常系：最後の1件のパスキーの場合、BadRequestExceptionをスローし削除しないこと")
     void deletePasskey_lastPasskey() {
-      stubAccountForReauth();
       doReturn(PasskeyCredentialModelList.of(List.of(passkey(1L, "credential-reauth"))))
           .when(passkeyCredentialRepositoryImpl)
           .findByAccountNo(new AccountNo(1L));
@@ -1843,6 +1988,7 @@ public class AccountServiceImplTest {
                       new AccountNo(1L), new PasskeyNo(1L), REAUTH_JSON));
       assertEquals(ErrorEnum.CANNOT_DELETE_LAST_PASSKEY.getErrorCode(), exception.getErrorCode());
       verify(passkeyCredentialRepositoryImpl, never()).delete(any(), any());
+      verify(webAuthnChallengeRepositoryImpl, never()).consumeForReauthentication(any());
     }
   }
 
@@ -1863,7 +2009,9 @@ public class AccountServiceImplTest {
           .findByAccountNo(new AccountNo(1L));
 
       PasskeyAuthenticationOptionsModel actual =
-          accountServiceImpl.createReauthenticationOptions(new AccountNo(1L));
+          accountServiceImpl.createReauthenticationOptions(
+              new AccountNo(1L),
+              new ReauthenticationOperation(ReauthenticationOperationEnum.PASSKEY_DELETION));
 
       assertEquals(challenge, actual.getChallenge());
       assertEquals(List.of(new CredentialId("credential-1")), actual.getAllowCredentialIds());
@@ -1874,6 +2022,8 @@ public class AccountServiceImplTest {
       verify(webAuthnChallengeRepositoryImpl).save(captor.capture());
       assertEquals(
           WebAuthnChallengePurposeEnum.REAUTHENTICATION, captor.getValue().getPurposeKbn());
+      assertEquals(
+          ReauthenticationOperationEnum.PASSKEY_DELETION, captor.getValue().getOperationKbn());
       assertEquals(new AccountNo(1L), captor.getValue().getAccountNo());
     }
   }
@@ -1900,7 +2050,7 @@ public class AccountServiceImplTest {
     @Order(1)
     @DisplayName("正常系：本人確認に成功した場合、未使用のコードをすべて削除してから新しいコードを発行すること")
     void regenerateRecoveryCodes_success() throws GalleryException {
-      stubAccountForReauth();
+      stubAccountForReauth(ReauthenticationOperationEnum.RECOVERY_CODE_REGENERATION);
 
       RecoveryCodeList actual =
           accountServiceImpl.regenerateRecoveryCodes(new AccountNo(1L), REAUTH_JSON);

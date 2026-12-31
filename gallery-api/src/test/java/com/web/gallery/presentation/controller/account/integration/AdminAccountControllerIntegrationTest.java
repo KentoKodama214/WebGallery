@@ -81,6 +81,16 @@ public class AdminAccountControllerIntegrationTest {
         accountPrincipal, null, accountPrincipal.getAuthorities());
   }
 
+  /**
+   * 操作者以外の有効な管理者がいない状態を作るため、指定したアカウントを管理者ロックする
+   *
+   * <p>操作者（アカウント番号1）のアクセストークンは有効なまま、DB上では管理者ロック済みの状態を表す
+   */
+  private void adminLock(long accountNo) {
+    jdbcTemplate.update(
+        "UPDATE common.account SET is_admin_locked = true WHERE account_no = ?", accountNo);
+  }
+
   @Nested
   @Order(1)
   @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -101,7 +111,7 @@ public class AdminAccountControllerIntegrationTest {
           .andExpect(status().isOk())
           .andExpect(content().contentType(MediaType.APPLICATION_JSON))
           .andExpect(jsonPath("$.isLast").value(true))
-          .andExpect(jsonPath("$.accountList.length()").value(3))
+          .andExpect(jsonPath("$.accountList.length()").value(4))
           .andExpect(jsonPath("$.accountList[0].accountId").value("aaaaaaaa"))
           .andExpect(jsonPath("$.accountList[0].accountName").value("AAAAAAAA"))
           .andExpect(jsonPath("$.accountList[0].authorityKbn").value("administrator"))
@@ -111,7 +121,9 @@ public class AdminAccountControllerIntegrationTest {
           .andExpect(jsonPath("$.accountList[1].isDeleted").value(false))
           .andExpect(jsonPath("$.accountList[1].loginFailureCount").value(10))
           .andExpect(jsonPath("$.accountList[2].accountId").value("cccccccc"))
-          .andExpect(jsonPath("$.accountList[2].isDeleted").value(true));
+          .andExpect(jsonPath("$.accountList[2].isDeleted").value(true))
+          .andExpect(jsonPath("$.accountList[3].accountId").value("dddddddd"))
+          .andExpect(jsonPath("$.accountList[3].authorityKbn").value("administrator"));
     }
 
     @Test
@@ -266,13 +278,13 @@ public class AdminAccountControllerIntegrationTest {
   class lockAccountTest {
     @Test
     @Order(1)
-    @DisplayName("正常系：アカウントを強制ロックできる")
+    @DisplayName("正常系：他の管理者が残る場合、別の管理者アカウントを強制ロックできる")
     void lockAccount_success() throws Exception {
       OffsetDateTime transactionNow =
           jdbcTemplate.queryForObject("SELECT NOW()", OffsetDateTime.class);
       mockMvc
           .perform(
-              put("/api/v1/admin/accounts/1/lock")
+              put("/api/v1/admin/accounts/4/lock")
                   .with(
                       SecurityMockMvcRequestPostProcessors.authentication(
                           createAdminAuthentication()))
@@ -285,7 +297,7 @@ public class AdminAccountControllerIntegrationTest {
 
       List<Account> actualData =
           jdbcTemplate.query(
-              "SELECT * FROM common.account WHERE account_no = 1",
+              "SELECT * FROM common.account WHERE account_no = 4",
               (rs, rowNum) ->
                   Account.builder()
                       .accountNo(rs.getLong("account_no"))
@@ -307,18 +319,18 @@ public class AdminAccountControllerIntegrationTest {
                       .build());
 
       assertEquals(1, actualData.size());
-      assertEquals(1L, actualData.getFirst().getAccountNo());
-      assertEquals(1L, actualData.getFirst().getCreatedBy());
+      assertEquals(4L, actualData.getFirst().getAccountNo());
+      assertEquals(4L, actualData.getFirst().getCreatedBy());
       assertEquals(
-          OffsetDateTime.of(2000, 1, 1, 0, 0, 0, 0, ZoneOffset.ofHours(0)),
+          OffsetDateTime.of(2000, 1, 4, 0, 0, 0, 0, ZoneOffset.ofHours(0)),
           actualData.getFirst().getCreatedAt());
       // updated_byは本操作では更新対象に含まれないため、フィクスチャの値がそのまま残る
-      assertEquals(1L, actualData.getFirst().getUpdatedBy());
+      assertEquals(4L, actualData.getFirst().getUpdatedBy());
       assertEquals(transactionNow, actualData.getFirst().getUpdatedAt());
       assertFalse(actualData.getFirst().getIsDeleted());
-      assertEquals("aaaaaaaa", actualData.getFirst().getAccountId());
-      assertEquals("AAAAAAAA", actualData.getFirst().getAccountName());
-      assertEquals(LocalDate.of(1991, 2, 14), actualData.getFirst().getBirthdate());
+      assertEquals("dddddddd", actualData.getFirst().getAccountId());
+      assertEquals("DDDDDDDD", actualData.getFirst().getAccountName());
+      assertEquals(LocalDate.of(1900, 1, 1), actualData.getFirst().getBirthdate());
       assertEquals(SexEnum.NONE, actualData.getFirst().getSexKbn());
       assertEquals("none", actualData.getFirst().getBirthplacePrefectureKbnCode());
       assertEquals("none", actualData.getFirst().getResidentPrefectureKbnCode());
@@ -379,6 +391,75 @@ public class AdminAccountControllerIntegrationTest {
           .andExpect(jsonPath("$.httpStatus").value(HttpStatus.BAD_REQUEST.value()))
           .andExpect(jsonPath("$.isSuccess").value(false))
           .andExpect(jsonPath("$.message").value(ErrorEnum.INVALID_INPUT.getErrorMessage()));
+    }
+
+    @Test
+    @Order(5)
+    @DisplayName("異常系：操作者本人をロックしようとした場合は400を返し、DBに副作用が発生しない")
+    void lockAccount_self() throws Exception {
+      mockMvc
+          .perform(
+              put("/api/v1/admin/accounts/1/lock")
+                  .with(
+                      SecurityMockMvcRequestPostProcessors.authentication(
+                          createAdminAuthentication()))
+                  .with(csrf()))
+          .andExpect(status().isBadRequest())
+          .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+          .andExpect(
+              jsonPath("$.message")
+                  .value(ErrorEnum.CANNOT_LOCK_OR_DEMOTE_OWN_ACCOUNT.getErrorMessage()));
+
+      Boolean actual =
+          jdbcTemplate.queryForObject(
+              "SELECT is_admin_locked FROM common.account WHERE account_no = 1", Boolean.class);
+      assertFalse(actual);
+    }
+
+    @Test
+    @Order(6)
+    @DisplayName("異常系：ロックすると有効な管理者が0人になる場合は400を返し、DBに副作用が発生しない")
+    void lockAccount_lastAdministrator() throws Exception {
+      adminLock(1L);
+
+      mockMvc
+          .perform(
+              put("/api/v1/admin/accounts/4/lock")
+                  .with(
+                      SecurityMockMvcRequestPostProcessors.authentication(
+                          createAdminAuthentication()))
+                  .with(csrf()))
+          .andExpect(status().isBadRequest())
+          .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+          .andExpect(
+              jsonPath("$.message")
+                  .value(ErrorEnum.CANNOT_REMOVE_LAST_ADMINISTRATOR.getErrorMessage()));
+
+      Boolean actual =
+          jdbcTemplate.queryForObject(
+              "SELECT is_admin_locked FROM common.account WHERE account_no = 4", Boolean.class);
+      assertFalse(actual);
+    }
+
+    @Test
+    @Order(7)
+    @DisplayName("正常系：有効な管理者でないアカウントは、操作者以外に有効な管理者がいなくてもロックできる")
+    void lockAccount_nonAdministrator_whenNoOtherAdministrator() throws Exception {
+      adminLock(4L);
+
+      mockMvc
+          .perform(
+              put("/api/v1/admin/accounts/3/lock")
+                  .with(
+                      SecurityMockMvcRequestPostProcessors.authentication(
+                          createAdminAuthentication()))
+                  .with(csrf()))
+          .andExpect(status().isOk());
+
+      Boolean actual =
+          jdbcTemplate.queryForObject(
+              "SELECT is_admin_locked FROM common.account WHERE account_no = 3", Boolean.class);
+      assertTrue(actual);
     }
   }
 
@@ -487,6 +568,82 @@ public class AdminAccountControllerIntegrationTest {
                   .contentType(MediaType.APPLICATION_JSON)
                   .content("{\"authorityKbn\": \"normal-user\"}"))
           .andExpect(status().isConflict());
+    }
+
+    @Test
+    @Order(5)
+    @DisplayName("正常系：他の管理者が残る場合、別の管理者アカウントを降格できる")
+    void updateAccountAuthority_demoteOtherAdministrator() throws Exception {
+      mockMvc
+          .perform(
+              put("/api/v1/admin/accounts/4/authority")
+                  .with(
+                      SecurityMockMvcRequestPostProcessors.authentication(
+                          createAdminAuthentication()))
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"authorityKbn\": \"normal-user\"}"))
+          .andExpect(status().isOk());
+
+      String actual =
+          jdbcTemplate.queryForObject(
+              "SELECT authority_kbn FROM common.account_authority WHERE account_no = 4",
+              String.class);
+      assertEquals("normal-user", actual);
+    }
+
+    @Test
+    @Order(6)
+    @DisplayName("異常系：操作者本人を降格しようとした場合は400を返し、DBに副作用が発生しない")
+    void updateAccountAuthority_selfDemotion() throws Exception {
+      mockMvc
+          .perform(
+              put("/api/v1/admin/accounts/1/authority")
+                  .with(
+                      SecurityMockMvcRequestPostProcessors.authentication(
+                          createAdminAuthentication()))
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"authorityKbn\": \"normal-user\"}"))
+          .andExpect(status().isBadRequest())
+          .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+          .andExpect(
+              jsonPath("$.message")
+                  .value(ErrorEnum.CANNOT_LOCK_OR_DEMOTE_OWN_ACCOUNT.getErrorMessage()));
+
+      String actual =
+          jdbcTemplate.queryForObject(
+              "SELECT authority_kbn FROM common.account_authority WHERE account_no = 1",
+              String.class);
+      assertEquals("administrator", actual);
+    }
+
+    @Test
+    @Order(7)
+    @DisplayName("異常系：降格すると有効な管理者が0人になる場合は400を返し、DBに副作用が発生しない")
+    void updateAccountAuthority_lastAdministrator() throws Exception {
+      adminLock(1L);
+
+      mockMvc
+          .perform(
+              put("/api/v1/admin/accounts/4/authority")
+                  .with(
+                      SecurityMockMvcRequestPostProcessors.authentication(
+                          createAdminAuthentication()))
+                  .with(csrf())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{\"authorityKbn\": \"special-user\"}"))
+          .andExpect(status().isBadRequest())
+          .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+          .andExpect(
+              jsonPath("$.message")
+                  .value(ErrorEnum.CANNOT_REMOVE_LAST_ADMINISTRATOR.getErrorMessage()));
+
+      String actual =
+          jdbcTemplate.queryForObject(
+              "SELECT authority_kbn FROM common.account_authority WHERE account_no = 4",
+              String.class);
+      assertEquals("administrator", actual);
     }
   }
 

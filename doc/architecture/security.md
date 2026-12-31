@@ -112,11 +112,19 @@ Spring SecurityによるJWT（JSON Web Token）認証を採用しています。
 パスキーによる署名（生体認証・PIN）を必須とする（トークン漏洩・共有端末・誤操作時の被害を限定するため）。
 
 1. `POST /api/v1/accounts/{id}/reauthentication-options` で本人確認用のチャレンジを発行する
-   （アカウントに紐づけ、`allowCredentials` を本人のパスキーに限定する）
+   （アカウントに紐づけ、`allowCredentials` を本人のパスキーに限定する）。リクエストボディの `operation` で対象操作
+   （`passkey_registration`・`passkey_deletion`・`account_deletion`・`recovery_code_regeneration`）を指定し、
+   チャレンジ（`webauthn_challenge.operation_kbn`）に保存する
 2. ブラウザが本人のパスキーで署名し、その認証レスポンスを各操作のリクエストボディ（`credential`）に添える
 3. サーバ（`AccountServiceImpl#verifyReauthentication`）は、署名したパスキーが当該アカウントのものであること、
-   チャレンジが当該アカウント向けの `reauthentication` 用で未使用・有効期限内であること、署名・origin・RP ID・
+   チャレンジが当該アカウント・**当該操作**向けの `reauthentication` 用で未使用・有効期限内であること、署名・origin・RP ID・
    ユーザー検証・署名カウンタを検証する。いずれかに失敗すると403（`E-C-0005`）
+
+チャレンジの消費と署名カウンタの更新は、重要操作と同じトランザクションで行う。本人確認の後で業務エラーになり
+ロールバックすると、チャレンジの消費も取り消され、同じ認証レスポンスを有効期限内に再び使えるようになる。そのため、
+業務上の前提条件（退会不可・パスキーの登録数上限・最後のパスキー・存在しないパスキー）は**本人確認より前に**検証し、
+本人確認の後には業務エラーで失敗させない。万一ロールバックされても、チャレンジは対象操作に紐づいているため、
+別の重要操作（例：退会のための署名をリカバリーコードの再発行）には流用できない。
 
 失敗回数は `ReauthenticationThrottle`（アカウント単位のインメモリカウンタ）で数え、上限
 （`auth.reauth.max-failures`、既定5）に達したアカウントは一定時間（`auth.reauth.lockout-minutes`、既定15分）
@@ -197,6 +205,20 @@ RP ID とoriginの整合性は全プロファイルで `WebAuthnConfigImpl` が�
 | Actuatorヘルスチェック（`GET /actuator/health`） | 公開 |
 | Actuatorメトリクス（`GET /actuator/metrics/**`） | 認証必須（ADMINロール。コネクション数等の内部情報を含むため） |
 | 管理者用写真一覧（`GET /api/v1/admin/photos`）・写真の公開状態変更（`PUT /api/v1/admin/photos/{accountNo}/{photoNo}/visibility`） | 認証必須（ADMINロール。`/api/v1/admin/**`の`hasRole("ADMIN")`と`@RequireAdminAuthority`の二重チェック） |
+| 管理者用アカウント一覧・ロック解除・強制ロック・権限変更（`/api/v1/admin/accounts/**`） | 認証必須（ADMINロール。二重チェックは同上）。強制ロック・降格には管理者の不在を防ぐ制限あり（詳細は下記） |
+
+### 管理者によるアカウントのロック・降格の制限
+
+パスキーのみの認証のため、有効な管理者が0人になると、ロック解除や権限付与をDBの直接操作以外で行えなくなる。
+そのため、強制ロック（`PUT /api/v1/admin/accounts/{accountNo}/lock`）と、管理者以外への権限変更（降格、
+`PUT /api/v1/admin/accounts/{accountNo}/authority`）では、次の操作を400で拒否する（判定は`AdministratorRetentionPolicy`）。
+
+- 操作者本人のロック・降格（`E-C-0013`）。管理画面でも、本人の行の「強制ロック」ボタンを無効にし、権限の「編集」ボタンを出さない
+- ロック・降格によって**有効な管理者**（管理者権限を持ち、削除・管理者ロック・ログイン失敗回数によるロックのいずれにも該当しない）が
+  0人になる操作（`E-C-0014`）
+
+有効な管理者の行（`account`・`account_authority`）を`SELECT ... FOR UPDATE`でロックしてから数えるため、複数の管理者が同時にお互いを
+ロック・降格しても、後続のトランザクションは先行のコミット結果を踏まえて判定され、管理者が0人になる操作はすり抜けない。
 
 ### 管理者による写真の非公開
 

@@ -9,6 +9,7 @@ import com.web.gallery.domain.enumeration.ErrorEnum;
 import com.web.gallery.domain.exception.GalleryException;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.infrastructure.security.RequireAdminAuthority;
+import com.web.gallery.infrastructure.security.SessionHelper;
 import com.web.gallery.infrastructure.web.ValidationErrorLogger;
 import com.web.gallery.presentation.converter.account.AccountConverter;
 import com.web.gallery.presentation.request.account.AccountListRequest;
@@ -43,6 +44,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminAccountController {
   private final AccountService accountService;
   private final AccountConverter accountConverter;
+  private final SessionHelper sessionHelper;
 
   /**
    * 管理者用アカウント一覧取得
@@ -100,17 +102,25 @@ public class AdminAccountController {
    *
    * @param accountNo アカウント番号
    * @return {@link AdminAccountLockResponse}
-   * @throws GalleryException 以下のいずれかに該当する場合 ・管理者権限がない場合 ・更新に失敗した場合
+   * @throws GalleryException 以下のいずれかに該当する場合 ・管理者権限がない場合 ・操作者本人をロックしようとした場合 ・有効な管理者が0人になる場合
+   *     ・更新に失敗した場合
    */
-  @Operation(summary = "アカウント強制ロック", description = "指定したアカウントを強制的にロックする")
+  @Operation(
+      summary = "アカウント強制ロック",
+      description = "指定したアカウントを強制的にロックする。操作者本人のロックと、有効な管理者が0人になるロックはできない")
   @ApiResponse(responseCode = "200", description = "ロック成功")
+  @ApiResponse(
+      responseCode = "400",
+      description = "操作者本人のロック、または有効な管理者が0人になるロック",
+      content = @Content)
   @ApiResponse(responseCode = "403", description = "管理者権限がない", content = @Content)
   @RequireAdminAuthority
   @PutMapping(ApiRoutes.API_ADMIN_ACCOUNT_LOCK)
   public ResponseEntity<AdminAccountLockResponse> lockAccount(@PathVariable Long accountNo)
       throws GalleryException {
 
-    accountService.lockAccount(new AccountNo(accountNo));
+    accountService.lockAccount(
+        new AccountNo(sessionHelper.getAccountNo()), new AccountNo(accountNo));
 
     return ResponseEntity.ok(AdminAccountLockResponse.of(MessageConst.LOCK_ACCOUNT));
   }
@@ -122,11 +132,17 @@ public class AdminAccountController {
    * @param request {@link AdminAccountAuthorityUpdateRequest}
    * @param result バリデーション結果
    * @return {@link AdminAccountAuthorityUpdateResponse}
-   * @throws GalleryException 以下のいずれかに該当する場合 ・管理者権限がない場合 ・リクエストパラメータが不正な場合 ・更新に失敗した場合
+   * @throws GalleryException 以下のいずれかに該当する場合 ・管理者権限がない場合 ・リクエストパラメータが不正な場合 ・操作者本人を降格しようとした場合
+   *     ・有効な管理者が0人になる場合 ・更新に失敗した場合
    */
-  @Operation(summary = "アカウント権限変更", description = "指定したアカウントの権限区分を変更する")
+  @Operation(
+      summary = "アカウント権限変更",
+      description = "指定したアカウントの権限区分を変更する。操作者本人の降格と、有効な管理者が0人になる降格はできない")
   @ApiResponse(responseCode = "200", description = "権限変更成功")
-  @ApiResponse(responseCode = "400", description = "リクエストパラメータ不正", content = @Content)
+  @ApiResponse(
+      responseCode = "400",
+      description = "リクエストパラメータ不正、操作者本人の降格、または有効な管理者が0人になる降格",
+      content = @Content)
   @ApiResponse(responseCode = "403", description = "管理者権限がない", content = @Content)
   @RequireAdminAuthority
   @PutMapping(ApiRoutes.API_ADMIN_ACCOUNT_AUTHORITY)
@@ -142,6 +158,7 @@ public class AdminAccountController {
     }
 
     accountService.updateAccountAuthority(
+        new AccountNo(sessionHelper.getAccountNo()),
         AccountModel.forAuthorityChange(accountNo, request.getAuthorityKbn()));
 
     return ResponseEntity.ok(

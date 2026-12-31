@@ -515,17 +515,34 @@ export async function getAccount(accountId: string): Promise<AccountDetail> {
 }
 
 /**
+ * 本人確認の対象となる重要操作
+ *
+ * 本人確認用のチャレンジは発行時の対象操作に紐づき、別の操作には使えない
+ */
+export type ReauthenticationOperation =
+  | "passkey_registration"
+  | "passkey_deletion"
+  | "account_deletion"
+  | "recovery_code_regeneration";
+
+/**
  * 重要操作（パスキーの登録・削除、退会、リカバリーコードの再発行）の前の本人確認に使う、
  * 認証オプション（チャレンジ等）を発行する
  *
- * 返ったチャレンジに本人のパスキーで署名した認証レスポンスを、各操作のリクエストに添える
+ * 返ったチャレンジに本人のパスキーで署名した認証レスポンスを、各操作のリクエストに添える。
+ * チャレンジは `operation` で指定した操作の本人確認にしか使えない
  */
 export async function getReauthenticationOptions(
-  accountId: string
+  accountId: string,
+  operation: ReauthenticationOperation
 ): Promise<PasskeyAuthenticationOptionsJSON> {
   const response = await fetchWithAuth(
     `/api/v1/accounts/${seg(accountId)}/reauthentication-options`,
-    { method: "POST" }
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ operation }),
+    }
   );
   if (!response.ok) {
     throw new ApiError(

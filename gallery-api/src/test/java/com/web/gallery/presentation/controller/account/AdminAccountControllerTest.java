@@ -10,6 +10,7 @@ import com.web.gallery.application.model.account.AccountPageModel;
 import com.web.gallery.application.service.account.AccountService;
 import com.web.gallery.domain.constant.MessageConst;
 import com.web.gallery.domain.enumeration.AuthorityEnum;
+import com.web.gallery.domain.enumeration.ErrorEnum;
 import com.web.gallery.domain.exception.UpdateFailureException;
 import com.web.gallery.domain.model.account.AccountId;
 import com.web.gallery.domain.model.account.AccountName;
@@ -17,6 +18,7 @@ import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.account.LastLoginDatetime;
 import com.web.gallery.domain.model.account.LoginFailureCount;
 import com.web.gallery.domain.model.common.IsDeleted;
+import com.web.gallery.infrastructure.security.SessionHelper;
 import com.web.gallery.presentation.controller.common.CommonControllerAdvice;
 import com.web.gallery.presentation.converter.account.AccountConverter;
 import java.nio.charset.StandardCharsets;
@@ -49,6 +51,8 @@ public class AdminAccountControllerTest {
   @InjectMocks private AdminAccountController adminAccountController;
 
   @Mock private AccountService accountService;
+
+  @Mock private SessionHelper sessionHelper;
 
   @Spy private AccountConverter accountConverter = new AccountConverter();
 
@@ -195,7 +199,8 @@ public class AdminAccountControllerTest {
     @Order(1)
     @DisplayName("正常系：アカウントを強制ロックできること")
     void lockAccount_success() throws Exception {
-      doNothing().when(accountService).lockAccount(new AccountNo(1L));
+      doReturn(5L).when(sessionHelper).getAccountNo();
+      doNothing().when(accountService).lockAccount(new AccountNo(5L), new AccountNo(1L));
 
       mockMvc
           .perform(put("/api/v1/admin/accounts/1/lock"))
@@ -204,16 +209,36 @@ public class AdminAccountControllerTest {
           .andExpect(jsonPath("$.isSuccess").value(true))
           .andExpect(jsonPath("$.message").value(MessageConst.LOCK_ACCOUNT));
 
-      verify(accountService, times(1)).lockAccount(new AccountNo(1L));
+      verify(accountService, times(1)).lockAccount(new AccountNo(5L), new AccountNo(1L));
     }
 
     @Test
     @Order(2)
     @DisplayName("異常系：UpdateFailureExceptionが発生した場合は409を返すこと")
     void lockAccount_updateFailure() throws Exception {
-      doThrow(UpdateFailureException.class).when(accountService).lockAccount(new AccountNo(999L));
+      doReturn(5L).when(sessionHelper).getAccountNo();
+      doThrow(UpdateFailureException.class)
+          .when(accountService)
+          .lockAccount(new AccountNo(5L), new AccountNo(999L));
 
       mockMvc.perform(put("/api/v1/admin/accounts/999/lock")).andExpect(status().isConflict());
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("異常系：操作者本人または最後の管理者のロックでBadRequestExceptionが発生した場合は400を返すこと")
+    void lockAccount_badRequest() throws Exception {
+      doReturn(1L).when(sessionHelper).getAccountNo();
+      doThrow(ErrorEnum.CANNOT_LOCK_OR_DEMOTE_OWN_ACCOUNT.toException())
+          .when(accountService)
+          .lockAccount(new AccountNo(1L), new AccountNo(1L));
+
+      mockMvc
+          .perform(put("/api/v1/admin/accounts/1/lock"))
+          .andExpect(status().isBadRequest())
+          .andExpect(
+              jsonPath("$.message")
+                  .value(ErrorEnum.CANNOT_LOCK_OR_DEMOTE_OWN_ACCOUNT.getErrorMessage()));
     }
   }
 
@@ -225,7 +250,8 @@ public class AdminAccountControllerTest {
     @Order(1)
     @DisplayName("正常系：アカウントの権限を変更できること")
     void updateAccountAuthority_success() throws Exception {
-      doNothing().when(accountService).updateAccountAuthority(any());
+      doReturn(5L).when(sessionHelper).getAccountNo();
+      doNothing().when(accountService).updateAccountAuthority(any(), any());
 
       mockMvc
           .perform(
@@ -237,7 +263,7 @@ public class AdminAccountControllerTest {
           .andExpect(jsonPath("$.isSuccess").value(true))
           .andExpect(jsonPath("$.message").value(MessageConst.UPDATE_ACCOUNT_AUTHORITY));
 
-      verify(accountService, times(1)).updateAccountAuthority(any());
+      verify(accountService, times(1)).updateAccountAuthority(eq(new AccountNo(5L)), any());
     }
 
     @Test
@@ -251,14 +277,17 @@ public class AdminAccountControllerTest {
                   .content(readJsonFile("authority_update_badrequest_missing_authoritykbn.json")))
           .andExpect(status().isBadRequest());
 
-      verify(accountService, times(0)).updateAccountAuthority(any());
+      verify(accountService, times(0)).updateAccountAuthority(any(), any());
     }
 
     @Test
     @Order(3)
     @DisplayName("異常系：UpdateFailureExceptionが発生した場合は409を返すこと")
     void updateAccountAuthority_updateFailure() throws Exception {
-      doThrow(UpdateFailureException.class).when(accountService).updateAccountAuthority(any());
+      doReturn(5L).when(sessionHelper).getAccountNo();
+      doThrow(UpdateFailureException.class)
+          .when(accountService)
+          .updateAccountAuthority(any(), any());
 
       mockMvc
           .perform(
