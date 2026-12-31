@@ -934,6 +934,10 @@ public class AccountServiceImplTest {
           AccountModel.builder().accountNo(new AccountNo(accountNo)).build();
       doReturn(storedAccount).when(accountRepositoryImpl).getByAccountNo(new AccountNo(accountNo));
       stubReauthSuccess(ReauthenticationOperationEnum.ACCOUNT_DELETION);
+      // 退会者以外にも有効な管理者がいる（退会しても管理者は0人にならない）
+      doReturn(new ActiveAdministratorAccountNos(List.of(new AccountNo(5L))))
+          .when(accountRepositoryImpl)
+          .lockActiveAdministrators(any());
 
       doAnswer(
               invocation -> {
@@ -991,6 +995,10 @@ public class AccountServiceImplTest {
     void deleteAccount_reauthentication_failed() {
       AccountModel storedAccount = AccountModel.builder().accountNo(new AccountNo(1L)).build();
       doReturn(storedAccount).when(accountRepositoryImpl).getByAccountNo(new AccountNo(1L));
+      // 退会者以外にも有効な管理者がいる（退会しても管理者は0人にならない）
+      doReturn(new ActiveAdministratorAccountNos(List.of(new AccountNo(5L))))
+          .when(accountRepositoryImpl)
+          .lockActiveAdministrators(any());
       stubReauthLookup(
           new AccountNo(1L), new AccountNo(1L), ReauthenticationOperationEnum.ACCOUNT_DELETION);
       doThrow(new PasskeyVerificationException("invalid signature"))
@@ -1018,6 +1026,10 @@ public class AccountServiceImplTest {
     void deleteAccount_passkey_of_other_account() {
       AccountModel storedAccount = AccountModel.builder().accountNo(new AccountNo(1L)).build();
       doReturn(storedAccount).when(accountRepositoryImpl).getByAccountNo(new AccountNo(1L));
+      // 退会者以外にも有効な管理者がいる（退会しても管理者は0人にならない）
+      doReturn(new ActiveAdministratorAccountNos(List.of(new AccountNo(5L))))
+          .when(accountRepositoryImpl)
+          .lockActiveAdministrators(any());
       doReturn(
               PasskeyAssertionModel.builder()
                   .credentialId(new CredentialId("credential-other"))
@@ -1075,6 +1087,35 @@ public class AccountServiceImplTest {
       // （本人確認の後で拒否してロールバックすると、同じ認証レスポンスを再び使えてしまうため）
       verify(webAuthnChallengeRepositoryImpl, never()).consumeForReauthentication(any());
       verify(reauthenticationThrottle, never()).recordFailure(1L);
+    }
+
+    @Test
+    @Order(5)
+    @DisplayName("異常系：退会すると有効な管理者が0人になる場合はBadRequestExceptionをthrowし、本人確認も削除も行わないこと")
+    void deleteAccount_lastAdministrator() {
+      doReturn(false)
+          .when(inquiryReplyMstRepositoryImpl)
+          .existsReplyToOthersInquiry(new AccountNo(1L));
+      doReturn(10).when(loginConfig).getFailCount();
+      // 退会者が唯一の有効な管理者
+      doReturn(new ActiveAdministratorAccountNos(List.of(new AccountNo(1L))))
+          .when(accountRepositoryImpl)
+          .lockActiveAdministrators(new LoginFailureCount(10));
+
+      BadRequestException exception =
+          assertThrows(
+              BadRequestException.class,
+              () ->
+                  accountServiceImpl.deleteAccount(
+                      new AccountNo(1L), new AccountId("aaaaaaaa"), REAUTH_JSON));
+      assertEquals(
+          ErrorEnum.CANNOT_REMOVE_LAST_ADMINISTRATOR.getErrorCode(), exception.getErrorCode());
+
+      verify(accountAggregateRepositoryImpl, never()).delete(any(Account.class));
+      verify(fileRepository, never()).deleteByPrefix(any(ImageFilePath.class));
+      verify(applicationEventPublisher, never()).publishEvent(any());
+      // 業務上の前提条件のため本人確認より前に判定し、本人確認用のチャレンジを消費しない
+      verify(webAuthnChallengeRepositoryImpl, never()).consumeForReauthentication(any());
     }
   }
 
@@ -1235,6 +1276,9 @@ public class AccountServiceImplTest {
     void reauth_blocked_when_throttled() {
       AccountModel storedAccount = AccountModel.builder().accountNo(new AccountNo(1L)).build();
       doReturn(storedAccount).when(accountRepositoryImpl).getByAccountNo(new AccountNo(1L));
+      doReturn(new ActiveAdministratorAccountNos(List.of(new AccountNo(5L))))
+          .when(accountRepositoryImpl)
+          .lockActiveAdministrators(any());
       doReturn(true).when(reauthenticationThrottle).isLockedOut(1L);
 
       assertThrows(

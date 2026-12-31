@@ -239,11 +239,16 @@ public class AccountController {
    * @param result AccountDeleteRequestのバインディング結果
    * @return {@link ResponseEntity}
    * @throws GalleryException 以下のいずれかに該当する場合 ・認証ユーザーと異なるアカウントIDの場合 ・リクエストパラメータが不正の場合
-   *     ・パスキーによる本人確認に失敗した場合
+   *     ・パスキーによる本人確認に失敗した場合 ・有効な管理者が0人になる場合
    */
-  @Operation(summary = "アカウント削除", description = "パスキーによる再認証のうえ、アカウントと関連データをすべて物理削除する")
+  @Operation(
+      summary = "アカウント削除",
+      description = "パスキーによる再認証のうえ、アカウントと関連データをすべて物理削除する。有効な管理者が0人になる退会（最後の管理者の退会）はできない")
   @ApiResponse(responseCode = "200", description = "削除成功")
-  @ApiResponse(responseCode = "400", description = "リクエストパラメータ不正", content = @Content)
+  @ApiResponse(
+      responseCode = "400",
+      description = "リクエストパラメータ不正、管理者返信が残っている、または有効な管理者が0人になる退会",
+      content = @Content)
   @ApiResponse(
       responseCode = "403",
       description = "認証ユーザーと異なるアカウントIDを指定、またはパスキーによる本人確認の失敗",

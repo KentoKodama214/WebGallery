@@ -219,7 +219,7 @@ public enum ErrorEnum {
    *
    * <p>エラーメッセージ：{@value MessageConst#ERR_CANNOT_REMOVE_LAST_ADMINISTRATOR}
    *
-   * <p>ロック・降格によって有効な管理者が0人になると、ロック解除や権限付与ができなくなり、 DBを直接操作しない限り復旧できなくなるため禁止する
+   * <p>ロック・降格・退会によって有効な管理者が0人になると、ロック解除や権限付与ができなくなり、 DBを直接操作しない限り復旧できなくなるため禁止する
    */
   CANNOT_REMOVE_LAST_ADMINISTRATOR("E-C-0014", MessageConst.ERR_CANNOT_REMOVE_LAST_ADMINISTRATOR) {
     @Override

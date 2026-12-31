@@ -402,6 +402,18 @@ public class AccountServiceImpl implements UserDetailsService, AccountService {
     if (administratorRetentionPolicy.isSelfOperation(operatorAccountNo, targetAccountNo)) {
       throw ErrorEnum.CANNOT_LOCK_OR_DEMOTE_OWN_ACCOUNT.toException();
     }
+    verifyActiveAdministratorRemains(targetAccountNo);
+  }
+
+  /**
+   * 対象アカウントが有効な管理者から外れても（ロック・降格・退会）、有効な管理者が1人以上残ることを確認する
+   *
+   * <p>有効な管理者の行をロックしてから数えるため、ロック・降格・退会が同時に行われても、 後続のトランザクションは先行のコミット結果を踏まえて判定され、管理者が0人になる操作はすり抜けない
+   *
+   * @param targetAccountNo 操作対象のアカウント番号
+   * @throws GalleryException 有効な管理者が0人になる場合
+   */
+  private void verifyActiveAdministratorRemains(AccountNo targetAccountNo) throws GalleryException {
     ActiveAdministratorAccountNos activeAdministrators =
         accountRepository.lockActiveAdministrators(
             new LoginFailureCount(loginConfig.getFailCount()));
@@ -423,10 +435,13 @@ public class AccountServiceImpl implements UserDetailsService, AccountService {
    * <p>ブロックされたアカウントを退会させるには、返信を別の管理者へ引き継ぐ運用作業が必要になる （手順は{@code
    * doc/architecture/security.md}「管理者返信を持つアカウントの退会」を参照）
    *
+   * <p>退会によって有効な管理者が0人になる場合（最後の管理者の退会）も削除しない。パスキーのみの認証のため、
+   * 管理者が不在になるとロック解除や権限付与をDBの直接操作以外で行えなくなる（ロック・降格と同じ制限）
+   *
    * @param accountNo アカウント番号
    * @param accountId アカウントID
    * @param reauthenticationResponseJson 本人確認用の認証レスポンス
-   * @throws GalleryException 本人確認に失敗した場合、または管理者として投稿した返信が残っている場合
+   * @throws GalleryException 本人確認に失敗した場合、管理者として投稿した返信が残っている場合、または有効な管理者が0人になる場合
    */
   @Override
   @Transactional(rollbackFor = GalleryException.class)
@@ -438,6 +453,8 @@ public class AccountServiceImpl implements UserDetailsService, AccountService {
     if (inquiryReplyMstRepository.existsReplyToOthersInquiry(accountNo)) {
       throw ErrorEnum.CANNOT_DELETE_ACCOUNT_WITH_ADMIN_REPLY.toException();
     }
+    // 有効な管理者の行をロックしてから数えるため、他の管理者によるロック・降格と同時に退会しても管理者は0人にならない
+    verifyActiveAdministratorRemains(accountNo);
 
     verifyReauthentication(
         accountNo,
