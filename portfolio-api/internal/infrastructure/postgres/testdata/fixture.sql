@@ -8,9 +8,9 @@
 -- account_no=900003（goitmapper1）：地図型の撮影場所の検証用
 --   ポートフォリオ1：公開中の地図型（写真1（撮影場所1・公開）→写真2（撮影場所1・非公開）→写真3（撮影場所2・公開）→写真4（撮影場所なし）の順）
 --   ポートフォリオ2：下書きの地図型（写真5（撮影場所2・公開））
-insert into common.account values(900001, 900001, '2026-01-01 09:00:00 Asia/Tokyo', 900001, '2026-01-01 09:00:00 Asia/Tokyo', false, 'goitowner1', 'Go Owner', '$2a$10$password1', '1900-01-01', 'none', 'none', 'none', '', '2026-01-01 09:00:00 Asia/Tokyo', 0, false);
-insert into common.account values(900003, 900003, '2026-01-01 09:00:00 Asia/Tokyo', 900003, '2026-01-01 09:00:00 Asia/Tokyo', false, 'goitmapper1', 'Go Mapper', '$2a$10$password3', '1900-01-01', 'none', 'none', 'none', '', '2026-01-01 09:00:00 Asia/Tokyo', 0, false);
-insert into common.account values(900002, 900002, '2026-01-01 09:00:00 Asia/Tokyo', 900002, '2026-01-01 09:00:00 Asia/Tokyo', false, 'goitother1', 'Go Other', '$2a$10$password2', '1900-01-01', 'none', 'none', 'none', '', '2026-01-01 09:00:00 Asia/Tokyo', 0, false);
+insert into common.account values(900001, 900001, '2026-01-01 09:00:00 Asia/Tokyo', 900001, '2026-01-01 09:00:00 Asia/Tokyo', false, 'goitowner1', 'Go Owner', '1900-01-01', 'none', 'none', 'none', '', '2026-01-01 09:00:00 Asia/Tokyo', 0, false);
+insert into common.account values(900003, 900003, '2026-01-01 09:00:00 Asia/Tokyo', 900003, '2026-01-01 09:00:00 Asia/Tokyo', false, 'goitmapper1', 'Go Mapper', '1900-01-01', 'none', 'none', 'none', '', '2026-01-01 09:00:00 Asia/Tokyo', 0, false);
+insert into common.account values(900002, 900002, '2026-01-01 09:00:00 Asia/Tokyo', 900002, '2026-01-01 09:00:00 Asia/Tokyo', false, 'goitother1', 'Go Other', '1900-01-01', 'none', 'none', 'none', '', '2026-01-01 09:00:00 Asia/Tokyo', 0, false);
 
 insert into photo.photo_mst (account_no, photo_no, created_by, created_at, updated_by, updated_at, is_deleted, photo_at, location_no, image_file_path, image_file_name, photo_japanese_title, photo_english_title, caption, direction_kbn, focal_length, f_value, shutter_speed, iso, is_location_public, is_hidden_by_admin) values
   (900001, 1, 900001, now(), 900001, now(), false, '2024-05-01 01:30:00+00', 0, '900001/1-aaa.jpg', 'a.jpg', '金閣寺', 'Kinkakuji', '朝の金閣寺', 'horizontal', 24, 8.0, 1, 100, false, false),
