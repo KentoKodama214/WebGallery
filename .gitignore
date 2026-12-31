@@ -32,3 +32,6 @@ doc/database/photo/
 scripts/perf/*.jtl
 scripts/perf/report/
 jmeter.log
+
+# 移行スクリプト（scripts/migrate-to-passkey-only.sh）が出力する平文のリカバリーコード
+recovery-codes-*.csv

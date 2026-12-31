@@ -15,6 +15,9 @@ WebGalleryは、Spring Bootで構築されたフォトギャラリーWebアプ�
 just db-up
 just db-down
 
+# 既存のローカルDBを、データを残したままパスキーのみのログインへ移行（詳細はdoc/database/README.mdの「既存環境の移行」）
+just db-migrate-passkey-only
+
 # backendのビルド
 just gallery-api-build
 

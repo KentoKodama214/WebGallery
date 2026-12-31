@@ -138,6 +138,12 @@ just db-up
 
 開発用データベース（`web_gallery`、ポート5432）とテスト用データベース（`web_gallery_test`、ポート5433）、および画像ストレージの MinIO（S3 互換、API ポート9000／コンソール http://localhost:9001 、認証情報 `minioadmin` / `minioadmin`）が起動します。データベースの初期化は `db/` 配下のSQLスクリプトにより、MinIO のバケット（アプリ用の `web-gallery-local` と、`FileRepositoryImplIntegrationTest` が実接続する `test-bucket`）作成は `minio-setup` コンテナにより自動的に行われます。
 
+パスワードによるログインを廃止する前（PR #483 より前）に作成したデータベースのボリュームを使い続けている場合は、データを残したままスキーマを最新にするため、次を一度実行してください（`common.account.password` の削除と、既存アカウントへのリカバリーコードの発行を行います。詳細は [データベース定義書](doc/database/README.md) の「既存環境の移行」を参照）。
+
+```bash
+just db-migrate-passkey-only
+```
+
 ### 2. 環境変数の設定
 
 ```bash

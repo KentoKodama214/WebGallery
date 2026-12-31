@@ -100,3 +100,31 @@ docker compose --profile docs run --rm schemaspy
 24. `photo/portfolio_view_log.sql` - ポートフォリオ閲覧ログテーブル
 25. `photo/frame_template_mst.sql` - 額縁テンプレートマスタテーブル
 26. `photo/portfolio_reader.sql` - portfolio-api 用の読み取り専用ロール `portfolio_reader`（表示に必要なテーブル・列の SELECT のみを付与）と、地図型で表示する撮影場所のビュー `photo.portfolio_photo_location`（位置情報を公開している、公開中の地図型のポートフォリオに設定された写真の緯度・経度・表示名だけを返す）
+
+## 既存環境の移行
+
+`db/init` の初期化スクリプトは各テーブルを DROP してから作り直すため、データを残したまま既存環境のスキーマを更新する用途には使えない。
+データを残す必要がある環境（ステージング・本番、ローカルの永続ボリューム）でスキーマを変更するリリースを適用する場合は、`db/migration/` の移行 SQL を使う。
+
+| 移行 SQL | 対象のリリース | 内容 |
+|----------|----------------|------|
+| `migration/20261231_passkey_only_login.sql` | パスキーのみのログインへの移行（PR #483） | 型 `common.login_method_enum`・`common.webauthn_challenge_purpose_enum`、列 `common.login_history.login_method_kbn`、テーブル `common.passkey_user_handle`・`common.passkey_credential`・`common.webauthn_challenge`・`common.recovery_code` を追加し、`common.account.password` を削除する |
+
+### パスキーのみのログインへの移行
+
+`common.account.password` が残ったままでは、`NOT NULL` 制約によりアカウントの新規登録が失敗する。また、既存のアカウントはパスキーもリカバリーコードも持たないため、そのままではログインも復旧もできない。
+新しいバージョンの gallery-api をデプロイする前に、次のスクリプトで移行する。
+
+```bash
+# ローカル（docker compose の DB コンテナ内の psql で実行する）
+just db-migrate-passkey-only
+
+# ステージング・本番（ホストの psql で接続する。接続先は libpq の環境変数で指定する）
+PGHOST=... PGPORT=5432 PGDATABASE=web_gallery PGUSER=... PGPASSWORD=... ./scripts/migrate-to-passkey-only.sh
+```
+
+- スキーマの移行は1つのトランザクションで行い、何度実行してもよい（適用済みの変更は飛ばす）
+- 削除されておらず、パスキーもリカバリーコードも持たないアカウントごとに、リカバリーコードを10個発行する。DB にはハッシュだけを保存し、平文は出力ファイル（既定 `./recovery-codes-YYYYmmddHHMMSS.csv`、パーミッション 600）にだけ書く
+- 運用者は、出力ファイルのコードを各利用者へ安全な経路で渡し、渡し終えたらファイルを削除する。利用者は復旧画面（`/recovery`）でアカウントIDとコードを入力し、手元の端末にパスキーを登録してログインする
+- 一度コードを発行したアカウントには、再実行しても発行しない。出力ファイルを紛失した場合は、そのアカウントの `common.recovery_code` の行を削除してから再実行する
+- 既存のログイン履歴の `login_method_kbn` は既定値の `passkey` になる（移行前の履歴は実際にはパスワードによるログイン）

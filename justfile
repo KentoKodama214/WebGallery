@@ -11,6 +11,11 @@ db-down:
 seed-local:
     ./scripts/seed-local-data.sh
 
+# 既存のローカルDBを、データを残したままパスキーのみのログインへ移行する（password列の削除と、既存アカウントへのリカバリーコードの発行）
+# 発行したリカバリーコードの平文は ./recovery-codes-*.csv に出力する（詳細は doc/database/README.md の「既存環境の移行」）
+db-migrate-passkey-only:
+    ./scripts/migrate-to-passkey-only.sh --container web-gallery-db
+
 # フロントエンドの初期セットアップ（mise + corepack + pnpm install）
 front-setup:
     mise install
