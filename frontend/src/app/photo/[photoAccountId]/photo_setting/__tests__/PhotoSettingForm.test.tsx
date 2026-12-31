@@ -630,7 +630,7 @@ describe("PhotoSettingForm", () => {
     expect(screen.queryByTestId("image-preview-item-0")).not.toBeInTheDocument();
   });
 
-  it("位置情報公開の設定欄に、画像ファイル自体のEXIF位置情報は除去されない旨の注記を表示すること", async () => {
+  it("位置情報公開の設定欄に、画像ファイル自体のEXIF位置情報はアップロード時に取り除く旨の注記を表示すること", async () => {
     render(<PhotoSettingForm photoAccountId="user1" />);
 
     await waitFor(() => {
@@ -639,7 +639,7 @@ describe("PhotoSettingForm", () => {
 
     const notice = screen.getByTestId("exif-location-notice");
     expect(notice).toHaveTextContent("画像ファイル自体に埋め込まれた位置情報");
-    expect(notice).toHaveTextContent("除去されません");
+    expect(notice).toHaveTextContent("アップロード時に取り除きます");
     // チェックボックスから説明として関連付けられていること
     const checkbox = screen.getByTestId("location-public-checkbox");
     expect(checkbox).toHaveAttribute("aria-describedby", "location-public-help");

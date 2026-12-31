@@ -8,6 +8,7 @@ import com.web.gallery.application.aggregate.Photo;
 import com.web.gallery.application.aggregate.Portfolio;
 import com.web.gallery.application.config.PhotoConfig;
 import com.web.gallery.application.helper.GeoIpResolver;
+import com.web.gallery.application.helper.ImageLocationMetadataRemover;
 import com.web.gallery.application.model.account.AccountModel;
 import com.web.gallery.application.model.photo.AdminPhotoGetModel;
 import com.web.gallery.application.model.photo.AdminPhotoListGetModel;
@@ -166,6 +167,8 @@ public class PhotoServiceImplTest {
 
   @Mock private FileRepositoryImpl fileRepositoryImpl;
 
+  @Mock private ImageLocationMetadataRemover imageLocationMetadataRemover;
+
   @Mock private PhotoListFilterLogRepositoryImpl photoListFilterLogRepositoryImpl;
 
   @Mock private PhotoViewLogRepositoryImpl photoViewLogRepositoryImpl;
@@ -201,6 +204,11 @@ public class PhotoServiceImplTest {
         .when(fileRepositoryImpl)
         .getPresignedUrl(any(ImageFilePath.class));
     lenient().when(geoIpResolver.resolve(any(IpAddress.class))).thenReturn(IpGeoLocation.empty());
+    // 位置情報の除去は既定で入力をそのまま返す（除去したファイルを保存することは個別のテストで検証する）
+    lenient()
+        .doAnswer(invocation -> invocation.getArgument(0))
+        .when(imageLocationMetadataRemover)
+        .remove(any(ImageFile.class));
     lenient()
         .when(
             locationInputPolicy.isValid(
@@ -1629,6 +1637,13 @@ public class PhotoServiceImplTest {
       // 新規登録1枚目
       PhotoDetailModel photoDetailModel1 = createNewPhotoWithTag();
       photoDetailModelList.add(photoDetailModel1);
+      // 位置情報を取り除いた画像ファイルが保存されること
+      ImageFile sanitizedImageFile =
+          new ImageFile(
+              new MockMultipartFile("file", "sanitized.jpg", "image/jpeg", new byte[] {1}));
+      doReturn(sanitizedImageFile)
+          .when(imageLocationMetadataRemover)
+          .remove(photoDetailModel1.getImageFile());
 
       // 更新1枚目
       PhotoDetailModel photoDetailModel2 = createUpdatePhoto();
@@ -1645,7 +1660,8 @@ public class PhotoServiceImplTest {
 
       FileModel fileModelCapture = fileModelCaptor.getValue();
       assertOpaqueObjectKey(fileModelCapture.getFilePath(), 1L, 5L, "jpg");
-      assertEquals(photoDetailModel1.getImageFile(), fileModelCapture.getImageFile());
+      assertEquals(sanitizedImageFile, fileModelCapture.getImageFile());
+      verify(imageLocationMetadataRemover, times(1)).remove(photoDetailModel1.getImageFile());
 
       Photo registeredPhoto = photoRegistCaptor.getValue();
       assertEquals(new PhotoNo(5L), registeredPhoto.getPhotoNo());
