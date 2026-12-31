@@ -31,9 +31,17 @@ public interface RecoveryCodeMapper {
   public Integer count(RecoveryCodeCondition condition);
 
   /**
+   * アカウント番号・コードハッシュに一致するリカバリーコードのNoを取得する（削除はしない）
+   *
+   * @param condition {@link RecoveryCodeCondition}
+   * @return リカバリーコードNo、一致しない場合はnull
+   */
+  public Long selectRecoveryCodeNo(RecoveryCodeCondition condition);
+
+  /**
    * 抽出条件に該当するリカバリーコードを削除する
    *
-   * <p>アカウント番号・コードハッシュを指定すると照合と削除を1文で行うため、同じコードを並行して2回消費することはできない
+   * <p>アカウント番号とコードハッシュまたはリカバリーコードNoを指定すると、照合と削除を1文で行うため、 同じコードを並行して2回消費することはできない
    *
    * @param condition {@link RecoveryCodeCondition}
    * @return 削除件数

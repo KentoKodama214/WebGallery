@@ -22,7 +22,8 @@ const DEFAULT_PASSKEY_NAME = "復旧したパスキー";
  * リカバリーコードによる復旧フォームコンポーネント
  *
  * アカウントIDとリカバリーコードで本人確認し、この端末に新しいパスキーを作成・登録してログインする。
- * 入力したリカバリーコードは本人確認の時点で使用済みになる（パスキーの作成をキャンセルした場合も戻らない）
+ * 入力したリカバリーコードは、新しいパスキーの登録（復旧）が完了した時点で使用済みになる
+ * （パスキーの作成をキャンセルした場合や通信に失敗した場合は使用済みにならず、同じコードでやり直せる）
  */
 export function RecoveryForm() {
   const router = useRouter();
@@ -73,15 +74,14 @@ export function RecoveryForm() {
     setIsSubmitting(true);
     try {
       const options = await getRecoveryOptions(accountId.trim(), recoveryCode);
-      // リカバリーコードはこの時点で使用済みになる。以降で失敗した場合は別のコードでやり直す
-      setRecoveryCode("");
+      // リカバリーコードは復旧の完了時に使用済みになる。以降で失敗した場合も同じコードでやり直せるよう、入力は残す
       const credential = await createPasskeyCredential(options);
       const loggedInUser = await loginWithRecoveryCode(credential, passkeyName.trim());
       router.push(`/${loggedInUser.accountId}/account_setting`);
     } catch (err) {
       if (err instanceof PasskeyCancelledError) {
         setSubmitError(
-          "パスキーの作成がキャンセルされました。入力したリカバリーコードは使用済みのため、別のコードでやり直してください"
+          "パスキーの作成がキャンセルされました。リカバリーコードは使用済みになっていないため、もう一度お試しください"
         );
       } else {
         setSubmitError(err instanceof Error ? err.message : "復旧に失敗しました");
@@ -114,7 +114,7 @@ export function RecoveryForm() {
 
             <p className="text-[#444] text-xs mb-4">
               パスキーをすべて失った場合に、アカウント登録時（または再発行時）に保管したリカバリーコードを使って、この端末に新しいパスキーを登録します。
-              入力したリカバリーコードは使用済みになります。
+              入力したリカバリーコードは、新しいパスキーの登録が完了した時点で使用済みになります。
             </p>
 
             <label htmlFor="recovery-account-id" className="block text-[#444] text-sm mb-1">アカウントID</label>

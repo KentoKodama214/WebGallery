@@ -701,6 +701,32 @@ public class PasskeyControllerIntegrationTest {
                       Map.of("accountId", accountId, "recoveryCode", recoveryCode))));
     }
 
+    /**
+     * リカバリーコードで復旧オプションを発行し、新しい擬似認証器でパスキーを作成して復旧を完了させる
+     *
+     * @param recoveryCode リカバリーコード
+     * @return 復旧（ログイン）APIの実行結果
+     */
+    private ResultActions recoverWithNewDevice(String recoveryCode) throws Exception {
+      JsonNode options =
+          JSON.readTree(
+              recoveryOptions(ACCOUNT_A, recoveryCode)
+                  .andExpect(status().isOk())
+                  .andReturn()
+                  .getResponse()
+                  .getContentAsString());
+      return recoveryLogin(createCredential(new PasskeyTestAuthenticator(), options));
+    }
+
+    private ResultActions recoveryLogin(String credential) throws Exception {
+      return mockMvc.perform(
+          post("/api/v1/auth/recovery/login")
+              .contentType(MediaType.APPLICATION_JSON)
+              .content(
+                  JSON.writeValueAsString(
+                      Map.of("credential", credential, "passkeyName", "新しい端末"))));
+    }
+
     @Test
     @Order(1)
     @DisplayName("正常系：パスキーを失っても、リカバリーコードで新しい端末のパスキーを登録してログインでき、以後はそのパスキーでログインできる")
@@ -747,7 +773,8 @@ public class PasskeyControllerIntegrationTest {
     @Order(2)
     @DisplayName("異常系：使用済みのリカバリーコード・誤ったコード・存在しないアカウントは、理由を区別せず401になる")
     void recovery_invalidCode() throws Exception {
-      recoveryOptions(ACCOUNT_A, recoveryCodes.get(0).asString()).andExpect(status().isOk());
+      // 復旧を完了させてコードを使用済みにする
+      recoverWithNewDevice(recoveryCodes.get(0).asString()).andExpect(status().isOk());
 
       recoveryOptions(ACCOUNT_A, recoveryCodes.get(0).asString())
           .andExpect(status().isUnauthorized())
@@ -772,6 +799,55 @@ public class PasskeyControllerIntegrationTest {
           10,
           count(
               "SELECT COUNT(*) FROM common.recovery_code WHERE account_no = ?",
+              accountNo(ACCOUNT_A)));
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("正常系：オプションを発行しただけ（パスキー作成のキャンセル・通信断など）ではコードを消費せず、同じコードでやり直せる")
+    void recovery_optionsDoNotConsumeCode() throws Exception {
+      String code = recoveryCodes.get(0).asString();
+      recoveryOptions(ACCOUNT_A, code).andExpect(status().isOk());
+      assertEquals(
+          10,
+          count(
+              "SELECT COUNT(*) FROM common.recovery_code WHERE account_no = ?",
+              accountNo(ACCOUNT_A)));
+
+      // 1回目はパスキーを作成せずに放棄し、同じコードでやり直して復旧できる
+      recoverWithNewDevice(code).andExpect(status().isOk());
+      assertEquals(
+          9,
+          count(
+              "SELECT COUNT(*) FROM common.recovery_code WHERE account_no = ?",
+              accountNo(ACCOUNT_A)));
+    }
+
+    @Test
+    @Order(5)
+    @DisplayName("異常系：同じコードで発行した2つのチャレンジのうち、2つ目での復旧はコードが使用済みのため401になりパスキーを登録しない")
+    void recovery_sameCodeTwice() throws Exception {
+      String code = recoveryCodes.get(0).asString();
+      JsonNode first =
+          JSON.readTree(
+              recoveryOptions(ACCOUNT_A, code).andReturn().getResponse().getContentAsString());
+      JsonNode second =
+          JSON.readTree(
+              recoveryOptions(ACCOUNT_A, code).andReturn().getResponse().getContentAsString());
+
+      recoveryLogin(createCredential(new PasskeyTestAuthenticator(), first))
+          .andExpect(status().isOk());
+      Integer passkeyCount =
+          count(
+              "SELECT COUNT(*) FROM common.passkey_credential WHERE account_no = ?",
+              accountNo(ACCOUNT_A));
+
+      recoveryLogin(createCredential(new PasskeyTestAuthenticator(), second))
+          .andExpect(status().isUnauthorized());
+      assertEquals(
+          passkeyCount,
+          count(
+              "SELECT COUNT(*) FROM common.passkey_credential WHERE account_no = ?",
               accountNo(ACCOUNT_A)));
     }
   }

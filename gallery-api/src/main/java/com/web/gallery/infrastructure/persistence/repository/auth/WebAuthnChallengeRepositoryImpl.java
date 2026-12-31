@@ -8,6 +8,7 @@ import com.web.gallery.domain.enumeration.WebAuthnChallengePurposeEnum;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.auth.PasskeyChallenge;
 import com.web.gallery.domain.model.auth.PasskeyUserHandle;
+import com.web.gallery.domain.model.auth.RecoveryCodeNo;
 import com.web.gallery.domain.model.common.ExpiresAt;
 import com.web.gallery.infrastructure.persistence.entity.auth.WebAuthnChallenge;
 import com.web.gallery.infrastructure.persistence.entity.auth.WebAuthnChallengeCondition;
@@ -92,6 +93,11 @@ public class WebAuthnChallengeRepositoryImpl implements WebAuthnChallengeReposit
             entity.getOperationKbn() == ReauthenticationOperationEnum.NONE
                 ? null
                 : entity.getOperationKbn())
+        .recoveryCodeNo(
+            entity.getRecoveryCodeNo() == null
+                    || entity.getRecoveryCodeNo() == Consts.RECOVERY_CODE_NO_NONE
+                ? null
+                : new RecoveryCodeNo(entity.getRecoveryCodeNo()))
         .accountNo(
             entity.getAccountNo() == Consts.ACCOUNT_NO_UNKNOWN
                 ? null

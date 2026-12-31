@@ -4,6 +4,7 @@ import com.web.gallery.application.model.auth.RecoveryCodeList;
 import com.web.gallery.application.repository.auth.RecoveryCodeRepository;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.auth.RecoveryCode;
+import com.web.gallery.domain.model.auth.RecoveryCodeNo;
 import com.web.gallery.infrastructure.persistence.entity.auth.RecoveryCodeCondition;
 import com.web.gallery.infrastructure.persistence.mapper.auth.RecoveryCodeMapper;
 import lombok.RequiredArgsConstructor;
@@ -40,10 +41,19 @@ public class RecoveryCodeRepositoryImpl implements RecoveryCodeRepository {
   }
 
   @Override
-  public Boolean consume(AccountNo accountNo, RecoveryCode recoveryCode) {
-    return recoveryCodeMapper.delete(
+  public RecoveryCodeNo findRecoveryCodeNo(AccountNo accountNo, RecoveryCode recoveryCode) {
+    Long recoveryCodeNo =
+        recoveryCodeMapper.selectRecoveryCodeNo(
             RecoveryCodeCondition.byAccountNoAndCodeHash(
-                accountNo.value(), recoveryCode.toHash().value()))
+                accountNo.value(), recoveryCode.toHash().value()));
+    return recoveryCodeNo == null ? null : new RecoveryCodeNo(recoveryCodeNo);
+  }
+
+  @Override
+  public Boolean consume(AccountNo accountNo, RecoveryCodeNo recoveryCodeNo) {
+    return recoveryCodeMapper.delete(
+            RecoveryCodeCondition.byAccountNoAndRecoveryCodeNo(
+                accountNo.value(), recoveryCodeNo.value()))
         > 0;
   }
 
