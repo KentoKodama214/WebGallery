@@ -7,7 +7,7 @@
 	<!--
 		公開中のポートフォリオの場合に限り登録する。閲覧記録APIは未ログインでも呼び出せるため、
 		下書き・存在しないポートフォリオに対するログが作られないよう、公開状態の確認と登録を単一のSQLで行う。
-		同じポートフォリオ・送信元IP・閲覧者の記録が重複排除の時間幅（分）内にあれば登録しない
+		同じポートフォリオ・送信元ネットワーク・閲覧者の記録が重複排除の時間幅（分）内にあれば登録しない
 	-->
 	<insert id="insertIfPublished">
 		INSERT INTO photo.portfolio_view_log (
@@ -16,6 +16,7 @@
 			account_no,
 			referer,
 			ip_address,
+			ip_network,
 			country,
 			region,
 			created_by,
@@ -27,6 +28,7 @@
 			#{log.accountNo},
 			COALESCE(#{log.referer}, ''),
 			#{log.ipAddress},
+			#{log.ipNetwork},
 			COALESCE(#{log.country}, ''),
 			COALESCE(#{log.region}, ''),
 			#{log.createdBy},
@@ -45,12 +47,12 @@
 				WHERE
 					portfolio_account_no = #{log.portfolioAccountNo}
 					AND portfolio_no = #{log.portfolioNo}
-					AND ip_address = #{log.ipAddress}
+					AND ip_network = #{log.ipNetwork}
 					AND account_no = #{log.accountNo}
 					AND created_at &gt; NOW() - make_interval(mins =&gt; #{dedupWindowMinutes})
 			)
 	</insert>
-	<!-- 重複排除の判定（直後のINSERT）を、同じ送信元IP・閲覧者・対象の記録の間で直列化する。
+	<!-- 重複排除の判定（直後のINSERT）を、同じ送信元ネットワーク・閲覧者・対象の記録の間で直列化する。
 	     判定とINSERTを別の文にすることで、ロック待ちの後のINSERTが先行のコミット結果を参照できる（READ COMMITTED）。
 	     トランザクション終了時に自動で解放される -->
 	<select id="lockForDedup" resultType="java.lang.Integer">
@@ -81,6 +83,7 @@
 		SET
 			account_no = 0,
 			ip_address = '',
+			ip_network = '',
 			country = '',
 			region = ''
 		WHERE

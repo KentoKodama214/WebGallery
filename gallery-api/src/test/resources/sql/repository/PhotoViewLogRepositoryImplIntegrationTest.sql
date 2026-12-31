@@ -16,5 +16,5 @@ insert into photo.photo_mst values(DEFAULT, 1, 1, 1, '2000-01-01 09:00:00 Asia/T
 insert into photo.photo_mst values(DEFAULT, 2, 1, 2, '2000-01-01 09:00:00 Asia/Tokyo', 2, '2000-01-01 09:00:00 Asia/Tokyo', false, '2021-01-01 09:00:00 Asia/Tokyo', 2, 'https://www.xxx.com/DSC222.jpg', 'DSC222.jpg', 'タイトル21', 'title21', 'キャプション21', 'horizontal', 50, 4.0, 2, 200, true);
 
 -- photo.photo_view_log
-insert into photo.photo_view_log (photo_view_log_no, photo_account_no, account_no, photo_no, referer, ip_address, country, region, created_by, created_at) values (1, 2, 1, 1, 'https://example.com/', '198.51.100.1', 'US', 'California', 2, '2024-01-01 00:00:00 Asia/Tokyo');
+insert into photo.photo_view_log (photo_view_log_no, photo_account_no, account_no, photo_no, referer, ip_address, ip_network, country, region, created_by, created_at) values (1, 2, 1, 1, 'https://example.com/', '198.51.100.1', '198.51.100.1', 'US', 'California', 2, '2024-01-01 00:00:00 Asia/Tokyo');
 ALTER SEQUENCE photo.photo_view_log_photo_view_log_no_seq RESTART 2;

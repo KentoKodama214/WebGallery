@@ -33,6 +33,9 @@ public class PortfolioViewLog {
   /** 送信元IPアドレス */
   private String ipAddress;
 
+  /** 送信元ネットワーク（IPv4はアドレスそのもの、IPv6は/64のプレフィックス。重複排除の判定に使う） */
+  private String ipNetwork;
+
   /** 国（未解決時は空文字） */
   private String country;
 
@@ -58,6 +61,7 @@ public class PortfolioViewLog {
         .accountNo(model.getAccountNo() != null ? model.getAccountNo().value() : 0L)
         .referer(model.getReferer().value())
         .ipAddress(model.getIpAddress().value())
+        .ipNetwork(model.getIpAddress().toNetwork().value())
         .country(
             model.getGeoLocation().country() != null
                 ? model.getGeoLocation().country().value()

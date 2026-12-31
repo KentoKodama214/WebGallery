@@ -87,6 +87,7 @@ public class PhotoViewLogRepositoryImplIntegrationTest {
                 .photoNo(rs.getLong("photo_no"))
                 .referer(rs.getString("referer"))
                 .ipAddress(rs.getString("ip_address"))
+                .ipNetwork(rs.getString("ip_network"))
                 .country(rs.getString("country"))
                 .region(rs.getString("region"))
                 .createdBy(rs.getLong("created_by"))

@@ -8,6 +8,7 @@ import com.web.gallery.domain.enumeration.DirectionEnum;
 import com.web.gallery.domain.enumeration.SortPhotoEnum;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.common.AccessLogDedupWindowMinutes;
+import com.web.gallery.domain.model.common.AccessLogMaxRecordsPerWindow;
 import com.web.gallery.domain.model.common.AccessLogRetentionDays;
 import com.web.gallery.domain.model.common.Country;
 import com.web.gallery.domain.model.common.IpAddress;
@@ -61,9 +62,10 @@ public class PhotoListFilterLogRepositoryImplTest {
       PhotoListFilterLogModel model = requiredFieldsBuilder().build();
 
       ArgumentCaptor<PhotoListFilterLog> captor = ArgumentCaptor.forClass(PhotoListFilterLog.class);
-      doReturn(1).when(photoListFilterLogMapper).insert(captor.capture(), eq(30));
+      doReturn(1).when(photoListFilterLogMapper).insert(captor.capture(), eq(30), eq(20));
 
-      photoListFilterLogRepositoryImpl.save(model, new AccessLogDedupWindowMinutes(30));
+      photoListFilterLogRepositoryImpl.save(
+          model, new AccessLogDedupWindowMinutes(30), new AccessLogMaxRecordsPerWindow(20));
 
       PhotoListFilterLog actual = captor.getValue();
       assertEquals(1L, actual.getPhotoAccountNo());
@@ -74,6 +76,7 @@ public class PhotoListFilterLogRepositoryImplTest {
       assertEquals(SortPhotoEnum.PHOTO_AT, actual.getSortBy());
       assertEquals("", actual.getReferer());
       assertEquals("127.0.0.1", actual.getIpAddress());
+      assertEquals("127.0.0.1", actual.getIpNetwork());
       assertEquals("", actual.getCountry());
       assertEquals("", actual.getRegion());
       assertEquals(1L, actual.getCreatedBy());
@@ -94,9 +97,10 @@ public class PhotoListFilterLogRepositoryImplTest {
               .build();
 
       ArgumentCaptor<PhotoListFilterLog> captor = ArgumentCaptor.forClass(PhotoListFilterLog.class);
-      doReturn(1).when(photoListFilterLogMapper).insert(captor.capture(), eq(30));
+      doReturn(1).when(photoListFilterLogMapper).insert(captor.capture(), eq(30), eq(20));
 
-      photoListFilterLogRepositoryImpl.save(model, new AccessLogDedupWindowMinutes(30));
+      photoListFilterLogRepositoryImpl.save(
+          model, new AccessLogDedupWindowMinutes(30), new AccessLogMaxRecordsPerWindow(20));
 
       PhotoListFilterLog actual = captor.getValue();
       assertEquals(2L, actual.getAccountNo());

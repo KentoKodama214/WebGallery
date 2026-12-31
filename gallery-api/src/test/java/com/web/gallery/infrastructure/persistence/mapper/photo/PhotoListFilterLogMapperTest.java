@@ -43,6 +43,7 @@ public class PhotoListFilterLogMapperTest {
                 .sortBy(SortPhotoEnum.getOrDefault(rs.getString("sort_by")))
                 .referer(rs.getString("referer"))
                 .ipAddress(rs.getString("ip_address"))
+                .ipNetwork(rs.getString("ip_network"))
                 .country(rs.getString("country"))
                 .region(rs.getString("region"))
                 .createdBy(rs.getLong("created_by"))
@@ -78,6 +79,7 @@ public class PhotoListFilterLogMapperTest {
               .sortBy(SortPhotoEnum.FAVORITE)
               .referer("https://example.com/")
               .ipAddress("203.0.113.9")
+              .ipNetwork("203.0.113.9")
               .country("JP")
               .region("Tokyo")
               .createdBy(1L)
@@ -85,7 +87,7 @@ public class PhotoListFilterLogMapperTest {
 
       OffsetDateTime transactionNow =
           jdbcTemplate.queryForObject("SELECT NOW()", OffsetDateTime.class);
-      Integer actualCount = photoListFilterLogMapper.insert(insertLog, 30);
+      Integer actualCount = photoListFilterLogMapper.insert(insertLog, 30, 20);
       assertEquals(1, actualCount);
 
       List<PhotoListFilterLog> actualData = getPhotoListFilterLogList("photo_account_no=1");
@@ -118,12 +120,13 @@ public class PhotoListFilterLogMapperTest {
               .sortBy(SortPhotoEnum.PHOTO_AT)
               .referer(null)
               .ipAddress("203.0.113.9")
+              .ipNetwork("203.0.113.9")
               .country(null)
               .region(null)
               .createdBy(1L)
               .build();
 
-      Integer actualCount = photoListFilterLogMapper.insert(insertLog, 30);
+      Integer actualCount = photoListFilterLogMapper.insert(insertLog, 30, 20);
       assertEquals(1, actualCount);
 
       List<PhotoListFilterLog> actualData = getPhotoListFilterLogList("photo_account_no=1");
@@ -148,16 +151,68 @@ public class PhotoListFilterLogMapperTest {
               .tagList("風景")
               .sortBy(SortPhotoEnum.FAVORITE)
               .ipAddress("203.0.113.9")
+              .ipNetwork("203.0.113.9")
               .createdBy(1L);
 
-      assertEquals(1, photoListFilterLogMapper.insert(base.build(), 30));
-      assertEquals(0, photoListFilterLogMapper.insert(base.build(), 30));
-      assertEquals(1, photoListFilterLogMapper.insert(base.tagList("夜景").build(), 30));
+      assertEquals(1, photoListFilterLogMapper.insert(base.build(), 30, 20));
+      assertEquals(0, photoListFilterLogMapper.insert(base.build(), 30, 20));
+      assertEquals(1, photoListFilterLogMapper.insert(base.tagList("夜景").build(), 30, 20));
 
       jdbcTemplate.update(
           "UPDATE photo.photo_list_filter_log SET created_at = NOW() - interval '31 minutes'");
-      assertEquals(1, photoListFilterLogMapper.insert(base.tagList("風景").build(), 30));
+      assertEquals(1, photoListFilterLogMapper.insert(base.tagList("風景").build(), 30, 20));
       assertEquals(3, getPhotoListFilterLogList("photo_account_no=1").size());
+    }
+
+    @Test
+    @Order(4)
+    @DisplayName("正常系：絞り込み条件が異なっても、同じギャラリー・送信元ネットワーク・閲覧者の記録が時間幅内に上限件数に達していれば登録しないこと")
+    void insert_maxRecordsPerWindow() {
+      insertAccount();
+      PhotoListFilterLog.PhotoListFilterLogBuilder base =
+          PhotoListFilterLog.builder()
+              .photoAccountNo(1L)
+              .accountNo(0L)
+              .directionKbn(DirectionEnum.VERTICAL)
+              .isFavorite(false)
+              .sortBy(SortPhotoEnum.FAVORITE)
+              .ipAddress("2001:db8:1:2::1")
+              .ipNetwork("2001:db8:1:2::/64")
+              .createdBy(1L);
+
+      assertEquals(1, photoListFilterLogMapper.insert(base.tagList("a").build(), 30, 2));
+      assertEquals(1, photoListFilterLogMapper.insert(base.tagList("b").build(), 30, 2));
+      // タグを変えても、上限件数（2件）に達しているため登録しない
+      assertEquals(0, photoListFilterLogMapper.insert(base.tagList("c").build(), 30, 2));
+      // 同じ/64内の別アドレスも同じ送信元として数える
+      assertEquals(
+          0,
+          photoListFilterLogMapper.insert(
+              base.tagList("d").ipAddress("2001:db8:1:2::2").build(), 30, 2));
+      // 送信元ネットワーク・閲覧者が異なれば別枠
+      assertEquals(
+          1,
+          photoListFilterLogMapper.insert(
+              base.tagList("e").ipAddress("2001:db8:1:3::1").ipNetwork("2001:db8:1:3::/64").build(),
+              30,
+              2));
+      assertEquals(
+          1,
+          photoListFilterLogMapper.insert(
+              base.tagList("f")
+                  .ipAddress("2001:db8:1:2::1")
+                  .ipNetwork("2001:db8:1:2::/64")
+                  .accountNo(1L)
+                  .build(),
+              30,
+              2));
+
+      // 時間幅より前の記録は数えない
+      jdbcTemplate.update(
+          "UPDATE photo.photo_list_filter_log SET created_at = NOW() - interval '31 minutes'");
+      assertEquals(
+          1, photoListFilterLogMapper.insert(base.tagList("g").accountNo(0L).build(), 30, 2));
+      assertEquals(5, getPhotoListFilterLogList("photo_account_no=1").size());
     }
   }
 
@@ -202,8 +257,10 @@ public class PhotoListFilterLogMapperTest {
               .isFavorite(false)
               .sortBy(SortPhotoEnum.FAVORITE)
               .createdBy(1L);
-      photoListFilterLogMapper.insert(base.ipAddress("203.0.113.9").build(), 30);
-      photoListFilterLogMapper.insert(base.ipAddress("203.0.113.10").build(), 30);
+      photoListFilterLogMapper.insert(
+          base.ipAddress("203.0.113.9").ipNetwork("203.0.113.9").build(), 30, 20);
+      photoListFilterLogMapper.insert(
+          base.ipAddress("203.0.113.10").ipNetwork("203.0.113.10").build(), 30, 20);
       jdbcTemplate.update(
           "UPDATE photo.photo_list_filter_log SET created_at = NOW() - interval '400 days'"
               + " WHERE ip_address = '203.0.113.9'");

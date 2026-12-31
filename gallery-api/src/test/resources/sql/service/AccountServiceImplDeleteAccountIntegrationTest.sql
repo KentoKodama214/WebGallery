@@ -54,18 +54,18 @@ insert into common.webauthn_challenge (challenge, purpose_kbn, account_no, expir
 
 -- photo.photo_list_filter_log
 -- 自分のギャラリーに対する絞り込みログ（photo_account_no=1 なので削除される）
-insert into photo.photo_list_filter_log (photo_list_filter_log_no, photo_account_no, account_no, direction_kbn, is_favorite, tag_list, sort_by, referer, ip_address, country, region, created_by, created_at) values (1, 1, 1, 'vertical', true, '太陽,海', 'favorite', 'https://example.com/', '198.51.100.1', 'JP', 'Tokyo', 1, '2024-01-01 00:00:00 Asia/Tokyo');
+insert into photo.photo_list_filter_log (photo_list_filter_log_no, photo_account_no, account_no, direction_kbn, is_favorite, tag_list, sort_by, referer, ip_address, ip_network, country, region, created_by, created_at) values (1, 1, 1, 'vertical', true, '太陽,海', 'favorite', 'https://example.com/', '198.51.100.1', '198.51.100.1', 'JP', 'Tokyo', 1, '2024-01-01 00:00:00 Asia/Tokyo');
 -- account_no=1が「閲覧者」としてaccount_no=2のギャラリーで絞り込んだログ。
 -- account_no（閲覧者）はセンチネル値0を取りうるため外部キーを持たず、削除漏れがFK違反にならない。
 -- 所有者（account_no=2）側の分析データは残しつつ、退会者の個人データだけが匿名化されることを検証する
-insert into photo.photo_list_filter_log (photo_list_filter_log_no, photo_account_no, account_no, direction_kbn, is_favorite, tag_list, sort_by, referer, ip_address, country, region, created_by, created_at) values (2, 2, 1, 'horizontal', false, '海,夕焼け', 'photo_at', 'https://example.com/other', '198.51.100.9', 'JP', 'Osaka', 2, '2024-01-02 00:00:00 Asia/Tokyo');
+insert into photo.photo_list_filter_log (photo_list_filter_log_no, photo_account_no, account_no, direction_kbn, is_favorite, tag_list, sort_by, referer, ip_address, ip_network, country, region, created_by, created_at) values (2, 2, 1, 'horizontal', false, '海,夕焼け', 'photo_at', 'https://example.com/other', '198.51.100.9', '198.51.100.9', 'JP', 'Osaka', 2, '2024-01-02 00:00:00 Asia/Tokyo');
 ALTER SEQUENCE photo.photo_list_filter_log_photo_list_filter_log_no_seq RESTART 3;
 
 -- photo.photo_view_log
 -- 自分の写真に対する他人の閲覧ログ（photo_account_no=1 なので削除される）
-insert into photo.photo_view_log (photo_view_log_no, photo_account_no, photo_no, account_no, referer, ip_address, country, region, created_by, created_at) values (1, 1, 1, 2, 'https://example.com/', '198.51.100.2', 'JP', 'Tokyo', 1, '2024-01-01 00:00:00 Asia/Tokyo');
+insert into photo.photo_view_log (photo_view_log_no, photo_account_no, photo_no, account_no, referer, ip_address, ip_network, country, region, created_by, created_at) values (1, 1, 1, 2, 'https://example.com/', '198.51.100.2', '198.51.100.2', 'JP', 'Tokyo', 1, '2024-01-01 00:00:00 Asia/Tokyo');
 -- account_no=1が「閲覧者」としてaccount_no=2の写真を閲覧したログ（匿名化の対象）
-insert into photo.photo_view_log (photo_view_log_no, photo_account_no, photo_no, account_no, referer, ip_address, country, region, created_by, created_at) values (2, 2, 1, 1, 'https://example.com/other', '198.51.100.9', 'JP', 'Osaka', 2, '2024-01-02 00:00:00 Asia/Tokyo');
+insert into photo.photo_view_log (photo_view_log_no, photo_account_no, photo_no, account_no, referer, ip_address, ip_network, country, region, created_by, created_at) values (2, 2, 1, 1, 'https://example.com/other', '198.51.100.9', '198.51.100.9', 'JP', 'Osaka', 2, '2024-01-02 00:00:00 Asia/Tokyo');
 ALTER SEQUENCE photo.photo_view_log_photo_view_log_no_seq RESTART 3;
 
 -- photo.photo_moderation_log (photo_mst(account_no, photo_no) を外部キーで参照する)
@@ -110,8 +110,8 @@ insert into photo.portfolio_tag_mst values(DEFAULT, 2, 1, 1, 2, '2000-01-02 09:0
 
 -- photo.portfolio_view_log (photo.portfolio_mst を外部キーで参照する)
 -- account_no=1のポートフォリオをaccount_no=2が閲覧したログ（削除対象）、account_no=2のポートフォリオをaccount_no=1が閲覧したログ（匿名化対象）
-insert into photo.portfolio_view_log (portfolio_view_log_no, portfolio_account_no, portfolio_no, account_no, referer, ip_address, country, region, created_by, created_at) values (1, 1, 1, 2, 'https://example.com/', '198.51.100.2', 'JP', 'Tokyo', 1, '2024-01-01 00:00:00 Asia/Tokyo');
-insert into photo.portfolio_view_log (portfolio_view_log_no, portfolio_account_no, portfolio_no, account_no, referer, ip_address, country, region, created_by, created_at) values (2, 2, 1, 1, 'https://example.com/other', '198.51.100.9', 'JP', 'Osaka', 2, '2024-01-02 00:00:00 Asia/Tokyo');
+insert into photo.portfolio_view_log (portfolio_view_log_no, portfolio_account_no, portfolio_no, account_no, referer, ip_address, ip_network, country, region, created_by, created_at) values (1, 1, 1, 2, 'https://example.com/', '198.51.100.2', '198.51.100.2', 'JP', 'Tokyo', 1, '2024-01-01 00:00:00 Asia/Tokyo');
+insert into photo.portfolio_view_log (portfolio_view_log_no, portfolio_account_no, portfolio_no, account_no, referer, ip_address, ip_network, country, region, created_by, created_at) values (2, 2, 1, 1, 'https://example.com/other', '198.51.100.9', '198.51.100.9', 'JP', 'Osaka', 2, '2024-01-02 00:00:00 Asia/Tokyo');
 ALTER SEQUENCE photo.portfolio_view_log_portfolio_view_log_no_seq RESTART 3;
 
 -- photo.frame_template_mst (common.account を外部キーで参照する。account_no=1の額縁テンプレート2件、account_no=2の額縁テンプレート1件)

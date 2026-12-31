@@ -19,11 +19,13 @@ public interface PhotoListFilterLogMapper {
    *
    * @param photoListFilterLog {@link PhotoListFilterLog}
    * @param dedupWindowMinutes 重複排除の時間幅（分）
-   * @return 登録件数（重複排除の時間幅内に同じ記録がある場合は0）
+   * @param maxRecordsPerWindow 同じギャラリー・送信元ネットワーク・閲覧者が時間幅内に残せる記録の上限件数
+   * @return 登録件数（重複排除の時間幅内に同じ記録がある場合、または上限件数に達している場合は0）
    */
   public Integer insert(
       @Param("log") PhotoListFilterLog photoListFilterLog,
-      @Param("dedupWindowMinutes") Integer dedupWindowMinutes);
+      @Param("dedupWindowMinutes") Integer dedupWindowMinutes,
+      @Param("maxRecordsPerWindow") Integer maxRecordsPerWindow);
 
   /**
    * 重複排除の判定を直列化するためのトランザクションレベルのアドバイザリロックを取得する

@@ -19,7 +19,7 @@ public interface PortfolioViewLogRepository {
    *
    * <p>下書き・存在しないポートフォリオの場合は何も保存しない
    *
-   * <p>同じポートフォリオ・送信元IP・閲覧者の記録が重複排除の時間幅内にある場合は記録しない（統計の水増し・ログ表の肥大化を防ぐ）
+   * <p>同じポートフォリオ・送信元ネットワーク（IPv4はアドレス、IPv6は/64）・閲覧者の記録が重複排除の時間幅内にある場合は記録しない（統計の水増し・ログ表の肥大化を防ぐ）
    *
    * @param portfolioViewLogModel {@link PortfolioViewLogModel}
    * @param dedupWindowMinutes 重複排除の時間幅（分）

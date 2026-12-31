@@ -4,6 +4,7 @@ import com.web.gallery.application.model.photo.PhotoListFilterLogModel;
 import com.web.gallery.application.repository.photo.PhotoListFilterLogRepository;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.common.AccessLogDedupWindowMinutes;
+import com.web.gallery.domain.model.common.AccessLogMaxRecordsPerWindow;
 import com.web.gallery.domain.model.common.AccessLogRetentionDays;
 import com.web.gallery.infrastructure.persistence.entity.photo.PhotoListFilterLog;
 import com.web.gallery.infrastructure.persistence.entity.photo.PhotoListFilterLogCondition;
@@ -35,17 +36,19 @@ public class PhotoListFilterLogRepositoryImpl implements PhotoListFilterLogRepos
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   public void save(
       PhotoListFilterLogModel photoListFilterLogModel,
-      AccessLogDedupWindowMinutes dedupWindowMinutes) {
+      AccessLogDedupWindowMinutes dedupWindowMinutes,
+      AccessLogMaxRecordsPerWindow maxRecordsPerWindow) {
     PhotoListFilterLog photoListFilterLog = PhotoListFilterLog.from(photoListFilterLogModel);
-    // 絞り込み条件はロックキーに含めない（同じギャラリー・送信元IP・閲覧者の記録を直列化すれば足りる）
+    // 絞り込み条件はロックキーに含めない（同じギャラリー・送信元ネットワーク・閲覧者の記録を直列化すれば足りる）
     photoListFilterLogMapper.lockForDedup(
         "photo_list_filter_log:"
             + photoListFilterLog.getPhotoAccountNo()
             + ":"
-            + photoListFilterLog.getIpAddress()
+            + photoListFilterLog.getIpNetwork()
             + ":"
             + photoListFilterLog.getAccountNo());
-    photoListFilterLogMapper.insert(photoListFilterLog, dedupWindowMinutes.value());
+    photoListFilterLogMapper.insert(
+        photoListFilterLog, dedupWindowMinutes.value(), maxRecordsPerWindow.value());
   }
 
   @Override

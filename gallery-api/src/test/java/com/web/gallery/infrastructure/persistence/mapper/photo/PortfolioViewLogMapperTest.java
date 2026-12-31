@@ -46,6 +46,7 @@ public class PortfolioViewLogMapperTest {
                 .accountNo(rs.getLong("account_no"))
                 .referer(rs.getString("referer"))
                 .ipAddress(rs.getString("ip_address"))
+                .ipNetwork(rs.getString("ip_network"))
                 .country(rs.getString("country"))
                 .region(rs.getString("region"))
                 .createdBy(rs.getLong("created_by"))
@@ -61,6 +62,7 @@ public class PortfolioViewLogMapperTest {
         .accountNo(2L)
         .referer("https://example.com/")
         .ipAddress("203.0.113.9")
+        .ipNetwork("203.0.113.9")
         .country("JP")
         .region("Tokyo")
         .createdBy(portfolioAccountNo);
@@ -153,7 +155,7 @@ public class PortfolioViewLogMapperTest {
       assertEquals(
           1,
           portfolioViewLogMapper.insertIfPublished(
-              baseLog(1L, 3L).ipAddress("203.0.113.10").build(), 30));
+              baseLog(1L, 3L).ipAddress("203.0.113.10").ipNetwork("203.0.113.10").build(), 30));
 
       jdbcTemplate.update(
           "UPDATE photo.portfolio_view_log SET created_at = NOW() - interval '31 minutes'"

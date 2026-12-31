@@ -2,6 +2,7 @@ package com.web.gallery.infrastructure.web;
 
 import com.web.gallery.domain.constant.ApiRoutes;
 import com.web.gallery.domain.constant.MessageConst;
+import com.web.gallery.domain.model.common.IpAddress;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,7 +18,10 @@ import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * 送信元IPアドレスごとにエンドポイントのカテゴリ別リクエスト数を数え、上限を超えたリクエストを 429 で拒否するフィルター
+ * 送信元ネットワークごとにエンドポイントのカテゴリ別リクエスト数を数え、上限を超えたリクエストを 429 で拒否するフィルター
+ *
+ * <p>送信元ネットワークは、IPv4ではアドレスそのもの、IPv6では/64のプレフィックス（{@link IpAddress#toNetwork()}）。
+ * IPv6では1契約・1台に/64が割り当てられるのが一般的で、アドレス単位で数えると範囲内でアドレスを変えるだけで制限をすり抜けられるため
  *
  * <p>前段（WAF / ロードバランサ）のレート制限に加えたアプリ側の多層防御。とくにログインの総当たり・
  * アカウント登録スパムに対して低いしきい値を適用する。認証・認可より前に実行し、無駄な認証処理を避ける。
@@ -85,8 +89,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     Category category = resolveCategory(request);
     RateLimitConfig.Bucket bucket = bucketOf(category);
-    String clientIp = clientIpResolver.resolve(request).value();
-    String key = clientIp + "|" + category.name();
+    IpAddress clientIpAddress = clientIpResolver.resolve(request);
+    String clientIp = clientIpAddress.value();
+    String key = clientIpAddress.toNetwork().value() + "|" + category.name();
 
     if (!rateLimiter.tryAcquire(key, new RateLimiter.Rule(bucket.capacity(), bucket.window()))) {
       log.info("Rate limit exceeded. (category: {}, clientIp: {})", category, clientIp);

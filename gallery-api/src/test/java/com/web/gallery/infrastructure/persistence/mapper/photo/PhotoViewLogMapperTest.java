@@ -3,6 +3,7 @@ package com.web.gallery.infrastructure.persistence.mapper.photo;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.web.gallery.domain.constant.Consts;
+import com.web.gallery.domain.model.common.IpAddress;
 import com.web.gallery.infrastructure.persistence.dto.photo.AccountViewCountDto;
 import com.web.gallery.infrastructure.persistence.dto.photo.CountryViewCountDto;
 import com.web.gallery.infrastructure.persistence.dto.photo.PhotoViewCountDto;
@@ -44,6 +45,7 @@ public class PhotoViewLogMapperTest {
                 .accountNo(rs.getLong("account_no"))
                 .referer(rs.getString("referer"))
                 .ipAddress(rs.getString("ip_address"))
+                .ipNetwork(rs.getString("ip_network"))
                 .country(rs.getString("country"))
                 .region(rs.getString("region"))
                 .createdBy(rs.getLong("created_by"))
@@ -58,6 +60,7 @@ public class PhotoViewLogMapperTest {
         .accountNo(accountNo)
         .referer("https://example.com")
         .ipAddress(ipAddress)
+        .ipNetwork(new IpAddress(ipAddress).toNetwork().value())
         .createdBy(1L)
         .build();
   }
@@ -93,6 +96,7 @@ public class PhotoViewLogMapperTest {
               .accountNo(1L)
               .referer("https://example.com/")
               .ipAddress("203.0.113.9")
+              .ipNetwork("203.0.113.9")
               .country("JP")
               .region("Tokyo")
               .createdBy(1L)
@@ -127,6 +131,7 @@ public class PhotoViewLogMapperTest {
               .accountNo(0L)
               .referer(null)
               .ipAddress("203.0.113.9")
+              .ipNetwork("203.0.113.9")
               .country(null)
               .region(null)
               .createdBy(1L)
@@ -154,6 +159,25 @@ public class PhotoViewLogMapperTest {
       assertEquals(1, photoViewLogMapper.insert(dedupLog("203.0.113.9", 1L), 30));
 
       assertEquals(3, getPhotoViewLogList("photo_account_no=1").size());
+    }
+
+    @Test
+    @Order(5)
+    @DisplayName("正常系：IPv6では同じ/64のアドレスを同じ送信元とみなして登録せず、/64が異なれば登録すること")
+    void insert_dedup_ipv6Network() {
+      insertAccountAndPhoto();
+
+      assertEquals(1, photoViewLogMapper.insert(dedupLog("2001:db8:1:2::1", 0L), 30));
+      // /64内でアドレスを変えても重複として扱う（アドレス単位だと統計を水増しできるため）
+      assertEquals(
+          0, photoViewLogMapper.insert(dedupLog("2001:db8:1:2:ffff:ffff:ffff:ffff", 0L), 30));
+      assertEquals(1, photoViewLogMapper.insert(dedupLog("2001:db8:1:3::1", 0L), 30));
+
+      List<PhotoViewLog> actual = getPhotoViewLogList("photo_account_no=1");
+      assertEquals(2, actual.size());
+      // 記録するIPアドレスは元のまま
+      assertEquals("2001:db8:1:2::1", actual.getFirst().getIpAddress());
+      assertEquals("2001:db8:1:2::/64", actual.getFirst().getIpNetwork());
     }
 
     @Test

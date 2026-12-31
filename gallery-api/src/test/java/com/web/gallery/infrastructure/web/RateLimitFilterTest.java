@@ -194,5 +194,21 @@ class RateLimitFilterTest {
 
       verify(rateLimiter, never()).tryAcquire(any(), any());
     }
+
+    @Test
+    @Order(8)
+    @DisplayName("送信元がIPv6の場合は、同じ/64のアドレスを同じ送信元として、/64のプレフィックスのキーで判定する")
+    void ipv6UsesNetworkKey() throws Exception {
+      when(rateLimiter.tryAcquire(eq("2001:db8:1:2::/64|GENERAL"), any())).thenReturn(true);
+
+      for (String address : new String[] {"2001:db8:1:2::1", "2001:db8:1:2:ffff:ffff:ffff:ffff"}) {
+        MockHttpServletRequest request = request("GET", "/api/v1/prefectures");
+        request.setRemoteAddr(address);
+        rateLimitFilter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+      }
+
+      // /64内でアドレスを変えても、同じ送信元として数える（アドレス単位だと制限をすり抜けられるため）
+      verify(rateLimiter, times(2)).tryAcquire(eq("2001:db8:1:2::/64|GENERAL"), any());
+    }
   }
 }

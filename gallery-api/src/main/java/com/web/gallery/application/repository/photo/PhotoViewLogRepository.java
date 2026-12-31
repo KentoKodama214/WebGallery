@@ -18,7 +18,7 @@ public interface PhotoViewLogRepository {
   /**
    * 写真詳細閲覧ログを保存する
    *
-   * <p>同じ写真・送信元IP・閲覧者の記録が重複排除の時間幅内にある場合は記録しない（統計の水増し・ログ表の肥大化を防ぐ）
+   * <p>同じ写真・送信元ネットワーク（IPv4はアドレス、IPv6は/64）・閲覧者の記録が重複排除の時間幅内にある場合は記録しない（統計の水増し・ログ表の肥大化を防ぐ）
    *
    * @param photoViewLogModel {@link PhotoViewLogModel}
    * @param dedupWindowMinutes 重複排除の時間幅（分）
