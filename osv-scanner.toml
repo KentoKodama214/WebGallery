@@ -47,45 +47,73 @@ reason = "deepmerge 4.3.1が最新リリースで修正版が未提供、かつj
 
 # glob（テスト実行時のみ利用するdevDependency）
 #   AbortSignalで走査を中断しても、中断分岐でreturnしていないためバックグラウンドでディレクトリの再帰走査が続く（9.0.0〜13.0.6）。
-#   依存チェーン：jest / ts-jest → @jest/reporters・jest-config・jest-runtime → glob@13.0.6
-#                jest / ts-jest → @jest/transform → babel-plugin-istanbul → test-exclude@7 → glob@10.5.0
-#   修正版は新メジャーの14.0.2のみ。jest 30.5.2（最新）・test-exclude 8.0.0（最新）ともglob ^13.0.6を要求しており、上流を更新しても回避できない。
+#   依存チェーン：jest / ts-jest → @jest/transform → babel-plugin-istanbul@8.0.0 → test-exclude@7.0.2 → glob@10.5.0
+#   修正版は13.0.7・14.0.2。jest配下のglob@13は13.0.7へ更新して解消済み（2026-12-31）。
+#   残るglob@10.5.0はv10系の最新で修正版がなく、babel-plugin-istanbul 8.0.0（最新）がtest-exclude ^7.0.1、
+#   test-exclude 7系がglob ^10を要求するため、上流を更新しても回避できない。
 #   Jestはsignalを渡さず、globパターンも自リポジトリのJest設定由来で外部入力を受けないため、実際の影響はない。
 [[IgnoredVulns]]
 id = "GHSA-3g3m-2fjr-6pw4"
-ignoreUntil = 2026-12-31
-reason = "修正版はglob 14（新メジャー）のみで、jest 30.5.2・test-exclude 8.0.0（いずれも最新）がglob ^13を要求。Jest実行時のみ利用するdevDependencyで、signalを使わずglobパターンも外部入力を受けないため影響なし。"
+ignoreUntil = 2027-01-31
+reason = "glob@13は13.0.7へ更新して解消済み。残るglob@10.5.0はv10系最新で修正版がなく、babel-plugin-istanbul 8.0.0（最新）がtest-exclude ^7（glob ^10）を要求。Jest実行時のみ利用するdevDependencyで、signalを使わずglobパターンも外部入力を受けないため影響なし。"
 
 # glob（テスト実行時のみ利用するdevDependency）
 #   ignoreオプションのパターンには、patternに課しているブレース展開数の上限（braceExpandMax）が適用されず、
 #   細工したignoreパターンで展開が膨れ上がりCPU・メモリを消費するDoS（13.0.5〜14.0.5）。
-#   依存チェーン：jest / ts-jest → @jest/reporters・jest-config・jest-runtime → glob@13.0.6
-#   修正版は新メジャーの14.0.6以降のみ（13系の最新13.0.7は修正前の2026-11-06リリースで未修正）。
+#   依存チェーン：jest / ts-jest → @jest/reporters・jest-config・jest-runtime → glob@13.0.7
+#   修正版は新メジャーの14.0.6以降のみ（13系の最新13.0.7も未修正）。
 #   jest-config・@jest/reporters・jest-runtime 30.5.2（いずれも最新）がglob ^13.0.6を要求しており、上流を更新しても回避できない。
 #   ignoreパターンは自リポジトリのJest設定由来で外部入力を受けないため、実際の影響はない。
 [[IgnoredVulns]]
 id = "GHSA-qxr8-q827-836c"
-ignoreUntil = 2026-12-31
+ignoreUntil = 2027-01-31
 reason = "修正版はglob 14.0.6以降（新メジャー）のみで、jest 30.5.2（最新）がglob ^13を要求。Jest実行時のみ利用するdevDependencyで、ignoreパターンは自リポジトリのJest設定由来で外部入力を受けないため影響なし。"
 
-# minimatch（ビルド・テスト時のみ利用するdevDependency）
-#   optimizationLevel >= 2のとき、**/../ を含むパターンでglobPartsが増殖し、続く二乗オーダーの比較でCPU・メモリを消費するDoS。
-#   依存チェーン：eslint / eslint-config-next配下の各プラグイン → minimatch@3.1.5
-#                jest配下（glob・test-exclude等） → minimatch@9.0.9 / 10.2.6
+# glob（テスト実行時のみ利用するdevDependency）
+#   includeChildMatches:falseの内部ignoreパターンをディレクトリ名をエスケープせずに組み立てるため、
+#   名前にglobの特殊文字を含むディレクトリがあると、子が列挙されたり兄弟ディレクトリが除外されたりする（10.4.0〜15.0.4）。
+#   依存チェーン：jest / ts-jest → @jest/reporters・jest-config・jest-runtime → glob@13.0.7
+#                jest / ts-jest → @jest/transform → babel-plugin-istanbul@8.0.0 → test-exclude@7.0.2 → glob@10.5.0
+#   修正版は新メジャーの15.0.5以降のみ。jest 30.5.2・test-exclude 8.0.0（いずれも最新）がglob ^13、
+#   babel-plugin-istanbul 8.0.0（最新）がtest-exclude ^7（glob ^10）を要求しており、上流を更新しても回避できない。
+#   走査対象は自リポジトリのディレクトリ、globパターンも自リポジトリのJest設定由来で外部入力を受けないため、実際の影響はない。
+[[IgnoredVulns]]
+id = "GHSA-ph72-6qx5-m2gq"
+ignoreUntil = 2027-01-31
+reason = "修正版はglob 15.0.5以降（新メジャー）のみで、jest 30.5.2・test-exclude 8.0.0（いずれも最新）がglob ^13、babel-plugin-istanbul 8.0.0（最新）がtest-exclude ^7（glob ^10）を要求。Jest実行時のみ利用するdevDependencyで、走査対象・globパターンとも外部入力を受けないため影響なし。"
+
+# glob（テスト実行時のみ利用するdevDependency）
+#   GlobWalkerがパターン中のリテラルなパス接頭辞・root起点・**/..の各経路でchildrenIgnored()を確認しないため、
+#   IgnoreLikeやignoreオプションで除外したディレクトリ配下のファイルが返る、または除外ディレクトリを読み込んでしまう（9.2.0〜15.0.13）。
+#   依存チェーン：jest / ts-jest → @jest/reporters・jest-config・jest-runtime → glob@13.0.7
+#                jest / ts-jest → @jest/transform → babel-plugin-istanbul@8.0.0 → test-exclude@7.0.2 → glob@10.5.0
+#   修正版は新メジャーの15.0.14以降のみ。jest 30.5.2・test-exclude 8.0.0（いずれも最新）がglob ^13、
+#   babel-plugin-istanbul 8.0.0（最新）がtest-exclude ^7（glob ^10）を要求しており、上流を更新しても回避できない。
+#   走査対象は自リポジトリのディレクトリ、globパターン・ignoreパターンも自リポジトリのJest設定由来で外部入力を受けないため、実際の影響はない。
+[[IgnoredVulns]]
+id = "GHSA-w4g8-mp59-hhc3"
+ignoreUntil = 2027-01-31
+reason = "修正版はglob 15.0.14以降（新メジャー）のみで、jest 30.5.2・test-exclude 8.0.0（いずれも最新）がglob ^13、babel-plugin-istanbul 8.0.0（最新）がtest-exclude ^7（glob ^10）を要求。Jest実行時のみ利用するdevDependencyで、走査対象・globパターンとも外部入力を受けないため影響なし。"
+
+# minimatch（テスト実行時のみ利用するdevDependency）
+#   optimizationLevel >= 2のとき、**/../ を含むパターンでglobPartsが増殖し、続く二乗オーダーの比較でCPU・メモリを消費するDoS（7.0.0〜11.0.0）。
+#   依存チェーン：jest / ts-jest → @jest/reporters・jest-config・jest-runtime → glob@13.0.7 → minimatch@10.2.6
+#                jest / ts-jest → @jest/transform → babel-plugin-istanbul@8.0.0 → test-exclude@7.0.2
+#                → minimatch@10.2.6・glob@10.5.0 → minimatch@9.0.9
+#   （eslint 9系配下はminimatch@3.1.5で影響範囲外）
 #   修正版は新メジャーの11.0.1のみ（マッチングエンジンを刷新しており、旧メジャーへのバックポートはしないと明言されている）。
-#   eslint 10.14.0（最新）・@eslint/config-array 0.23.5（最新）・test-exclude 8.0.0（最新）はいずれもminimatch ^10を要求する。
-#   さらにminimatch 11はデフォルトエクスポートを持たず、`import minimatch from 'minimatch'`で利用するeslint 9系に
-#   pnpm.overridesで強制すると動作しなくなるため、上流を更新しても回避できない。
-#   ESLint・Jestに渡すglobパターンは自リポジトリの設定由来で外部入力を受けないため、実際の影響はない。
+#   jest 30.5.2・babel-plugin-istanbul 8.0.0（いずれも最新）がglob ^13・test-exclude ^7を要求し、それぞれminimatch ^10・^9に留まる。
+#   さらにminimatch 11はデフォルトエクスポートを持たないため、pnpm.overridesで強制すると依存元が動作しなくなるおそれがあり、上流を更新しても回避できない。
+#   Jestに渡すglobパターンは自リポジトリの設定由来で外部入力を受けないため、実際の影響はない。
 [[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
-ignoreUntil = 2026-12-31
-reason = "修正版はminimatch 11（新メジャー、デフォルトエクスポート廃止）のみで、eslint 10.14.0・test-exclude 8.0.0（いずれも最新）がminimatch ^10を要求。ESLint・Jest実行時のみ利用するdevDependencyで、globパターンは外部入力を受けないため影響なし。"
+ignoreUntil = 2027-01-31
+reason = "修正版はminimatch 11（新メジャー、デフォルトエクスポート廃止）のみで、jest 30.5.2・babel-plugin-istanbul 8.0.0（いずれも最新）配下のglob・test-excludeがminimatch ^9・^10を要求。Jest実行時のみ利用するdevDependencyで、globパターンは外部入力を受けないため影響なし。"
 
 # minimatch（テスト実行時のみ利用するdevDependency）
 #   minimatch.escape()が先頭の!・#や、ブレース展開と組み合わせた\\をエスケープしきれず、
 #   リテラルとして扱うはずの入力が否定・コメント・ワイルドカードとして解釈される（7.4.0〜11.0.7）。
-#   依存チェーン：jest / ts-jest → @jest/reporters・jest-config・jest-runtime → glob@13.0.6 → minimatch@10.2.6
+#   依存チェーン：jest / ts-jest → @jest/reporters・jest-config・jest-runtime → glob@13.0.7 → minimatch@10.2.6
 #                jest / ts-jest → @jest/transform → babel-plugin-istanbul@8.0.0 → test-exclude@7.0.2
 #                → minimatch@10.2.6・glob@10.5.0 → minimatch@9.0.9
 #   修正版は新メジャーの11.0.8以降のみ。jest 30.5.2・babel-plugin-istanbul 8.0.0（いずれも最新）が
@@ -94,5 +122,30 @@ reason = "修正版はminimatch 11（新メジャー、デフォルトエクス�
 #   上記のJest配下のパッケージはescape()を呼び出しておらず、globパターンも自リポジトリのJest設定由来で外部入力を受けないため、実際の影響はない。
 [[IgnoredVulns]]
 id = "GHSA-c859-jr93-m5j4"
-ignoreUntil = 2026-12-31
+ignoreUntil = 2027-01-31
 reason = "修正版はminimatch 11.0.8以降（新メジャー）のみで、jest 30.5.2・babel-plugin-istanbul 8.0.0（いずれも最新）配下のglob・test-excludeがminimatch ^9・^10を要求。Jest実行時のみ利用するdevDependencyで、escape()を使わずglobパターンも外部入力を受けないため影響なし。"
+
+# jjwt-impl（gallery-apiの実行時依存）
+#   DefaultJwtParserがJWEの解凍後サイズを制限しないため、受信側の公開鍵でRSA-OAEP・RSA1_5・ECDH-ESを用いて
+#   DEF/GZIP圧縮した小さなJWEを送ると数百MBに展開され、OutOfMemoryErrorでDoSとなる（〜0.13.0）。
+#   jjwtの最新リリースは0.13.0で、アドバイザリのlast_affectedも0.13.0のため修正版が存在しない。
+#   本アプリはHMAC共通鍵（Keys.hmacShaKeyFor）でJWSを検証するのみ（JwtTokenProviderImplのverifyWith + parseSignedClaims）で、
+#   JWE復号用の非対称鍵（decryptWith・keyLocator）を設定していないため、JWEは復号前に拒否され解凍処理に到達しない。
+[[IgnoredVulns]]
+id = "GHSA-j78m-9g88-c867"
+ignoreUntil = 2027-01-31
+reason = "jjwt 0.13.0が最新リリースで修正版が未提供。HMAC共通鍵でJWSを検証するのみでJWE復号用の鍵を設定しておらず、JWEは復号前に拒否され解凍処理に到達しないため影響なし。"
+
+# parse5（テスト実行時のみ利用するdevDependency）
+#   Preprocessor#_processSurrogateが連続する下位サロゲート（U+DC00 U+DC00等）を範囲外のコードポイントに変換し、
+#   parse・parseFragmentがuncaught RangeErrorを投げてNode.jsプロセスが落ちるDoS（7.0.0〜8.1.0）。
+#   依存チェーン：jest-environment-jsdom → jsdom@26.1.0 → parse5@7.3.0
+#                jest-environment-jsdom → @types/jsdom@21.1.7 → parse5@7.3.0（型定義のみ）
+#   修正版は新メジャーの8.1.1のみ。jest-environment-jsdom 30.5.2（最新）がjsdom ^26.1.0を要求し、jsdom 26はparse5 ^7.2.1を要求する。
+#   parse5 8はESM専用（"type": "module"）のためCJSのjsdom 26へpnpm.overridesで強制すると読み込めず、
+#   jsdom 31（parse5 ^8.1.1）への強制はjest-environment-jsdomの要求範囲外で、Node.jsの要求（^22.22.2）も現行の22.15を満たさない。
+#   jsdomがパースするのは自リポジトリのテストコードが生成するDOMのみで外部入力を受けないため、実際の影響はない。
+[[IgnoredVulns]]
+id = "GHSA-wp8c-jm64-5g84"
+ignoreUntil = 2027-01-31
+reason = "修正版はparse5 8.1.1（新メジャー、ESM専用）のみで、jest-environment-jsdom 30.5.2（最新）がjsdom ^26.1.0、jsdom 26がparse5 ^7を要求。Jest実行時のみ利用するdevDependencyで、パース対象は自リポジトリのテストが生成するDOMのため影響なし。"
