@@ -15,6 +15,7 @@ import com.web.gallery.application.repository.photo.FileRepository;
 import com.web.gallery.domain.constant.MessageConst;
 import com.web.gallery.domain.enumeration.ErrorEnum;
 import com.web.gallery.testsupport.PasskeyTestAuthenticator;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -188,16 +189,22 @@ public class PasskeyControllerIntegrationTest {
    * @param accountId アカウントID
    * @param accessToken アクセストークン
    * @param passkeyAuthenticator パスキーを保持する擬似認証器
+   * @param operation 本人確認の対象操作
    * @return 本人確認用の認証レスポンス
    */
   private String reauthenticate(
-      String accountId, String accessToken, PasskeyTestAuthenticator passkeyAuthenticator)
+      String accountId,
+      String accessToken,
+      PasskeyTestAuthenticator passkeyAuthenticator,
+      String operation)
       throws Exception {
     String body =
         mockMvc
             .perform(
                 post("/api/v1/accounts/" + accountId + "/reauthentication-options")
-                    .header("Authorization", "Bearer " + accessToken))
+                    .header("Authorization", "Bearer " + accessToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(JSON.writeValueAsString(Map.of("operation", operation))))
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()
@@ -252,7 +259,9 @@ public class PasskeyControllerIntegrationTest {
     PasskeyTestAuthenticator second = new PasskeyTestAuthenticator();
     JsonNode options =
         registrationOptions(
-            ACCOUNT_A, accessToken, reauthenticate(ACCOUNT_A, accessToken, authenticator));
+            ACCOUNT_A,
+            accessToken,
+            reauthenticate(ACCOUNT_A, accessToken, authenticator, "passkey_registration"));
     registPasskey(ACCOUNT_A, accessToken, options, second).andExpect(status().isOk());
     return second;
   }
@@ -365,7 +374,9 @@ public class PasskeyControllerIntegrationTest {
     void registPasskey_success() throws Exception {
       JsonNode options =
           registrationOptions(
-              ACCOUNT_A, accessToken, reauthenticate(ACCOUNT_A, accessToken, authenticator));
+              ACCOUNT_A,
+              accessToken,
+              reauthenticate(ACCOUNT_A, accessToken, authenticator, "passkey_registration"));
 
       // 登録済みのパスキーが除外対象になり、ユーザーハンドルは新規登録時と同じものが使われる
       assertEquals(1, options.get("excludeCredentials").size());
@@ -389,7 +400,9 @@ public class PasskeyControllerIntegrationTest {
     void registPasskey_challengeReused() throws Exception {
       JsonNode options =
           registrationOptions(
-              ACCOUNT_A, accessToken, reauthenticate(ACCOUNT_A, accessToken, authenticator));
+              ACCOUNT_A,
+              accessToken,
+              reauthenticate(ACCOUNT_A, accessToken, authenticator, "passkey_registration"));
       registPasskey(ACCOUNT_A, accessToken, options, new PasskeyTestAuthenticator())
           .andExpect(status().isOk());
 
@@ -409,7 +422,9 @@ public class PasskeyControllerIntegrationTest {
       String otherToken = login(otherAuthenticator);
       JsonNode otherOptions =
           registrationOptions(
-              ACCOUNT_B, otherToken, reauthenticate(ACCOUNT_B, otherToken, otherAuthenticator));
+              ACCOUNT_B,
+              otherToken,
+              reauthenticate(ACCOUNT_B, otherToken, otherAuthenticator, "passkey_registration"));
 
       registPasskey(ACCOUNT_A, accessToken, otherOptions, new PasskeyTestAuthenticator())
           .andExpect(status().isBadRequest());
@@ -457,7 +472,11 @@ public class PasskeyControllerIntegrationTest {
                       JSON.writeValueAsString(
                           Map.of(
                               "credential",
-                              reauthenticate(ACCOUNT_A, accessToken, otherAuthenticator)))))
+                              reauthenticate(
+                                  ACCOUNT_A,
+                                  accessToken,
+                                  otherAuthenticator,
+                                  "passkey_registration")))))
           .andExpect(status().isForbidden());
     }
 
@@ -572,7 +591,9 @@ public class PasskeyControllerIntegrationTest {
                   .contentType(MediaType.APPLICATION_JSON)
                   .content(
                       JSON.writeValueAsString(
-                          Map.of("credential", reauthenticate(ACCOUNT_A, accessToken, second)))))
+                          Map.of(
+                              "credential",
+                              reauthenticate(ACCOUNT_A, accessToken, second, "passkey_deletion")))))
           .andExpect(status().isOk());
 
       passkeyLogin(signAuthentication(authenticator)).andExpect(status().isUnauthorized());
@@ -617,7 +638,8 @@ public class PasskeyControllerIntegrationTest {
                       JSON.writeValueAsString(
                           Map.of(
                               "credential",
-                              reauthenticate(ACCOUNT_A, accessToken, authenticator)))))
+                              reauthenticate(
+                                  ACCOUNT_A, accessToken, authenticator, "passkey_deletion")))))
           .andExpect(status().isBadRequest())
           .andExpect(
               jsonPath("$.message").value(ErrorEnum.CANNOT_DELETE_LAST_PASSKEY.getErrorMessage()));
@@ -784,7 +806,11 @@ public class PasskeyControllerIntegrationTest {
                           JSON.writeValueAsString(
                               Map.of(
                                   "credential",
-                                  reauthenticate(ACCOUNT_A, accessToken, authenticator)))))
+                                  reauthenticate(
+                                      ACCOUNT_A,
+                                      accessToken,
+                                      authenticator,
+                                      "recovery_code_regeneration")))))
               .andExpect(status().isOk())
               .andExpect(jsonPath("$.recoveryCodes.length()").value(10))
               .andReturn()
@@ -823,6 +849,95 @@ public class PasskeyControllerIntegrationTest {
           count(
               "SELECT COUNT(*) FROM common.recovery_code WHERE account_no = ?",
               accountNo(ACCOUNT_A)));
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("異常系：別の重要操作（退会）向けに発行したチャレンジへの署名では、リカバリーコードを再発行できず403になりコードは変わらない")
+    void recoveryCodes_regenerate_withChallengeForOtherOperation() throws Exception {
+      signUp(ACCOUNT_A, authenticator);
+      String accessToken = login(authenticator);
+      List<String> codeHashesBefore =
+          jdbcTemplate.queryForList(
+              "SELECT code_hash FROM common.recovery_code WHERE account_no = ? ORDER BY code_hash",
+              String.class,
+              accountNo(ACCOUNT_A));
+
+      // 退会のために署名した認証レスポンスを、リカバリーコードの再発行へ流用する
+      mockMvc
+          .perform(
+              post("/api/v1/accounts/" + ACCOUNT_A + "/recovery-codes")
+                  .header("Authorization", "Bearer " + accessToken)
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(
+                      JSON.writeValueAsString(
+                          Map.of(
+                              "credential",
+                              reauthenticate(
+                                  ACCOUNT_A, accessToken, authenticator, "account_deletion")))))
+          .andExpect(status().isForbidden())
+          .andExpect(
+              jsonPath("$.errorCode").value(ErrorEnum.REAUTHENTICATION_FAILED.getErrorCode()));
+
+      assertEquals(
+          codeHashesBefore,
+          jdbcTemplate.queryForList(
+              "SELECT code_hash FROM common.recovery_code WHERE account_no = ? ORDER BY code_hash",
+              String.class,
+              accountNo(ACCOUNT_A)));
+    }
+  }
+
+  @Nested
+  @Order(8)
+  @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+  class reauthenticationOptions {
+    @Test
+    @Order(1)
+    @DisplayName("正常系：本人確認用のチャレンジに、リクエストで指定した対象操作が保存される")
+    void reauthenticationOptions_savesOperation() throws Exception {
+      signUp(ACCOUNT_A, authenticator);
+      String accessToken = login(authenticator);
+
+      String body =
+          mockMvc
+              .perform(
+                  post("/api/v1/accounts/" + ACCOUNT_A + "/reauthentication-options")
+                      .header("Authorization", "Bearer " + accessToken)
+                      .contentType(MediaType.APPLICATION_JSON)
+                      .content("{\"operation\": \"passkey_deletion\"}"))
+              .andExpect(status().isOk())
+              .andReturn()
+              .getResponse()
+              .getContentAsString();
+
+      assertEquals(
+          "passkey_deletion",
+          jdbcTemplate.queryForObject(
+              "SELECT operation_kbn::text FROM common.webauthn_challenge WHERE challenge = ?",
+              String.class,
+              JSON.readTree(body).get("challenge").asString()));
+    }
+
+    @Test
+    @Order(2)
+    @DisplayName("異常系：対象操作が未指定の場合は400になり、チャレンジを発行しない")
+    void reauthenticationOptions_missingOperation() throws Exception {
+      signUp(ACCOUNT_A, authenticator);
+      String accessToken = login(authenticator);
+
+      mockMvc
+          .perform(
+              post("/api/v1/accounts/" + ACCOUNT_A + "/reauthentication-options")
+                  .header("Authorization", "Bearer " + accessToken)
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content("{}"))
+          .andExpect(status().isBadRequest());
+
+      assertEquals(
+          0,
+          count(
+              "SELECT COUNT(*) FROM common.webauthn_challenge WHERE purpose_kbn = 'reauthentication'"));
     }
   }
 }

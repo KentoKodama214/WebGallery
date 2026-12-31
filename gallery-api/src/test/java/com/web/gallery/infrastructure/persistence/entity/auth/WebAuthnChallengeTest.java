@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.web.gallery.application.model.auth.WebAuthnChallengeModel;
 import com.web.gallery.domain.constant.Consts;
+import com.web.gallery.domain.enumeration.ReauthenticationOperationEnum;
 import com.web.gallery.domain.enumeration.WebAuthnChallengePurposeEnum;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.auth.PasskeyChallenge;
@@ -43,6 +44,8 @@ class WebAuthnChallengeTest {
       assertNull(actual.getChallengeNo());
       assertEquals("challenge-1", actual.getChallenge());
       assertEquals(WebAuthnChallengePurposeEnum.REGISTRATION, actual.getPurposeKbn());
+      // 本人確認用以外は対象操作を持たないため、DB保存用の既定値noneを設定する
+      assertEquals(ReauthenticationOperationEnum.NONE, actual.getOperationKbn());
       assertEquals(1L, actual.getAccountNo());
       assertEquals(EXPIRES_AT, actual.getExpiresAt());
       assertEquals(1L, actual.getCreatedBy());
@@ -64,6 +67,23 @@ class WebAuthnChallengeTest {
       assertEquals(WebAuthnChallengePurposeEnum.AUTHENTICATION, actual.getPurposeKbn());
       assertEquals(Consts.ACCOUNT_NO_UNKNOWN, actual.getAccountNo());
       assertEquals(Consts.ACCOUNT_NO_UNKNOWN, actual.getCreatedBy());
+    }
+
+    @Test
+    @Order(3)
+    @DisplayName("正常系：本人確認用チャレンジの場合、対象操作を設定すること")
+    void from_reauthentication() {
+      WebAuthnChallenge actual =
+          WebAuthnChallenge.from(
+              WebAuthnChallengeModel.forReauthentication(
+                  new PasskeyChallenge("challenge-3"),
+                  ReauthenticationOperationEnum.PASSKEY_DELETION,
+                  new AccountNo(1L),
+                  new ExpiresAt(EXPIRES_AT)));
+
+      assertEquals(WebAuthnChallengePurposeEnum.REAUTHENTICATION, actual.getPurposeKbn());
+      assertEquals(ReauthenticationOperationEnum.PASSKEY_DELETION, actual.getOperationKbn());
+      assertEquals(1L, actual.getAccountNo());
     }
   }
 }

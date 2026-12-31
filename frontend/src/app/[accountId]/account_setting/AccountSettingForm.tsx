@@ -207,7 +207,7 @@ export function AccountSettingForm({ accountId }: AccountSettingFormProps) {
 
     let deleted = false;
     try {
-      const credential = await reauthenticateWithPasskey(accountId);
+      const credential = await reauthenticateWithPasskey(accountId, "account_deletion");
       await deleteAccount(accountId, credential);
       deleted = true;
     } catch (err) {

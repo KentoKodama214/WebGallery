@@ -3,6 +3,7 @@ package com.web.gallery.infrastructure.persistence.repository.auth;
 import com.web.gallery.application.model.auth.WebAuthnChallengeModel;
 import com.web.gallery.application.repository.auth.WebAuthnChallengeRepository;
 import com.web.gallery.domain.constant.Consts;
+import com.web.gallery.domain.enumeration.ReauthenticationOperationEnum;
 import com.web.gallery.domain.enumeration.WebAuthnChallengePurposeEnum;
 import com.web.gallery.domain.model.account.AccountNo;
 import com.web.gallery.domain.model.auth.PasskeyChallenge;
@@ -87,6 +88,10 @@ public class WebAuthnChallengeRepositoryImpl implements WebAuthnChallengeReposit
     return WebAuthnChallengeModel.builder()
         .challenge(new PasskeyChallenge(entity.getChallenge()))
         .purposeKbn(entity.getPurposeKbn())
+        .operationKbn(
+            entity.getOperationKbn() == ReauthenticationOperationEnum.NONE
+                ? null
+                : entity.getOperationKbn())
         .accountNo(
             entity.getAccountNo() == Consts.ACCOUNT_NO_UNKNOWN
                 ? null

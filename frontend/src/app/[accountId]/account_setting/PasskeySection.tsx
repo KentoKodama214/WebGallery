@@ -134,7 +134,7 @@ export function PasskeySection({ accountId }: PasskeySectionProps) {
     setIsProcessing(true);
     setDialogError("");
     try {
-      const reauthCredential = await reauthenticateWithPasskey(accountId);
+      const reauthCredential = await reauthenticateWithPasskey(accountId, "passkey_registration");
       const options = await createPasskeyRegistrationOptions(accountId, reauthCredential);
       const credential = await createPasskeyCredential(options);
       await registerPasskey(accountId, credential, name);
@@ -182,7 +182,7 @@ export function PasskeySection({ accountId }: PasskeySectionProps) {
     setIsProcessing(true);
     setDialogError("");
     try {
-      const reauthCredential = await reauthenticateWithPasskey(accountId);
+      const reauthCredential = await reauthenticateWithPasskey(accountId, "passkey_deletion");
       await deletePasskey(accountId, passkey.passkeyNo, reauthCredential);
       setDialog({ kind: "none" });
       setNotice("パスキーを削除しました");

@@ -32,6 +32,7 @@ docker compose --profile docs run --rm schemaspy
 | `common.inquiry_status_enum` | `unreplied`, `replied`, `withdrawn` | お問い合わせステータス区分 |
 | `common.login_method_enum` | `passkey`, `recovery_code` | ログイン方式区分 |
 | `common.webauthn_challenge_purpose_enum` | `registration`, `authentication`, `signup`, `reauthentication`, `recovery` | WebAuthnチャレンジの用途区分 |
+| `common.reauthentication_operation_enum` | `none`, `passkey_registration`, `passkey_deletion`, `account_deletion`, `recovery_code_regeneration` | 本人確認（再認証）の対象操作区分 |
 
 ### photo スキーマ
 

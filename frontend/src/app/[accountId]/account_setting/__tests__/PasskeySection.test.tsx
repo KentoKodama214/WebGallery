@@ -126,7 +126,7 @@ describe("PasskeySection", () => {
     await user.click(within(dialog).getByRole("button", { name: "登録" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent("パスキーを登録しました");
-    expect(mockReauthenticate).toHaveBeenCalledWith("testuser1");
+    expect(mockReauthenticate).toHaveBeenCalledWith("testuser1", "passkey_registration");
     expect(mockCreateOptions).toHaveBeenCalledWith("testuser1", '{"id":"reauth"}');
     expect(mockCreatePasskeyCredential).toHaveBeenCalledWith({ challenge: "c" });
     // 前後の空白を除いた名前で登録する
@@ -230,7 +230,7 @@ describe("PasskeySection", () => {
     await user.click(within(dialog).getByRole("button", { name: "削除" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent("パスキーを削除しました");
-    expect(mockReauthenticate).toHaveBeenCalledWith("testuser1");
+    expect(mockReauthenticate).toHaveBeenCalledWith("testuser1", "passkey_deletion");
     expect(mockDeletePasskey).toHaveBeenCalledWith("testuser1", 2, '{"id":"reauth"}');
     await waitFor(() => expect(mockGetPasskeys).toHaveBeenCalledTimes(2));
   });
