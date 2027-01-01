@@ -501,13 +501,15 @@ EXIF の GPS 情報が埋め込まれていることが多く、残したまま�
 
 | 形式 | 取り除くもの | 残すもの |
 |------|--------------|----------|
-| JPEG | EXIF の GPS IFD（エントリと値を0で上書きし、エントリ数を0にする）、XMP（APP1）、APP13（Photoshop IRB・IPTC） | 向き（Orientation）・撮影設定などGPS以外のEXIF、JFIF、ICCプロファイル、画像データ |
+| JPEG | EXIF の GPS IFD（エントリと値を0で上書きし、エントリ数を0にする）、XMP（APP1）、APP13（Photoshop IRB・IPTC）、MPF（APP2）、主画像の EOI より後ろのデータ（Motion Photo の動画・MPF の副画像など） | 向き（Orientation）・撮影設定などGPS以外のEXIF、JFIF、ICCプロファイル、主画像の画像データ（プログレッシブJPEGの各スキャンを含む） |
 | PNG | `eXIf` の GPS IFD（CRCを計算し直す）、XMP（`iTXt` の `XML:com.adobe.xmp`）、`Raw profile type` テキスト | その他のチャンク |
 | WebP | `EXIF` の GPS IFD、`XMP ` チャンク（RIFFのサイズとVP8XのXMPフラグを更新する） | その他のチャンク |
 | GIF | なし（EXIFを持たない） | すべて |
 
 - 向きを残すのは、EXIF を丸ごと消すとスマートフォンで撮った写真が回転して表示されるため。EXIF の TIFF 構造を解釈できない場合は、
   EXIF 全体を取り除く
+- JPEG の EOI より後ろを捨てるのは、Motion Photo（Pixel・Samsung）が連結する MP4 動画や、MPF の副画像（深度マップ・ゲインマップ等）が
+  それぞれ独自の EXIF・位置情報を持ちうるため。表示には主画像しか使わないので、動画・副画像は失われてよいものとして扱う
 - 焦点距離・F値などの撮影設定は除去の前に抽出済み（`PhotoExifExtractor`）で、表示には影響しない
 - 構造が壊れていて解釈できない箇所以降は、そのまま残す（投稿者自身の位置情報を守るための処理で、壊れた画像は表示もできないため、
   アップロード自体は拒否しない）

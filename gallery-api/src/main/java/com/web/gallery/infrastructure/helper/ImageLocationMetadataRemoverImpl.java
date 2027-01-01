@@ -26,6 +26,8 @@ import org.springframework.web.multipart.MultipartFile;
  *       向きを消すとスマートフォンで撮った写真が回転して表示されるため）。TIFF構造を解釈できない場合はEXIF全体を取り除く
  *   <li>XMP：GPS座標を持ちうるため丸ごと取り除く（表示には使わない）
  *   <li>JPEGのAPP13（Photoshop IRB・IPTC）：XMPや撮影地の情報を含みうるため丸ごと取り除く
+ *   <li>JPEGの主画像の終わり（EOI）より後ろに連結されたデータ：Motion Photoの動画やMPF（マルチピクチャ）の副画像は、
+ *       独自のEXIFや位置情報を持ちうるため取り除く（表示には主画像しか使わない）。副画像の位置を示すAPP2（MPF）もあわせて取り除く
  *   <li>PNGの{@code Raw profile type}テキスト：EXIF・XMPを16進テキストで埋め込む形式のため取り除く
  * </ul>
  *
@@ -48,6 +50,9 @@ public class ImageLocationMetadataRemoverImpl implements ImageLocationMetadataRe
   /** JPEG APP1の拡張XMP識別子 */
   private static final byte[] EXTENDED_XMP_HEADER =
       "http://ns.adobe.com/xmp/extension/\0".getBytes(StandardCharsets.ISO_8859_1);
+
+  /** JPEG APP2のMPF（マルチピクチャフォーマット）識別子 */
+  private static final byte[] MPF_HEADER = "MPF\0".getBytes(StandardCharsets.ISO_8859_1);
 
   /** PNGのシグネチャ */
   private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
@@ -97,9 +102,10 @@ public class ImageLocationMetadataRemoverImpl implements ImageLocationMetadataRe
   }
 
   /**
-   * JPEGのセグメントを走査し、EXIFのGPS情報・XMP・APP13を取り除く
+   * JPEGのセグメントを走査し、EXIFのGPS情報・XMP・APP13・MPFと、主画像の終わり（EOI）より後ろのデータを取り除く
    *
-   * <p>画像データ（SOS）以降はメタデータを含まないため、そのまま残す
+   * <p>SOS（スキャンの開始）の後ろに続く圧縮データはそのまま残し、次のマーカーから走査を続ける （プログレッシブJPEGはスキャンが複数あり、
+   * スキャンの間にもセグメントが入るため）。EOIの後ろには、Motion Photoの動画やMPFの副画像が連結されていることがあり、 それぞれ独自のEXIFや位置情報を持ちうるため出力しない
    *
    * @param image JPEGのバイト列
    * @return 位置情報を取り除いたJPEGのバイト列
@@ -121,9 +127,9 @@ public class ImageLocationMetadataRemoverImpl implements ImageLocationMetadataRe
         return copyRemainder(out, image, pos);
       }
       int marker = image[markerPos + 1] & 0xFF;
-      // SOS（画像データの開始）・EOI以降はそのまま残す
-      if (marker == 0xDA || marker == 0xD9) {
-        out.write(image, markerPos, image.length - markerPos);
+      // EOI（主画像の終わり）で打ち切り、後ろに連結されたデータ（Motion Photoの動画・MPFの副画像など）は出力しない
+      if (marker == 0xD9) {
+        out.write(image, markerPos, 2);
         return out.toByteArray();
       }
       // 長さを持たないマーカー（TEM・RST0〜7）
@@ -153,6 +159,9 @@ public class ImageLocationMetadataRemoverImpl implements ImageLocationMetadataRe
             || startsWith(image, payload, EXTENDED_XMP_HEADER)) {
           keep = false;
         }
+      } else if (marker == 0xE2 && startsWith(image, payload, MPF_HEADER)) {
+        // 副画像はEOIの後ろに置かれ出力しないため、その位置を示すMPFも取り除く
+        keep = false;
       } else if (marker == 0xED) {
         keep = false;
       }
@@ -160,8 +169,40 @@ public class ImageLocationMetadataRemoverImpl implements ImageLocationMetadataRe
         out.write(segment, 0, segment.length);
       }
       pos = segmentEnd;
+      // SOSの後ろはマーカーを含まない圧縮データのため、次のマーカーの直前までそのまま出力する
+      if (marker == 0xDA) {
+        int scanEnd = findScanEnd(image, segmentEnd);
+        out.write(image, segmentEnd, scanEnd - segmentEnd);
+        pos = scanEnd;
+      }
     }
     return out.toByteArray();
+  }
+
+  /**
+   * SOSに続く圧縮データの終わり（次のマーカーの位置）を探す
+   *
+   * <p>圧縮データ中の0xFFは、0x00（バイトスタッフィング）またはRST0〜7（0xD0〜0xD7）が続く場合に限りデータの一部で、
+   * それ以外（埋め草の0xFFを含む）が続く場合はマーカーの始まりとみなす
+   *
+   * @param image JPEGのバイト列
+   * @param start 圧縮データの開始位置
+   * @return 次のマーカーの位置。見つからない場合はバイト列の長さ
+   */
+  private static int findScanEnd(byte[] image, int start) {
+    int pos = start;
+    while (pos + 1 < image.length) {
+      if ((image[pos] & 0xFF) == 0xFF) {
+        int next = image[pos + 1] & 0xFF;
+        if (next != 0x00 && (next < 0xD0 || next > 0xD7)) {
+          return pos;
+        }
+        pos += 2;
+        continue;
+      }
+      pos++;
+    }
+    return image.length;
   }
 
   /**
